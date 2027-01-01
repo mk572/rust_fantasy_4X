@@ -70,7 +70,8 @@ impl World {
             | Command::CancelCast { player }
             | Command::TurnOffSpell { player, .. }
             | Command::TurnOffCitySpell { player, .. }
-            | Command::Alchemy { player, .. } => Some(*player),
+            | Command::Alchemy { player, .. }
+            | Command::SaveLocation { player, .. } => Some(*player),
         }
     }
 

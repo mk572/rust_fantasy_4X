@@ -4,6 +4,7 @@ mod c0_seam;
 mod c10_art;
 mod c11_play;
 mod c13_time;
+mod c15_seat;
 mod c1_control;
 mod c1_lists;
 mod c2_leave;

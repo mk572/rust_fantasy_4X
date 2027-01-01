@@ -68,7 +68,7 @@ impl App {
                 self.text_with("battle.zombies_raised", &args),
             )
         } else {
-            let label = if player == crate::view::HUMAN {
+            let label = if player == self.me {
                 self.text_with("battle.undead_for_you", &args)
             } else if player == MONSTERS {
                 self.text_with("battle.undead_for_creator", &args)
@@ -87,13 +87,8 @@ impl App {
 
     pub fn open_test_undead(&mut self, zombies: bool, units: u32, seconds: f64) {
         let creator = (!zombies).then(|| UnitId::new(161 /* doom_bat */));
-        let scene = self.undead_scene_for(
-            crate::view::HUMAN,
-            units,
-            zombies,
-            creator,
-            Some(get_time() - seconds),
-        );
+        let scene =
+            self.undead_scene_for(self.me, units, zombies, creator, Some(get_time() - seconds));
         self.modals.enqueue(scene);
     }
 
@@ -182,19 +177,14 @@ mod tests {
     fn the_message_names_who_the_undead_serve() {
         let app = App::for_test();
         let one = |player| app.undead_scene_for(player, 1, false, None, None).label;
-        assert_eq!(
-            one(crate::view::HUMAN),
-            "1 unit rises from the dead to serve you."
-        );
+        assert_eq!(one(app.me), "1 unit rises from the dead to serve you.");
         assert_eq!(
             one(MONSTERS),
             "1 unit rises from the dead to serve its creator."
         );
         let many = app.undead_scene_for(MONSTERS, 3, false, None, None).label;
         assert_eq!(many, "3 units rise from the dead to serve their creator.");
-        let zombies = app
-            .undead_scene_for(crate::view::HUMAN, 2, true, None, None)
-            .label;
+        let zombies = app.undead_scene_for(app.me, 2, true, None, None).label;
         assert_eq!(zombies, "2 units have been transformed into zombies.");
     }
 
@@ -211,10 +201,10 @@ mod tests {
     fn a_battle_of_the_human_shows_the_undead_before_the_result() {
         let mut app = App::for_test();
         let ended = Event::BattleEnded {
-            winner: crate::view::HUMAN,
+            winner: app.me,
             loser: PlayerId(1),
         };
-        app.record_combat_results(&[ended, raised(crate::view::HUMAN)]);
+        app.record_combat_results(&[ended, raised(app.me)]);
         assert!(app.modals.has("undead_scene"));
         assert!(app.modals.blocks_turn());
     }

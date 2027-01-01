@@ -2,12 +2,12 @@
 
 use crate::built_popup::FinishedNotice;
 use crate::preferences::Pref;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 use f4x_core::city::production::ProductionItem;
 
 impl App {
     pub(crate) fn note_finished(&mut self, city: hecs::Entity, item: ProductionItem) {
-        if self.game.economy().city_owner(city) == Some(HUMAN) {
+        if self.game.economy().city_owner(city) == Some(self.me) {
             self.finished_cities.push_back((city, item));
         }
     }
@@ -18,7 +18,7 @@ impl App {
             || !matches!(self.screen, Screen::Map)
             || self.turn_events.is_some()
             || !self.modals.is_empty()
-            || !self.game.offers(HUMAN).is_empty()
+            || !self.game.offers(self.me).is_empty()
         {
             return false;
         }
@@ -28,7 +28,7 @@ impl App {
         }
         while let Some((city, item)) = self.finished_cities.pop_front() {
             let economy = self.game.economy();
-            if economy.city_owner(city) != Some(HUMAN) {
+            if economy.city_owner(city) != Some(self.me) {
                 continue;
             }
             if economy.city_production(city).item.is_none() {
@@ -50,7 +50,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use crate::view::{App, Screen, HUMAN};
+    use crate::view::{App, Screen};
     use f4x_core::city::production::ProductionItem;
     use f4x_core::player::PlayerId;
 
@@ -68,7 +68,7 @@ mod tests {
     #[test]
     fn a_city_that_finished_opens_its_screen_on_the_map() -> TestResult {
         let mut app = App::for_test();
-        let city = city_of(&app, HUMAN)?;
+        let city = city_of(&app, app.me)?;
         app.game.scenario_clear_production(city);
         app.note_finished(city, ProductionItem::Housing);
         assert!(app.finished_city_frame());
@@ -86,7 +86,7 @@ mod tests {
         let mut app = App::for_test();
         let rival = (0..4)
             .map(PlayerId)
-            .filter(|&p| p != HUMAN)
+            .filter(|&p| p != app.me)
             .find_map(|p| city_of(&app, p).ok())
             .ok_or("no rival city")?;
         app.game.scenario_clear_production(rival);
@@ -95,7 +95,7 @@ mod tests {
             app.finished_cities.is_empty(),
             "a rival's city is not noted"
         );
-        let own = city_of(&app, HUMAN)?;
+        let own = city_of(&app, app.me)?;
         app.game
             .set_production(own, ProductionItem::TradeGoods)
             .map_err(|e| format!("{e:?}"))?;
@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn with_the_switch_off_no_city_opens_and_the_queue_is_dropped() -> TestResult {
         let mut app = App::for_test();
-        let city = city_of(&app, HUMAN)?;
+        let city = city_of(&app, app.me)?;
         app.game.scenario_clear_production(city);
         app.note_finished(city, ProductionItem::Housing);
         app.prefs
@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn the_screen_waits_while_the_turn_changes() -> TestResult {
         let mut app = App::for_test();
-        let city = city_of(&app, HUMAN)?;
+        let city = city_of(&app, app.me)?;
         app.game.scenario_clear_production(city);
         app.note_finished(city, ProductionItem::Housing);
         app.turn_events = Some(Vec::new());

@@ -188,7 +188,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::HUMAN;
     use f4x_core::rules::exec::Target;
 
     #[test]
@@ -206,7 +205,7 @@ mod tests {
     #[test]
     fn a_mutated_unit_lists_the_effects_the_mutation_gave_it() {
         let mut app = App::for_test();
-        let unit = app.game.units().player_units(HUMAN)[0];
+        let unit = app.game.units().player_units(app.me)[0];
         let spell = app
             .game
             .content()
@@ -214,19 +213,19 @@ mod tests {
             .spells
             .id_numbered(92 /* chaos_channels */)
             .expect("chaos_channels is a spell");
-        app.game.cheat_learn_spell(HUMAN, spell);
-        app.game.treasury_mut(HUMAN).expect("a treasury").mana =
+        app.game.cheat_learn_spell(app.me, spell);
+        app.game.treasury_mut(app.me).expect("a treasury").mana =
             f4x_def::half_int::HalfInt::from_int(1000);
         app.game
-            .wizard_mut(HUMAN)
+            .wizard_mut(app.me)
             .expect("a wizard")
             .get_mut::<f4x_core::wizard::sheet::Skill>()
             .left = 99_999;
         let events = app.game.apply(
-            HUMAN,
+            app.me,
             f4x_core::world::Command::CastSpell {
                 extra: 0,
-                player: HUMAN,
+                player: app.me,
                 spell,
                 target: Some(Target::Unit(unit)),
             },

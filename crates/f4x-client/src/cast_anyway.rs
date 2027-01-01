@@ -5,7 +5,7 @@ use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::spellbook::Targeting;
 use crate::text::Args;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use f4x_core::world::{Command, Event, Rejection};
 
 pub(crate) struct CastAnyway {
@@ -28,7 +28,7 @@ impl Modal for CastAnyway {
             Some(true) => {
                 let events = app
                     .game
-                    .apply(HUMAN, Command::Anyway(Box::new(self.command)));
+                    .apply(app.me, Command::Anyway(Box::new(self.command)));
                 app.note(events);
                 None
             }
@@ -92,7 +92,7 @@ mod tests {
             .spells
             .id_numbered(spell)
             .expect("a spell");
-        app.ask_cast_anyway(Command::BalanceFarmers { player: HUMAN }, id, None);
+        app.ask_cast_anyway(Command::BalanceFarmers { player: app.me }, id, None);
         app
     }
 

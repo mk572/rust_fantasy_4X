@@ -10,7 +10,7 @@ use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
 use crate::text::Args;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use f4x_core::item::crafting::CRAFT_ITEM;
 use f4x_core::player::PlayerId;
 use f4x_core::spell::hero::{HeroSummon, SUMMON_HERO};
@@ -111,14 +111,14 @@ impl App {
     pub(crate) fn announce_summon(&mut self, player: PlayerId, spell: SpellId) {
         let rules = &self.game.content().rules;
         let what = summoned_by(rules.spells.get(spell));
-        if what == Some(Summoned::Item) && player != HUMAN {
+        if what == Some(Summoned::Item) && player != self.me {
             return;
         }
         if what != Some(Summoned::Item) {
             if !self.prefs.get(Pref::SummoningEvents) {
                 return;
             }
-            if player != HUMAN && !self.rival_spell_seen(player, None, true) {
+            if player != self.me && !self.rival_spell_seen(player, None, true) {
                 return;
             }
         }
@@ -284,7 +284,7 @@ impl App {
                 y + 54.0,
             );
         });
-        let rise = if animated && scene.player == HUMAN && stage < RISE {
+        let rise = if animated && scene.player == self.me && stage < RISE {
             y + 110.0 - (stage * 3) as f32
         } else {
             y + 18.0

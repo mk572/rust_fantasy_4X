@@ -22,7 +22,7 @@ use macroquad::prelude::*;
 
 use crate::city_screen::CityPage;
 use crate::frame::{Disabled, Layout};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const TAB: (f32, f32) = (74.0, 11.0);
 const PITCH: f32 = TAB.1 + 1.0;
@@ -234,7 +234,7 @@ impl App {
         if items != self.game.economy().build_list(city) {
             let events = self
                 .game
-                .apply(HUMAN, Command::SetBuildQueue { city, items });
+                .apply(self.me, Command::SetBuildQueue { city, items });
             self.note(events);
         }
     }
@@ -473,7 +473,7 @@ impl App {
         match item {
             ProductionItem::Unit(id) => {
                 let def = self.game.content().rules.units.get(id).clone();
-                let mut sheet = self.offer_sheet(&def, None, HUMAN.0);
+                let mut sheet = self.offer_sheet(&def, None, self.me.0);
                 sheet.name = sheet.term.short().to_string();
                 self.draw_production_sheet(lay, &sheet, (px, py), sheet_panel, input);
                 let mut price = cost.to_string();
@@ -868,7 +868,7 @@ mod tests {
         let city = app
             .game
             .economy()
-            .cities_of(HUMAN)
+            .cities_of(app.me)
             .first()
             .map(|c| c.0)
             .ok_or("the wizard has no city")?;

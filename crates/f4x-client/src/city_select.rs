@@ -9,7 +9,7 @@ use crate::gfx::draw_rectangle;
 use crate::input::Input;
 use crate::scroll::{self, Window};
 use crate::ui;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use macroquad::prelude::*;
 
 pub(crate) type Answer = Box<dyn FnOnce(&mut App, Option<hecs::Entity>)>;
@@ -123,10 +123,10 @@ impl App {
             return false;
         }
         if let Some(city) = self.game.economy().city_at(pos) {
-            if self.game.economy().city_owner(city) == Some(HUMAN) {
+            if self.game.economy().city_owner(city) == Some(self.me) {
                 self.selection.clear();
                 self.open_city_or_outpost(city);
-            } else if self.game.is_explored(HUMAN, pos) {
+            } else if self.game.is_explored(self.me, pos) {
                 self.open_enemy_city(city);
             }
         }
@@ -276,7 +276,7 @@ mod tests {
         let cities: Vec<hecs::Entity> = app
             .game
             .economy()
-            .cities_of(HUMAN)
+            .cities_of(app.me)
             .into_iter()
             .map(|c| c.0)
             .collect();

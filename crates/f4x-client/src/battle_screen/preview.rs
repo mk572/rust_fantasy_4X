@@ -52,7 +52,7 @@ impl App {
         if !my_turn || busy || !wanted {
             return;
         }
-        let Some(target) = hovered.and_then(|cell| Self::seen_unit_at(battle, cell)) else {
+        let Some(target) = hovered.and_then(|cell| self.seen_unit_at(battle, cell)) else {
             return;
         };
         let Some((unit, shot)) = attack_on(battle, ui.selected, target) else {

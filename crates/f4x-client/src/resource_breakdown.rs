@@ -48,7 +48,7 @@ impl Modal for ResourceWindow {
 
 impl App {
     pub fn open_test_breakdown(&mut self, resource: &str) {
-        let Some(city) = self.game.economy().cities().first().map(|c| c.0) else {
+        let Some(city) = self.first_own_city().map(|c| c.0) else {
             return;
         };
         let resource = Resource::CITY_ROWS

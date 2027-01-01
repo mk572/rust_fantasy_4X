@@ -8,7 +8,7 @@ use macroquad::prelude::*;
 
 use crate::fighter_pick::PickStep;
 use crate::modal::{keep, kind, Modal};
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 #[derive(Debug, Clone)]
 pub struct PendingAttack {
@@ -59,9 +59,9 @@ impl App {
     fn start_auto_battle(&mut self, attack: PendingAttack) -> Option<AttackAsk> {
         let reserve = self
             .game
-            .player(HUMAN)
+            .player(self.me)
             .map_or(0, |p| p.treasury().mana.floor());
-        match self.game.strategic_mana_default(HUMAN) {
+        match self.game.strategic_mana_default(self.me) {
             Some(amount) => Some(AttackAsk {
                 attack,
                 mana: Some(ManaAsk {
@@ -79,7 +79,7 @@ impl App {
     }
 
     pub fn open_test_auto_attack(&mut self, question_only: bool) {
-        let attackers = self.game.units().player_units(HUMAN);
+        let attackers = self.game.units().player_units(self.me);
         let Some(pos) = attackers
             .first()
             .and_then(|&u| self.game.units().unit_position(u))
@@ -100,7 +100,7 @@ impl App {
             .game
             .world_mut()
             .spawn_unit(f4x_core::player::MONSTERS, pos, kind);
-        if let Some(t) = self.game.world_mut().treasury_mut(HUMAN) {
+        if let Some(t) = self.game.world_mut().treasury_mut(self.me) {
             t.mana = t.mana.max(f4x_def::half_int::HalfInt::from_int(120));
         }
         let attack = PendingAttack {
@@ -122,7 +122,7 @@ impl App {
         let Some(pos) = self
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(self.me)
             .first()
             .and_then(|&u| self.game.units().unit_position(u))
         else {
@@ -141,7 +141,7 @@ impl App {
         for i in 0..14usize.saturating_sub(self.own_units_at(pos).len()) {
             self.game
                 .world_mut()
-                .spawn_unit(HUMAN, pos, kinds[i % kinds.len()]);
+                .spawn_unit(self.me, pos, kinds[i % kinds.len()]);
         }
         let attackers = self.own_units_at(pos);
         let defender = self
@@ -173,7 +173,7 @@ impl App {
             Command::AutoResolve {
                 attackers: attack.attackers,
                 defenders: attack.defenders,
-                mana_budget: mana.map(|m| (HUMAN, m)),
+                mana_budget: mana.map(|m| (self.me, m)),
             }
         });
     }
@@ -472,7 +472,7 @@ mod tests {
         defender_owner: PlayerId,
         defending: bool,
     ) -> Result<PendingAttack, String> {
-        let mine = app.game.units().player_units(HUMAN);
+        let mine = app.game.units().player_units(app.me);
         let theirs: Vec<_> = app
             .game
             .units()
@@ -481,7 +481,7 @@ mod tests {
             .filter(|&u| !app.game.units().unit_is_hiding(u))
             .collect();
         if mine.is_empty() || theirs.is_empty() {
-            return Err(format!("no units for {HUMAN:?} and {defender_owner:?}"));
+            return Err(format!("no units for {:?} and {defender_owner:?}", app.me));
         }
         let (attackers, defenders) = if defending {
             (theirs, mine)
@@ -545,7 +545,7 @@ mod tests {
         let at = app
             .game
             .units()
-            .unit_position(app.game.units().player_units(HUMAN)[0])
+            .unit_position(app.game.units().player_units(app.me)[0])
             .ok_or("the human has no unit")?;
         let kind = app
             .game
@@ -562,7 +562,12 @@ mod tests {
 
     fn held(app: &mut App) -> Result<PendingAttack, String> {
         let rival = PlayerId(1);
-        let target = *app.game.units().player_units(HUMAN).first().ok_or("none")?;
+        let target = *app
+            .game
+            .units()
+            .player_units(app.me)
+            .first()
+            .ok_or("none")?;
         let at = app.game.units().unit_position(target).ok_or("no square")?;
         let kind = app.game.units().unit_kind_id(target).ok_or("no kind")?;
         for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {

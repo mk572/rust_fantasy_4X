@@ -261,6 +261,12 @@ pub enum Command {
         amount: i32,
         gold_to_mana: bool,
     },
+    /// Marks a place on the player's map, to go back to it by its number.
+    SaveLocation {
+        player: player::PlayerId,
+        slot: u8,
+        at: map::Position,
+    },
     Diplomacy(diplomacy::DiplomacyCommand),
 }
 

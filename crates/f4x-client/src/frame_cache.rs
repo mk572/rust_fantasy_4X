@@ -108,18 +108,18 @@ impl FrameCache {
 
 #[cfg(test)]
 mod tests {
-    use crate::view::{App, HUMAN};
+    use crate::view::App;
 
     fn same_as_fresh(app: &App) {
         use f4x_core::map::Plane;
         for plane in [Plane::Arcanus, Plane::Myrror] {
             assert_eq!(
-                *app.cache.visibility(&app.game, HUMAN, plane),
-                app.game.economy().visibility(HUMAN, plane)
+                *app.cache.visibility(&app.game, app.me, plane),
+                app.game.economy().visibility(app.me, plane)
             );
         }
-        assert_eq!(app.cache.budget(&app.game, HUMAN), app.game.budget(HUMAN));
-        assert_eq!(app.cache.income(&app.game, HUMAN), app.game.income(HUMAN));
+        assert_eq!(app.cache.budget(&app.game, app.me), app.game.budget(app.me));
+        assert_eq!(app.cache.income(&app.game, app.me), app.game.income(app.me));
     }
 
     #[test]
@@ -139,18 +139,18 @@ mod tests {
         assert_ne!(app.cache.made.get(), made, "a change makes them again");
         let seen = app.cache.vision_made.get();
         app.cache
-            .visibility(&app.game, HUMAN, f4x_core::map::Plane::Arcanus);
+            .visibility(&app.game, app.me, f4x_core::map::Plane::Arcanus);
         assert_eq!(
             app.cache.vision_made.get(),
             seen,
             "asked again: not made again"
         );
 
-        let (_, at) = app.game.economy().cities_of(HUMAN)[0];
+        let (_, at) = app.game.economy().cities_of(app.me)[0];
         let num = {
             let units = app.game.units();
             let first = *units
-                .player_units(HUMAN)
+                .player_units(app.me)
                 .first()
                 .expect("the human has a unit");
             units.unit_def(first).expect("a unit has its rules").num
@@ -162,11 +162,11 @@ mod tests {
             .units
             .id_numbered(num)
             .expect("the rules have it");
-        let before = app.cache.budget(&app.game, HUMAN);
-        app.game.spawn_unit(HUMAN, at, kind);
+        let before = app.cache.budget(&app.game, app.me);
+        app.game.spawn_unit(app.me, at, kind);
         same_as_fresh(&app);
         assert_ne!(
-            app.cache.budget(&app.game, HUMAN),
+            app.cache.budget(&app.game, app.me),
             before,
             "the new unit's upkeep"
         );

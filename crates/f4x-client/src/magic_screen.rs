@@ -20,7 +20,7 @@ use macroquad::prelude::*;
 
 use crate::frame::{Disabled, Layout};
 use crate::ui::button;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const EDGE_FIGURES: Color = rgb(0x51, 0x3C, 0x30);
 const EDGE_STATS: Color = rgb(0x28, 0x28, 0x41);
@@ -147,7 +147,7 @@ pub(crate) struct MagicUi {
 
 impl App {
     fn fresh_magic(&self) -> MagicUi {
-        let (m, r, s) = self.game.wizard(HUMAN).map_or((34, 33, 33), |m| {
+        let (m, r, s) = self.game.wizard(self.me).map_or((34, 33, 33), |m| {
             let s = m.power_split();
             (s.mana, s.research, s.skill)
         });
@@ -302,9 +302,9 @@ impl MagicUi {
     fn commit_staves(&mut self, app: &mut App) {
         let [m, r, s] = self.pos;
         let events = app.game.apply(
-            HUMAN,
+            app.me,
             Command::SetPowerSplit {
-                player: HUMAN,
+                player: app.me,
                 mana: (2 * m) as u8,
                 research: (2 * r) as u8,
                 skill: (2 * s) as u8,
@@ -314,7 +314,7 @@ impl MagicUi {
     }
 
     fn magic_text(&mut self, app: &mut App, lay: &Layout, view: (f32, f32, f32)) {
-        let income = app.cache.income(&app.game, HUMAN);
+        let income = app.cache.income(&app.game, app.me);
         let split = if self.drag.is_some() {
             let base = income.power_base;
             let [m, _, s] = self.pos;
@@ -327,8 +327,8 @@ impl MagicUi {
         } else {
             income.split
         };
-        let researching_spell = app.game.wizard(HUMAN).and_then(|m| m.researching());
-        let casting_spell = app.game.wizard(HUMAN).and_then(|m| m.casting());
+        let researching_spell = app.game.wizard(app.me).and_then(|m| m.researching());
+        let casting_spell = app.game.wizard(app.me).and_then(|m| m.casting());
         app.draw_styled(
             view,
             &Style::sh_set(2, 3).edge(EDGE_FIGURES).right(),
@@ -356,11 +356,11 @@ impl MagicUi {
 
         let skill = app
             .game
-            .wizard(HUMAN)
+            .wizard(app.me)
             .map_or(0, |m| m.casting_skill(&app.game.content().rules));
         let reserve = app
             .game
-            .player(HUMAN)
+            .player(app.me)
             .map_or(0, |p| p.treasury().mana.floor());
         let base = income.power_base.floor();
         let name = |w: &f4x_core::world::World, s: SpellId| {
@@ -374,14 +374,14 @@ impl MagicUi {
             researching_spell.map_or_else(|| app.text("magic.none"), |s| name(&app.game, s));
         let summon = app
             .game
-            .wizard(HUMAN)
+            .wizard(app.me)
             .and_then(|wizard| wizard.summon_at())
             .and_then(|at| app.game.economy().city_at(at))
             .map_or_else(|| app.text("magic.none"), |c| app.city_name(c));
         let rows = [
             (
                 app.text("magic.casting_skill"),
-                format!("{}({skill})", skill + app.game.hero_casting_skill(HUMAN)),
+                format!("{}({skill})", skill + app.game.hero_casting_skill(app.me)),
                 app.text("magic.casting"),
                 casting,
             ),
@@ -540,7 +540,7 @@ impl MagicUi {
                 x,
                 y,
             );
-            if active && owner == HUMAN && ui::hit(lay.rect(area), true, input).clicked() {
+            if active && owner == app.me && ui::hit(lay.rect(area), true, input).clicked() {
                 self.turn_off = Some(spell);
             }
         }
@@ -563,13 +563,13 @@ impl MagicUi {
         let (px, py) = (80.0, 60.0);
         let gold = app
             .game
-            .player(HUMAN)
+            .player(app.me)
             .map_or(0, |p| p.treasury().gold.floor());
         let mana = app
             .game
-            .player(HUMAN)
+            .player(app.me)
             .map_or(0, |p| p.treasury().mana.floor());
-        let percent = app.game.alchemy_percent(HUMAN);
+        let percent = app.game.alchemy_percent(app.me);
         let pool = if ui.gold_to_mana { gold } else { mana };
         if pool <= 1 {
             ui.slider = 3;
@@ -642,9 +642,9 @@ impl MagicUi {
         }
         if ok && amount > 0 {
             let events = app.game.apply(
-                HUMAN,
+                app.me,
                 Command::Alchemy {
-                    player: HUMAN,
+                    player: app.me,
                     amount,
                     gold_to_mana: ui.gold_to_mana,
                 },
@@ -666,7 +666,7 @@ impl Page for MagicUi {
         if self.alchemy.is_some() || self.turn_off.is_some() {
             return None;
         }
-        let wizard = app.game.wizard(HUMAN)?;
+        let wizard = app.game.wizard(app.me)?;
         let (bx, by, bw, _) = INFO_BOX;
         let casting = wizard.casting().map(|c| c.spell);
         let named = [casting, wizard.researching()]
@@ -773,9 +773,9 @@ impl Page for MagicUi {
                 Some(true) => {
                     self.turn_off = None;
                     let events = app.game.apply(
-                        HUMAN,
+                        app.me,
                         Command::TurnOffSpell {
-                            player: HUMAN,
+                            player: app.me,
                             spell,
                         },
                     );
@@ -798,18 +798,18 @@ mod tests {
         let mut app = App::for_test();
         let research = app
             .game
-            .wizard(HUMAN)
+            .wizard(app.me)
             .and_then(|w| w.candidates().first().copied())
             .expect("a spell on offer");
         app.game.apply(
-            HUMAN,
+            app.me,
             Command::SetResearch {
-                player: HUMAN,
+                player: app.me,
                 spell: research,
             },
         );
         let global = SpellId::new(33 /* nature_awareness */);
-        app.game.world_mut().scenario_add_global(HUMAN, global);
+        app.game.world_mut().scenario_add_global(app.me, global);
         let mut ui = MagicUi::default();
         let at = |ui: &MagicUi, app: &App, x, y| ui.spell_at(app, x, y).map(|h| h.spell);
         assert_eq!(at(&ui, &app, 250.0, 25.0), None, "nothing is being cast");

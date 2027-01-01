@@ -14,7 +14,7 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::unit_sheet::Source;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 #[derive(Default)]
 pub struct OfferUi {
@@ -76,7 +76,7 @@ impl App {
         if !self.game.in_battle()
             && matches!(self.screen, Screen::Map)
             && !self.modals.has(kind::OFFER)
-            && !self.game.offers(HUMAN).is_empty()
+            && !self.game.offers(self.me).is_empty()
         {
             self.modals.enqueue(OfferAsk);
         }
@@ -89,14 +89,14 @@ impl App {
             "mercenaries" => OfferKind::Mercenaries,
             _ => OfferKind::Item,
         };
-        self.game.world_mut().set_fame(HUMAN, 100);
-        if let Some(t) = self.game.world_mut().treasury_mut(HUMAN) {
+        self.game.world_mut().set_fame(self.me, 100);
+        if let Some(t) = self.game.world_mut().treasury_mut(self.me) {
             t.gold = f4x_def::half_int::HalfInt::from_int(5000);
         }
         let round = self.game.round().max(40);
         let made = (0..200).any(|_| {
             let (world, rng) = self.game.world_and_rng();
-            world.cheat_offer(HUMAN, what, round, rng).is_some()
+            world.cheat_offer(self.me, what, round, rng).is_some()
         });
         if !made {
             eprintln!("nothing to offer");
@@ -105,7 +105,7 @@ impl App {
             if let Some(offers) = self
                 .game
                 .world_mut()
-                .player_component_mut::<f4x_core::player::Offers>(HUMAN)
+                .player_component_mut::<f4x_core::player::Offers>(self.me)
             {
                 if let Some(Offer::Hero { kind: hero, .. }) = offers.0.first().cloned() {
                     offers.0[0] = Offer::Summoned {
@@ -120,7 +120,7 @@ impl App {
             if let Some(offers) = self
                 .game
                 .world_mut()
-                .player_component_mut::<f4x_core::player::Offers>(HUMAN)
+                .player_component_mut::<f4x_core::player::Offers>(self.me)
             {
                 if let Some(Offer::Hero { price, .. }) = offers.0.first_mut() {
                     *price = 0;
@@ -130,7 +130,7 @@ impl App {
     }
 
     pub(crate) fn offer_prompt_frame(&mut self, input: &Input) -> bool {
-        let Some(offer) = self.game.offers(HUMAN).first().cloned() else {
+        let Some(offer) = self.game.offers(self.me).first().cloned() else {
             self.offer_ui.shown = None;
             return false;
         };
@@ -148,7 +148,7 @@ impl App {
         let lay = Layout::new();
         let affordable = self
             .game
-            .player(HUMAN)
+            .player(self.me)
             .is_some_and(|p| p.treasury().gold >= offer.price());
         let (accept, reject) = match &offer {
             Offer::Item { item, price } => {
@@ -176,16 +176,16 @@ impl App {
                         | Offer::Mercenaries { .. }
                         | Offer::Summoned { at: None, .. }
                 );
-                if comes_to_a_circle && self.game.has_several_circles(HUMAN) {
+                if comes_to_a_circle && self.game.has_several_circles(self.me) {
                     let cities = self.circle_cities();
                     let prompt = self.text("offer.choose_circle");
                     self.pick_city(prompt, cities, move |app, city| {
                         let at = city.and_then(|c| app.circle_position(c));
                         if at.is_some() {
                             let events = app.game.apply(
-                                HUMAN,
+                                app.me,
                                 Command::AcceptOffer {
-                                    player: HUMAN,
+                                    player: app.me,
                                     index: 0,
                                     name,
                                     at,
@@ -197,9 +197,9 @@ impl App {
                     return;
                 }
                 let events = self.game.apply(
-                    HUMAN,
+                    self.me,
                     Command::AcceptOffer {
-                        player: HUMAN,
+                        player: self.me,
                         index: 0,
                         name,
                         at: None,
@@ -212,9 +212,9 @@ impl App {
                 self.offer_ui.naming = false;
             } else {
                 let mut events = self.game.apply(
-                    HUMAN,
+                    self.me,
                     Command::RejectOffer {
-                        player: HUMAN,
+                        player: self.me,
                         index: 0,
                     },
                 );
@@ -289,7 +289,7 @@ impl App {
             Offer::Item { .. } | Offer::Resale { .. } => (None, None),
         };
         if let Some(def) = def {
-            let mut sheet = self.offer_sheet(def, level, HUMAN.0);
+            let mut sheet = self.offer_sheet(def, level, self.me.0);
             let noble = hero_kind
                 .and_then(|k| rules.hero_templates.get(k))
                 .is_some_and(|t| rules.flags_of(&t.abilities).contains(UnitFlag::Noble));
@@ -460,7 +460,7 @@ mod tests {
     fn gold(app: &App) -> Result<i32, &'static str> {
         Ok(app
             .game
-            .player(HUMAN)
+            .player(app.me)
             .ok_or("no human")?
             .treasury()
             .gold
@@ -469,7 +469,7 @@ mod tests {
 
     fn first_offer(app: &App) -> Result<Offer, &'static str> {
         app.game
-            .offers(HUMAN)
+            .offers(app.me)
             .first()
             .cloned()
             .ok_or("no offer was made")
@@ -592,7 +592,7 @@ mod tests {
         let before = gold(&app)?;
         app.settle_offer(&offer, true, false);
         assert_eq!(gold(&app)?, before - offer.price());
-        assert!(app.game.offers(HUMAN).is_empty());
+        assert!(app.game.offers(app.me).is_empty());
         Ok(())
     }
 
@@ -604,7 +604,7 @@ mod tests {
         let before = gold(&app)?;
         app.settle_offer(&offer, false, true);
         assert_eq!(gold(&app)?, before);
-        assert!(app.game.offers(HUMAN).is_empty());
+        assert!(app.game.offers(app.me).is_empty());
         Ok(())
     }
 
@@ -617,7 +617,7 @@ mod tests {
         app.settle_offer(&offer, true, false);
         assert_eq!(gold(&app)?, before - offer.price());
         assert!(!app.offer_ui.naming);
-        assert!(app.game.offers(HUMAN).is_empty());
+        assert!(app.game.offers(app.me).is_empty());
         Ok(())
     }
 
@@ -631,11 +631,11 @@ mod tests {
         app.settle_offer(&offer, true, false);
         assert!(app.offer_ui.naming, "the first accept asks for the name");
         assert_eq!(gold(&app)?, before, "nothing is paid yet");
-        assert_eq!(app.game.offers(HUMAN).len(), 1);
+        assert_eq!(app.game.offers(app.me).len(), 1);
         app.offer_ui.name = "Rhea".into();
         app.settle_offer(&offer, true, false);
         assert_eq!(gold(&app)?, before - offer.price());
-        assert!(app.game.offers(HUMAN).is_empty());
+        assert!(app.game.offers(app.me).is_empty());
         Ok(())
     }
 
@@ -647,10 +647,10 @@ mod tests {
         app.settle_offer(&offer, true, false);
         app.settle_offer(&offer, false, true);
         assert!(!app.offer_ui.naming);
-        assert_eq!(app.game.offers(HUMAN).len(), 1, "the offer still stands");
+        assert_eq!(app.game.offers(app.me).len(), 1, "the offer still stands");
         app.settle_offer(&offer, false, true);
         assert!(
-            app.game.offers(HUMAN).is_empty(),
+            app.game.offers(app.me).is_empty(),
             "the second reject declines it"
         );
         Ok(())
@@ -671,11 +671,11 @@ mod tests {
         app.offer_ui.name = "Rhea".into();
         app.settle_offer(&offer, true, false);
         assert_eq!(gold(&app)?, before, "a summoning costs no gold");
-        assert!(app.game.offers(HUMAN).is_empty());
+        assert!(app.game.offers(app.me).is_empty());
         assert!(app
             .game
             .units()
-            .hero_units(HUMAN)
+            .hero_units(app.me)
             .iter()
             .any(|&h| app.game.units().hero_kind(h) == Some(kind)));
         Ok(())
@@ -688,8 +688,8 @@ mod tests {
         let offer = first_offer(&app)?;
         assert!(matches!(offer, Offer::Summoned { champion: true, .. }));
         app.settle_offer(&offer, false, true);
-        assert!(app.game.offers(HUMAN).is_empty());
-        assert!(app.game.units().hero_units(HUMAN).is_empty());
+        assert!(app.game.offers(app.me).is_empty());
+        assert!(app.game.units().hero_units(app.me).is_empty());
         Ok(())
     }
 }

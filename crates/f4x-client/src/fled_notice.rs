@@ -47,7 +47,6 @@ impl App {
 mod tests {
     use super::*;
     use crate::modal::kind;
-    use crate::view::HUMAN;
     use f4x_core::player::PlayerId;
     use f4x_core::world::Event;
 
@@ -58,7 +57,7 @@ mod tests {
     #[test]
     fn the_human_who_loses_units_fleeing_gets_the_notice() {
         let mut app = App::for_test();
-        app.note(lost(HUMAN, 2));
+        app.note(lost(app.me, 2));
         assert!(app.modals.has("fled_notice"));
         assert!(app.modals.blocks_turn());
         assert!(!app.modals.has(kind::EVENT));

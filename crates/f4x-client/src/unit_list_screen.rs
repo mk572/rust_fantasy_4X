@@ -42,7 +42,7 @@ impl App {
             .units()
             .units_at(pos)
             .into_iter()
-            .filter(|&u| self.game.economy().unit_visible_to(u, crate::view::HUMAN))
+            .filter(|&u| self.game.economy().unit_visible_to(u, self.me))
             .collect();
         if units.is_empty() {
             return false;
@@ -57,7 +57,7 @@ impl App {
             .units()
             .all_units()
             .into_iter()
-            .filter(|&u| self.game.units().unit_owner(u) != Some(crate::view::HUMAN))
+            .filter(|&u| self.game.units().unit_owner(u) != Some(self.me))
             .find_map(|u| self.game.units().unit_position(u));
         if let Some(at) = at {
             let owner = self.game.units().units_at(at).first().and_then(|&u| {

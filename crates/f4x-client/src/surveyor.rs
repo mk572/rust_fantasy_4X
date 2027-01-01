@@ -12,7 +12,7 @@ use macroquad::prelude::*;
 
 use crate::action_button_art::Action;
 use crate::frame::Layout;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const CANCEL_AT: (f32, f32) = (263.0, 181.0);
 
@@ -53,7 +53,7 @@ impl App {
     }
 
     pub(crate) fn describe_square(&self, pos: Position) -> Option<SquareText> {
-        if !self.game.is_explored(HUMAN, pos) {
+        if !self.game.is_explored(self.me, pos) {
             return None;
         }
         let map = self.game.map()?;
@@ -67,8 +67,8 @@ impl App {
             terrain: self.names.terrain(def.num).to_string(),
             ..Default::default()
         };
-        let survey = self.game.site_survey(HUMAN, pos);
-        let square = self.game.economy().site_square(HUMAN, pos);
+        let survey = self.game.site_survey(self.me, pos);
+        let square = self.game.economy().site_square(self.me, pos);
         text.effects[0] = food_text(self.texts(), square.terrain_food.max(QuarterInt::ZERO));
         let production = square.production;
         if production != 0 {
@@ -202,7 +202,7 @@ impl App {
     fn guard_names(&self, pos: Position) -> Vec<String> {
         let seen = self
             .cache
-            .visibility(&self.game, HUMAN, pos.plane)
+            .visibility(&self.game, self.me, pos.plane)
             .at(pos)
             .copied()
             .unwrap_or(false);
@@ -212,7 +212,7 @@ impl App {
         if !seen {
             return vec![self.text("ui.unexplored")];
         }
-        let Some(guards) = self.game.economy().lair_guards_known_to(pos, HUMAN) else {
+        let Some(guards) = self.game.economy().lair_guards_known_to(pos, self.me) else {
             return vec![self.text("surveyor.guards_unknown")];
         };
         let rules = &self.game.content().rules;

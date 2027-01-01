@@ -190,7 +190,6 @@ impl App {
 mod tests {
     use super::*;
     use crate::input::Input;
-    use crate::view::HUMAN;
     use macroquad::prelude::KeyCode;
 
     #[test]
@@ -221,9 +220,9 @@ mod tests {
                 .game
                 .player_ids()
                 .into_iter()
-                .find(|&p| p != HUMAN && app.game.is_wizard(p))
+                .find(|&p| p != app.me && app.game.is_wizard(p))
                 .ok_or("no rival")?;
-            (of(HUMAN), of(rival), rival)
+            (of(app.me), of(rival), rival)
         };
         let (mine, theirs) = (
             mine.ok_or("no city of the human")?,
@@ -232,9 +231,9 @@ mod tests {
         let item = ProductionItem::Housing;
         let news = |app: &App, city| app.concerns_human(&Event::ProductionCompleted { city, item });
         assert!(news(&app, mine), "your own city");
-        assert!(!app.game.have_met(HUMAN, other));
+        assert!(!app.game.have_met(app.me, other));
         assert!(!news(&app, theirs), "a player never met");
-        app.game.make_contact(HUMAN, other);
+        app.game.make_contact(app.me, other);
         assert!(news(&app, theirs), "a player met");
         Ok(())
     }
@@ -243,7 +242,7 @@ mod tests {
     fn y_closes_the_resign_question_but_the_rules_refuse_while_the_fortress_stands() {
         let mut app = App::for_test();
         assert!(!app.resign_answer(&Input::key(KeyCode::Y)));
-        assert_eq!(app.game.player(HUMAN).and_then(|p| p.defeated_by()), None);
+        assert_eq!(app.game.player(app.me).and_then(|p| p.defeated_by()), None);
     }
 }
 

@@ -15,7 +15,7 @@ use crate::frame::{Align, Layout};
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
 use crate::sell_prompt::RAZE_OR_SPARE;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const PAPER_X: f32 = 54.0;
 const TEXT_X: f32 = 75.0;
@@ -80,7 +80,7 @@ impl App {
     pub(crate) fn record_combat_results(&mut self, events: &[Event]) {
         let site = self.battle_site;
         let ended = events.iter().find_map(|e| match e {
-            Event::BattleEnded { winner, loser } if *winner == HUMAN || *loser == HUMAN => {
+            Event::BattleEnded { winner, loser } if *winner == self.me || *loser == self.me => {
                 Some((*winner, *loser))
             }
             _ => None,
@@ -116,7 +116,8 @@ impl App {
             )),
             _ => None,
         });
-        let human_took = looted.is_some_and(|l| self.game.economy().city_owner(l.0) == Some(HUMAN));
+        let human_took =
+            looted.is_some_and(|l| self.game.economy().city_owner(l.0) == Some(self.me));
         let human_lost_city = looted.is_some() && !human_took;
         let fled_side = events.iter().find_map(|e| match e {
             Event::Battle(f4x_battle::battle::BattleEvent::Fled { side }) => Some(*side),
@@ -137,7 +138,7 @@ impl App {
                         Some(f4x_battle::Side::Attacker) => s.attacker,
                         _ => s.defender,
                     };
-                    player == HUMAN
+                    player == self.me
                 });
                 if fled_human {
                     Outcome::Fled
@@ -145,7 +146,7 @@ impl App {
                     Outcome::OpponentFled
                 }
             }
-            (Some((winner, _)), _) if winner == HUMAN => Outcome::Won,
+            (Some((winner, _)), _) if winner == self.me => Outcome::Won,
             (Some(_), _) => Outcome::Lost,
             (None, Some(_)) if human_lost_city => Outcome::CityLost,
             (None, Some(_)) => Outcome::Won,
@@ -161,8 +162,12 @@ impl App {
                 ..
             } = e
             {
-                fame += if *player == HUMAN { *won } else { *loser_fame };
-                booty += if *player == HUMAN { *gold } else { 0 };
+                fame += if *player == self.me {
+                    *won
+                } else {
+                    *loser_fame
+                };
+                booty += if *player == self.me { *gold } else { 0 };
             }
         }
         let mut results = CombatResults {
@@ -210,7 +215,7 @@ impl App {
         let city_battle = site.is_some_and(|s| s.city) || looted.is_some();
         let won = matches!(outcome, Outcome::Won | Outcome::OpponentFled);
         results.paper = if city_battle {
-            let human_attacked = site.is_some_and(|s| s.attacker == HUMAN);
+            let human_attacked = site.is_some_and(|s| s.attacker == self.me);
             if won == human_attacked {
                 9
             } else {
@@ -416,9 +421,9 @@ impl App {
                     r.asking = false;
                     if let Some(city) = r.city {
                         let events = self.game.apply(
-                            HUMAN,
+                            self.me,
                             Command::RazeCity {
-                                player: HUMAN,
+                                player: self.me,
                                 city,
                             },
                         );
@@ -526,9 +531,10 @@ mod tests {
     #[test]
     fn a_win_and_a_loss_read_the_fame_of_the_human_side_and_pick_their_paper() -> TestResult {
         let mut app = App::for_test();
-        let won = results(&mut app, &[spoils(HUMAN, 8, -3), ended(HUMAN, RIVAL)])?;
+        let me = app.me;
+        let won = results(&mut app, &[spoils(me, 8, -3), ended(me, RIVAL)])?;
         assert_eq!((won.outcome, won.fame, won.paper), (Outcome::Won, 8, 10));
-        let lost = results(&mut app, &[spoils(RIVAL, 8, -3), ended(RIVAL, HUMAN)])?;
+        let lost = results(&mut app, &[spoils(RIVAL, 8, -3), ended(RIVAL, me)])?;
         assert_eq!(
             (lost.outcome, lost.fame, lost.paper),
             (Outcome::Lost, -3, 11)
@@ -539,9 +545,10 @@ mod tests {
     #[test]
     fn a_retreat_is_told_from_the_side_that_ran() -> TestResult {
         let mut app = App::for_test();
+        let me = app.me;
         let fled = |side| Event::Battle(BattleEvent::Fled { side });
         app.note_battle_start(
-            HUMAN,
+            me,
             RIVAL,
             Position {
                 x: 1,
@@ -549,13 +556,13 @@ mod tests {
                 ..start_of(&app)?
             },
         );
-        let ours = results(&mut app, &[fled(Side::Attacker), ended(RIVAL, HUMAN)])?;
+        let ours = results(&mut app, &[fled(Side::Attacker), ended(RIVAL, me)])?;
         assert_eq!(ours.outcome, Outcome::Fled);
-        let theirs = results(&mut app, &[fled(Side::Defender), ended(HUMAN, RIVAL)])?;
+        let theirs = results(&mut app, &[fled(Side::Defender), ended(me, RIVAL)])?;
         assert_eq!(theirs.outcome, Outcome::OpponentFled);
         let slow = results(
             &mut app,
-            &[Event::Battle(BattleEvent::Exhausted), ended(HUMAN, RIVAL)],
+            &[Event::Battle(BattleEvent::Exhausted), ended(me, RIVAL)],
         )?;
         assert_eq!(slow.outcome, Outcome::Exhausted);
         Ok(())
@@ -564,7 +571,7 @@ mod tests {
     fn start_of(app: &App) -> Result<Position, &'static str> {
         app.game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .and_then(|&u| app.game.units().unit_position(u))
             .ok_or("the human has no unit")

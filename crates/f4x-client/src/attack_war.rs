@@ -6,7 +6,7 @@ use crate::frame::Layout;
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::text::Args;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use f4x_core::diplomacy::{DiplomacyCommand, Treaty};
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
@@ -29,9 +29,9 @@ impl Modal for AttackWar {
         match app.confirmation_box(&Layout::new(), &text, input) {
             Some(true) => {
                 let mut events = app.game.apply(
-                    HUMAN,
+                    app.me,
                     Command::Diplomacy(DiplomacyCommand::DeclareWar {
-                        player: HUMAN,
+                        player: app.me,
                         on: self.on,
                     }),
                 );
@@ -47,7 +47,7 @@ impl Modal for AttackWar {
 
 impl App {
     pub(crate) fn war_to_declare(&self, to: Position) -> Option<PlayerId> {
-        let defenders = self.game.economy().hostile_at(to, HUMAN)?;
+        let defenders = self.game.economy().hostile_at(to, self.me)?;
         let owner = defenders
             .first()
             .and_then(|&u| self.game.units().unit_owner(u))
@@ -55,7 +55,8 @@ impl App {
                 let city = self.game.economy().city_at(to)?;
                 self.game.economy().city_owner(city)
             })?;
-        (self.game.takes_part_in_diplomacy(owner) && self.game.treaty(HUMAN, owner) != Treaty::War)
+        (self.game.takes_part_in_diplomacy(owner)
+            && self.game.treaty(self.me, owner) != Treaty::War)
             .then_some(owner)
     }
 
@@ -79,7 +80,7 @@ mod tests {
     fn a_war_is_to_be_declared_only_on_a_wizard_the_human_is_not_at_war_with() -> TestResult {
         let mut app = App::for_test();
         let rival = PlayerId(1);
-        let unit = app.game.units().player_units(HUMAN)[0];
+        let unit = app.game.units().player_units(app.me)[0];
         let kind = app.game.units().unit_kind_id(unit).ok_or("a kind")?;
         let at = app.game.units().unit_position(unit).ok_or("a position")?;
         let (w, h) = {
@@ -112,7 +113,7 @@ mod tests {
             })
             .ok_or("no square for a rival's unit")?;
         assert_eq!(app.war_to_declare(to), Some(rival));
-        app.game.declare_war(HUMAN, rival);
+        app.game.declare_war(app.me, rival);
         assert_eq!(app.war_to_declare(to), None, "already at war");
         assert_eq!(
             app.war_to_declare(at),

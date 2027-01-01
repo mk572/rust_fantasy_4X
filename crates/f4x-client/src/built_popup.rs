@@ -10,7 +10,7 @@ use macroquad::prelude::*;
 use crate::audio::{music, Track};
 use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const TOP: f32 = 60.0;
 const CELL: (f32, f32) = (41.0, 43.0);
@@ -58,14 +58,14 @@ impl App {
             eprintln!("unknown building {id}");
             return;
         };
-        let Some(city) = self.game.economy().cities().first().map(|c| c.0) else {
+        let Some(city) = self.first_own_city().map(|c| c.0) else {
             return;
         };
         self.modals.enqueue(BuiltNotice { city, building });
     }
 
     pub(crate) fn announce_built(&mut self, city: hecs::Entity, building: BuildingId) {
-        if self.game.economy().city_owner(city) == Some(HUMAN) {
+        if self.game.economy().city_owner(city) == Some(self.me) {
             self.modals.enqueue(BuiltNotice { city, building });
         }
     }

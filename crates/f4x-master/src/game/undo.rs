@@ -95,7 +95,9 @@ impl Game {
     }
 
     pub(super) fn run_undoable(&mut self, command: Command) -> Vec<Event> {
-        if !self.history.on || self.battle.is_some() {
+        // A saved location stays when a command is taken back, so it is no step of its own.
+        let lasting = matches!(command, Command::SaveLocation { .. });
+        if !self.history.on || self.battle.is_some() || lasting {
             return self
                 .world
                 .apply_in(&mut self.battle, command, &mut self.state.rng);

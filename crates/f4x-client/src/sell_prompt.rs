@@ -250,14 +250,14 @@ impl App {
             }),
             SellPrompt::Buy { city, .. } => Some(Command::BuyProduction { city: *city }),
             SellPrompt::TurnOff { city, spell, .. } => Some(Command::TurnOffCitySpell {
-                player: crate::view::HUMAN,
+                player: self.me,
                 city: *city,
                 spell: *spell,
             }),
             SellPrompt::Refused(_) => None,
         };
         if let Some(command) = command.filter(|_| yes) {
-            let events = self.game.apply(crate::view::HUMAN, command);
+            let events = self.game.apply(self.me, command);
             self.note(events);
         }
         None
@@ -351,7 +351,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::HUMAN;
     use f4x_def::testdir::TestResult;
 
     fn input_at(button: MouseButton, x: f32, y: f32) -> Input {
@@ -476,7 +475,7 @@ mod tests {
             .economy()
             .cities()
             .iter()
-            .find(|c| c.1.owner == HUMAN)
+            .find(|c| c.1.owner == app.me)
             .ok_or("the human has no city")?;
         let eco = app.game.economy();
         let building = app
@@ -491,7 +490,7 @@ mod tests {
     fn gold(app: &App) -> Result<i32, &'static str> {
         Ok(app
             .game
-            .player(HUMAN)
+            .player(app.me)
             .ok_or("no human")?
             .treasury()
             .gold
@@ -563,7 +562,7 @@ mod tests {
             .economy()
             .cities()
             .iter()
-            .find(|c| c.1.owner == HUMAN)
+            .find(|c| c.1.owner == app.me)
             .ok_or("the human has no city")?;
         let smithy = BuildingId::new(5 /* smithy */);
         let market = BuildingId::new(23 /* marketplace */);

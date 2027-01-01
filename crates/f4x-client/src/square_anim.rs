@@ -7,7 +7,7 @@ use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
 use crate::spell_art::Role;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_def::rules::{SpellId, SpellTarget};
@@ -37,7 +37,7 @@ impl App {
         if !self.prefs.get(Pref::SpellAnimations) {
             return;
         }
-        if player != HUMAN && !self.rival_spell_seen(player, Some(at), false) {
+        if player != self.me && !self.rival_spell_seen(player, Some(at), false) {
             return;
         }
         if let Some(anim) = self.square_anim_for(spell, at, None) {
@@ -87,7 +87,7 @@ impl App {
             eprintln!("unknown spell {id}");
             return;
         };
-        let Some(city) = self.game.economy().cities().first().map(|c| c.0) else {
+        let Some(city) = self.first_own_city().map(|c| c.0) else {
             return;
         };
         let at = self.city_position(city);
@@ -148,7 +148,7 @@ mod tests {
     fn tile(app: &App) -> Result<Position, &'static str> {
         app.game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .and_then(|&u| app.game.units().unit_position(u))
             .ok_or("the human has no unit")
@@ -166,10 +166,10 @@ mod tests {
             .id_numbered(0 /* earth_to_mud */)
             .ok_or("no earth_to_mud")?;
         app.prefs.set(Pref::SpellAnimations, false);
-        app.announce_square_spell(HUMAN, spell, at);
+        app.announce_square_spell(app.me, spell, at);
         assert!(!app.modals.has(kind::SQUARE_ANIM));
         app.prefs.set(Pref::SpellAnimations, true);
-        app.announce_square_spell(HUMAN, spell, at);
+        app.announce_square_spell(app.me, spell, at);
         assert!(app.modals.has(kind::SQUARE_ANIM));
         Ok(())
     }
@@ -186,7 +186,7 @@ mod tests {
                 .spells
                 .id_numbered(id)
                 .ok_or(format!("no spell {id}"))?;
-            app.announce_square_spell(HUMAN, spell, at);
+            app.announce_square_spell(app.me, spell, at);
         }
         assert!(!app.modals.has(kind::SQUARE_ANIM));
         Ok(())

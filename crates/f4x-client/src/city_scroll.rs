@@ -11,7 +11,7 @@ use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
 use crate::spell_art::Show;
 use crate::text::Args;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use f4x_def::rules::{Realm, SpellId, SpellTarget};
@@ -85,8 +85,8 @@ impl App {
         let Some(city) = self.game.economy().city_at(at) else {
             return;
         };
-        let own = self.game.economy().city_owner(city) == Some(HUMAN);
-        if player != HUMAN && !own && !self.rival_spell_seen(player, Some(at), false) {
+        let own = self.game.economy().city_owner(city) == Some(self.me);
+        if player != self.me && !own && !self.rival_spell_seen(player, Some(at), false) {
             return;
         }
         if let Some(scroll) = self.city_scroll_for(player, spell, city, None) {
@@ -129,7 +129,7 @@ impl App {
             eprintln!("unknown spell {id}");
             return;
         };
-        let Some(city) = self.game.economy().cities().first().map(|c| c.0) else {
+        let Some(city) = self.first_own_city().map(|c| c.0) else {
             return;
         };
         match self.city_scroll_for(PlayerId(by), spell, city, Some(get_time() - seconds)) {
@@ -187,7 +187,7 @@ impl App {
             44.0,
         );
         let spell_name_term = self.names.spell_term(scroll.spell.num());
-        let line = if scroll.player == HUMAN {
+        let line = if scroll.player == self.me {
             self.text_with(
                 "spell.you_cast",
                 &Args::new().term("spell", spell_name_term),
@@ -224,7 +224,7 @@ mod tests {
         let spell = spell.expect("spell");
         let table = &mut app.audio.table.global_music;
         table.insert(num, "own/piece".into());
-        let scroll = app.city_scroll_for(HUMAN, spell, city, None);
+        let scroll = app.city_scroll_for(app.me, spell, city, None);
         assert_eq!(
             scroll.expect("a city spell").music,
             Track::piece_file("own/piece")
@@ -243,7 +243,7 @@ mod tests {
             .expect("the new game has a city");
         let spells = &app.game.content().rules.spells;
         let scroll = |id: u16| {
-            app.city_scroll_for(HUMAN, spells.id_numbered(id).expect("spell"), city, None)
+            app.city_scroll_for(app.me, spells.id_numbered(id).expect("spell"), city, None)
         };
         let good = scroll(11 /* natures_eye */).expect("a city spell");
         let realm = spells

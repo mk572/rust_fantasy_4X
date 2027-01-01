@@ -5,7 +5,7 @@ use crate::city_pick::Step;
 use crate::input::Input;
 use crate::modal::{keep, Modal};
 use crate::unit_task::Mission;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 use f4x_core::map::Position;
 use f4x_core::rules::Stat;
 use f4x_core::unit::task::Role;
@@ -118,13 +118,13 @@ impl App {
             choices.push(Choice::Road);
         }
         if units
-            .player_units(HUMAN)
+            .player_units(self.me)
             .iter()
             .any(|u| !self.selection.contains(u))
         {
             choices.push(Choice::Escort);
         }
-        if !self.game.economy().cities_of(HUMAN).is_empty() {
+        if !self.game.economy().cities_of(self.me).is_empty() {
             choices.push(Choice::Reinforce);
         }
         if any(&|u| self.game.economy().is_ship(u)) {
@@ -284,12 +284,12 @@ mod tests {
         let first = *app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .ok_or("the human has no unit")?;
         let at = app.game.units().unit_position(first).ok_or("a position")?;
         app.select_at(at);
-        for u in app.game.units().player_units(HUMAN) {
+        for u in app.game.units().player_units(app.me) {
             app.game
                 .scenario_set_moves_left(u, f4x_def::half_int::HalfInt::ZERO);
         }
@@ -397,7 +397,7 @@ mod tests {
                 .units
                 .id_numbered(unit)
                 .ok_or(format!("no unit {unit}"))?;
-            app.selection = vec![app.game.spawn_unit(HUMAN, at, id)];
+            app.selection = vec![app.game.spawn_unit(app.me, at, id)];
             assert!(app.order_choices().contains(&choice), "{unit}");
             app.selection = vec![first];
         }

@@ -73,7 +73,13 @@ fn a_refused_command_changes_nothing() {
     );
 }
 
-const NOT_TRIED: &[(&str, &str)] = &[("Battle", "needs a battle going: its own sweep below")];
+const NOT_TRIED: &[(&str, &str)] = &[
+    ("Battle", "needs a battle going: its own sweep below"),
+    (
+        "SaveLocation",
+        "touches nothing of the play; refused and accepted in f4x-master's tests/it/undo.rs",
+    ),
+];
 
 fn battle_spells(w: &f4x_core::world::World) -> Vec<f4x_core::rules::SpellId> {
     w.content()

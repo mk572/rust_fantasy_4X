@@ -294,7 +294,6 @@ const GOLD_CHECK: Color = Color::new(0.95, 0.8, 0.3, 1.0);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::HUMAN;
     use f4x_def::testdir::TestResult;
 
     fn pick_of(n: usize, ticked: usize, attacking: bool) -> FighterPick {
@@ -400,7 +399,7 @@ mod tests {
         let pos = app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .and_then(|&u| app.game.units().unit_position(u))
             .ok_or("the human has no unit")?;
@@ -417,7 +416,7 @@ mod tests {
                 .ok_or("a unit is not in the content")
         });
         for i in 0..app.game.max_tile() {
-            app.game.spawn_unit(HUMAN, pos, kinds[i % 3]?);
+            app.game.spawn_unit(app.me, pos, kinds[i % 3]?);
         }
         let units = app.own_units_at(pos);
         assert!(units.len() > app.game.max_battle_side());

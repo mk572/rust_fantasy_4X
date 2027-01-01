@@ -11,7 +11,7 @@ use f4x_def::rules::{Ability, SpellId};
 use macroquad::prelude::*;
 
 use crate::ui::{self, GOLD};
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 pub use crate::resolution::{DESIGN_H as ORIGINAL_H, DESIGN_W as ORIGINAL_W};
 
@@ -366,11 +366,11 @@ impl App {
 
         let gold = self
             .game
-            .player(HUMAN)
+            .player(self.me)
             .map_or(f4x_def::half_int::HalfInt::ZERO, |p| p.treasury().gold);
         let mana = self
             .game
-            .player(HUMAN)
+            .player(self.me)
             .map_or(f4x_def::half_int::HalfInt::ZERO, |p| p.treasury().mana);
         let view = (lay.origin.x, lay.origin.y, s);
         let style = if gold.floor() > 9999 || mana.floor() > 9999 {
@@ -440,8 +440,8 @@ impl App {
     fn draw_summary(&mut self, lay: &Layout, click: &mut FrameClick, input: &Input) {
         let s = lay.scale;
         let view = (lay.origin.x, lay.origin.y, s);
-        let t = self.cache.budget(&self.game, HUMAN);
-        let income = self.cache.income(&self.game, HUMAN);
+        let t = self.cache.budget(&self.game, self.me);
+        let income = self.cache.income(&self.game, self.me);
         let net_mana = income.split.mana - income.mana_upkeep;
         let (px, py) = spot::PANELS;
         self.draw_pic(lay, "main", 34, 0, px, py);
@@ -566,7 +566,7 @@ impl App {
                     x: x as u32,
                     y: y as u32,
                 };
-                if !self.game.is_explored(HUMAN, at) {
+                if !self.game.is_explored(self.me, at) {
                     continue;
                 }
                 let art = &self.art;
@@ -590,7 +590,7 @@ impl App {
         for (_, city, at) in self.game.economy().cities() {
             let (i, j) = ((at.x as i32 - start_x).rem_euclid(w), at.y as i32 - start_y);
             if at.plane == self.plane
-                && self.game.is_explored(HUMAN, at)
+                && self.game.is_explored(self.me, at)
                 && (0..COLS).contains(&i)
                 && (0..ROWS).contains(&j)
             {

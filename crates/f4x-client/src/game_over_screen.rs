@@ -14,7 +14,7 @@ use macroquad::prelude::*;
 
 use crate::frame::Layout;
 use crate::hall_of_fame::{self, Entry};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 pub fn headline(texts: &Texts, won: bool, kind: EndKind, winner: Args) -> (String, String) {
     let (title, reason) = match (won, kind) {
@@ -103,7 +103,7 @@ impl App {
                 y += 5.0;
             }
         }
-        let banished = self.game.banished_wizards(HUMAN);
+        let banished = self.game.banished_wizards(self.me);
         let count = banished.len();
         let args = Args::new()
             .count("n", count)
@@ -121,7 +121,7 @@ impl App {
             self.draw_pic(lay, &hall, 0, 0, X + 35.0 * i as f32, 87.0);
         }
         self.draw_pic(lay, "halofam", 31, 0, X, 123.0);
-        let fame = self.game.fame(HUMAN);
+        let fame = self.game.fame(self.me);
         self.draw_styled(
             view,
             &score_style(2),
@@ -152,7 +152,7 @@ impl App {
     }
 
     pub fn open_test_game_over(&mut self) {
-        self.game.world_mut().complete_mastery(HUMAN);
+        self.game.world_mut().complete_mastery(self.me);
         self.game.check_end();
     }
 }
@@ -172,14 +172,14 @@ impl Page for GameOverPage {
             let r = lay.rect(crate::resolution::SCREEN);
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.08, 0.06, 1.0));
         }
-        let wizard = app.game.wizard(HUMAN);
+        let wizard = app.game.wizard(app.me);
         let name = wizard.map_or_else(String::new, |w| w.name());
         let race = wizard.and_then(|w| w.capital_race());
         let race_icon = race
             .and_then(|r| app.art.race(r.num())?.score_icon)
             .unwrap_or(0);
         app.draw_styled(view, &score_style(3).center(), &name, 160.0, 3.0);
-        let score = app.game.score(HUMAN);
+        let score = app.game.score(app.me);
 
         match score.flat {
             Some(flat) => app.draw_flat_score(view, flat, score.percent),
@@ -228,7 +228,7 @@ impl Page for GameOverPage {
             let table = app.player_dir.join(hall_of_fame::FILE);
             app.keep_score(&table, entry);
             let winner = app.wizard_arg(Args::new(), "winner", over.winner);
-            let (title, reason) = headline(app.texts(), over.winner == HUMAN, over.kind, winner);
+            let (title, reason) = headline(app.texts(), over.winner == app.me, over.kind, winner);
             app.log.push(app.text_with(
                 "end.log",
                 &Args::new().text("title", title).text("reason", reason),

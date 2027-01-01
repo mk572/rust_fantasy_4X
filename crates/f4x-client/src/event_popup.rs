@@ -15,7 +15,7 @@ use macroquad::prelude::*;
 use crate::audio::{music, Track};
 use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const MASCOT: &[(f32, f32)] = &[
     (-2.0, 2.0),
@@ -143,7 +143,7 @@ impl App {
             return;
         };
         let (world, rng) = self.game.world_and_rng();
-        match world.cheat_event(kind, HUMAN, rng) {
+        match world.cheat_event(kind, self.me, rng) {
             Ok(events) => {
                 self.note(events);
             }
@@ -154,7 +154,7 @@ impl App {
     fn mascot_realm(&self) -> usize {
         let books: Vec<i32> = REALMS
             .iter()
-            .map(|&r| self.game.wizard(HUMAN).map_or(0, |m| m.books_in(r)))
+            .map(|&r| self.game.wizard(self.me).map_or(0, |m| m.books_in(r)))
             .collect();
         mascot_of(&books)
     }
@@ -271,7 +271,7 @@ impl App {
         let args = Args::new()
             .term("spell", spell)
             .term("counter_spell", counter_spell);
-        if counter == HUMAN {
+        if counter == self.me {
             let args = self.wizard_arg(args, "wizard", caster);
             self.text_with("spell.fizzled_by_you", &args)
         } else {
@@ -411,7 +411,7 @@ impl App {
         spell: f4x_def::rules::SpellId,
         counter_spell: Term,
     ) -> Option<SpellNotice> {
-        if caster != HUMAN && counter != HUMAN {
+        if caster != self.me && counter != self.me {
             return None;
         }
         let name = self
@@ -450,10 +450,10 @@ impl App {
             .game
             .player_ids()
             .into_iter()
-            .find(|&id| id != HUMAN && self.game.is_wizard(id));
+            .find(|&id| id != self.me && self.game.is_wizard(id));
         if let Some(rival) = rival {
             let text = self.fizzle_text(
-                HUMAN,
+                self.me,
                 rival,
                 Term::plain("Fire Bolt"),
                 self.spell_term_of("suppress_magic"),
@@ -656,15 +656,15 @@ mod tests {
             .game
             .player_ids()
             .into_iter()
-            .find(|&id| id != HUMAN && app.game.is_wizard(id))
+            .find(|&id| id != app.me && app.game.is_wizard(id))
             .ok_or("the game has no rival wizard")?;
         let second = f4x_core::player::MONSTERS;
         let by_you = app
-            .fizzle_notice(HUMAN, first, fire, app.spell_term_of("suppress_magic"))
+            .fizzle_notice(app.me, first, fire, app.spell_term_of("suppress_magic"))
             .ok_or("your spell fizzling is not told")?;
         assert!(by_you.fizzled());
         let yours = app
-            .fizzle_notice(first, HUMAN, fire, app.spell_term_of("suppress_magic"))
+            .fizzle_notice(first, app.me, fire, app.spell_term_of("suppress_magic"))
             .ok_or("your counter spell is not told")?;
         assert_ne!(by_you.text, yours.text);
         assert!(app

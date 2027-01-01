@@ -134,7 +134,7 @@ pub(crate) fn dragged(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::{App, HUMAN};
+    use crate::view::App;
     use f4x_def::rules::{BuildingId, UnitId};
     use f4x_def::testdir::TestResult;
 
@@ -153,7 +153,7 @@ mod tests {
     fn setup() -> Result<Setup, &'static str> {
         let app = App::for_test();
         let economy = app.game.economy();
-        let city = economy.cities_of(HUMAN).first().ok_or("no city")?.0;
+        let city = economy.cities_of(app.me).first().ok_or("no city")?.0;
         let rules = &app.game.content().rules;
         let mut units = rules
             .units

@@ -1,9 +1,11 @@
 //! Undo gives back the game as it was, and only what may be taken back.
 
+use f4x_core::map::Position;
+use f4x_core::world::{Command, Event, Rejection};
 use f4x_def::names::NameBundle;
 use f4x_master::UndoError;
 
-use crate::support::{a_change_that_can_be_taken_back, busy_round, games, text};
+use crate::support::{a_change_that_can_be_taken_back, busy_round, content, games, text};
 
 #[test]
 fn undo_gives_back_the_game_as_it_was() {
@@ -42,6 +44,46 @@ fn the_saved_map_locations_stay_after_an_undo() {
     let saved = game.locations(player);
     game.undo().expect("takes it back");
     assert_eq!(game.locations(player), saved);
+}
+
+#[test]
+fn saving_a_map_location_is_no_step_to_take_back_and_stays_in_the_replay() {
+    for (name, mut game) in games() {
+        let player = game.player_ids()[0];
+        let units = game.units();
+        let mine = units.player_units(player)[0];
+        let at = units.unit_position(mine).expect("on the map");
+        game.start_recording();
+        game.set_undo(true);
+        let before = a_change_that_can_be_taken_back(&mut game).expect("a change");
+        let slot = 1;
+        assert!(game
+            .command(Command::SaveLocation { player, slot, at })
+            .is_empty());
+        game.undo().expect("takes the change back");
+        assert_ne!(text(game.world()), before, "{name}: the place went too");
+        assert_eq!(game.locations(player), vec![(slot, at)], "{name}");
+        assert!(!game.can_undo(), "{name}: saving a place was a step");
+        let replay = game.replay_so_far().expect("a recording");
+        let (again, _) = replay.play(content(), usize::MAX).expect("plays");
+        assert_eq!(text(again.world()), text(game.world()), "{name}");
+    }
+}
+
+#[test]
+fn a_map_location_that_does_not_exist_is_refused() {
+    let (_, mut game) = games().remove(0);
+    let player = game.player_ids()[0];
+    let unit = game.units().player_units(player)[0];
+    let at = game.units().unit_position(unit).expect("on the map");
+    let off = Position { x: u32::MAX, ..at };
+    for (slot, at) in [(f4x_core::world::MAP_LOCATIONS, at), (0, off)] {
+        assert_eq!(
+            game.command(Command::SaveLocation { player, slot, at }),
+            [Event::Rejected(Rejection::NoSuchLocation)]
+        );
+    }
+    assert!(game.locations(player).is_empty());
 }
 
 #[test]

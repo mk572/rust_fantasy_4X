@@ -14,7 +14,7 @@ use macroquad::prelude::*;
 
 use crate::icon_art::{InfoOf, InfoWhere};
 use crate::preferences::{Pref, BATTLE_PREFS};
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const LEFT: f32 = 50.0;
 const COLUMN: f32 = 112.0;
@@ -190,7 +190,8 @@ impl App {
     }
 
     pub(crate) fn battle_info_pages(&self) -> Vec<InfoPage> {
-        let (Some(info), Some(battle)) = (self.game.battle_info(HUMAN), self.game.battle()) else {
+        let (Some(info), Some(battle)) = (self.game.battle_info(self.me), self.game.battle())
+        else {
             return Vec::new();
         };
         let items = |list: &[InfoItem]| list.iter().map(|i| self.info_item(i)).collect::<Vec<_>>();
@@ -203,7 +204,7 @@ impl App {
         };
         let economy = self.game.economy();
         let city = battle.site.and_then(|s| economy.city_at(s));
-        let opponent = if battle.attacker == HUMAN {
+        let opponent = if battle.attacker == self.me {
             battle.defender
         } else {
             battle.attacker
@@ -246,7 +247,7 @@ impl App {
                 | InfoWhere::CityDefender
                 | InfoWhere::Liberator => {
                     for (player, side) in
-                        [(opponent, &mut page.opponent), (HUMAN, &mut page.viewer)]
+                        [(opponent, &mut page.opponent), (self.me, &mut page.viewer)]
                     {
                         let fits = match line.at {
                             InfoWhere::Defender => battle.defender == player,
@@ -588,12 +589,12 @@ mod tests {
         let rules = &app.game.content().rules;
         let (retort, _) = rules.retorts.iter().next().ok_or("no retort")?;
         let of = InfoOf::Retort(retort.num());
-        app.game.world_mut().cheat_set_retort(HUMAN, retort, false);
-        assert!(!app.has_info_of(HUMAN, of));
-        app.game.world_mut().cheat_set_retort(HUMAN, retort, true);
-        assert!(app.has_info_of(HUMAN, of));
+        app.game.world_mut().cheat_set_retort(app.me, retort, false);
+        assert!(!app.has_info_of(app.me, of));
+        app.game.world_mut().cheat_set_retort(app.me, retort, true);
+        assert!(app.has_info_of(app.me, of));
         assert_eq!(
-            app.info_name(Some(HUMAN), of),
+            app.info_name(Some(app.me), of),
             app.names.retort(retort.num())
         );
         Ok(())

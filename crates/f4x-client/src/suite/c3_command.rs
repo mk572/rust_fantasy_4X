@@ -6,19 +6,19 @@ use f4x_core::world::{Command, Event, Rejection};
 use f4x_def::testdir::{evenly, par_map, sample};
 
 use crate::order_menu::Choice;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 use super::support::app;
 
 fn with_selection(whole_stack: bool) -> Option<App> {
     let mut app = app();
-    let first = *app.game.units().player_units(HUMAN).first()?;
+    let first = *app.game.units().player_units(app.me).first()?;
     let at = app.game.units().unit_position(first)?;
     app.select_at(at);
     if !whole_stack {
         app.selection = vec![first];
     }
-    for u in app.game.units().player_units(HUMAN) {
+    for u in app.game.units().player_units(app.me) {
         app.game
             .scenario_set_moves_left(u, f4x_def::half_int::HalfInt::ZERO);
     }
@@ -95,11 +95,11 @@ fn a_refusal_of_a_command_reaches_the_player_as_a_line_of_words() {
         .game
         .player_ids()
         .into_iter()
-        .find(|&p| p != HUMAN && app.game.is_wizard(p))
+        .find(|&p| p != app.me && app.game.is_wizard(p))
         .expect("a rival");
     let events = app
         .game
-        .apply(HUMAN, Command::BalanceFarmers { player: rival });
+        .apply(app.me, Command::BalanceFarmers { player: rival });
     let why = events
         .iter()
         .find_map(|e| match e {

@@ -99,6 +99,9 @@ fn monkey(seed: u64, frames: u32, policy: bool) -> Result<Reached, String> {
                 app()
             }
         });
+        if seed % 3 == 2 {
+            super::support::take_another_seat(&mut app);
+        }
         let mut reached = Reached::default();
         let mut last = ((String::new(), Vec::new(), 0u32), ());
         let mut same = 0u32;
@@ -125,9 +128,7 @@ fn monkey(seed: u64, frames: u32, policy: bool) -> Result<Reached, String> {
             );
             for &unit in &app.selection {
                 let owner = app.game.units().unit_owner(unit);
-                if owner != Some(crate::view::HUMAN)
-                    || app.game.units().unit_position(unit).is_none()
-                {
+                if owner != Some(app.me) || app.game.units().unit_position(unit).is_none() {
                     return Err(format!(
                         "frame {n}: the selection holds {unit:?}, owner {owner:?}"
                     ));

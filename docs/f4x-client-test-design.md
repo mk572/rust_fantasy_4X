@@ -32,6 +32,7 @@ The suite is inside the binary (`src/suite/`, since the crate has no library tar
 | 12 | **Names the code uses exist:** hotkey actions, unshared modal kinds (`SHARED_KINDS`). | `tests/it/coupling.rs` |
 | 13 | **Animations end** within a bound at any step size and leave the same state. | `c13_time` |
 | 14 | **Inventory pin:** screens, modal kinds, hotkeys, switches, key counts (`F4X_REFRESH_PINS=1 cargo test -p f4x-client --test it inventory`). | `tests/it/inventory.rs` |
+| 15 | **Any seat:** the client plays the game's human whichever wizard that is: screens, turns, saved places, and nothing told of strangers (`c4_know`, a third of the seeds of `c11_play`). | `c15_seat` |
 
 ## Rules for a test here
 

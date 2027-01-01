@@ -112,7 +112,6 @@ pub(crate) type WalkKey = (f4x_core::map::Position, Vec<hecs::Entity>, u64);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::HUMAN;
     use f4x_def::testdir::TestResult;
 
     fn over_the_map(app: &App) -> Input {
@@ -171,7 +170,7 @@ mod tests {
         let unit = *app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .ok_or("the human has no unit")?;
         app.selection = vec![unit];
@@ -210,7 +209,7 @@ mod tests {
         let unit = *app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .ok_or("the human has no unit")?;
         app.selection = vec![unit];
@@ -244,7 +243,7 @@ mod tests {
         let unit = *app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .ok_or("the human has no unit")?;
         app.selection = vec![unit];

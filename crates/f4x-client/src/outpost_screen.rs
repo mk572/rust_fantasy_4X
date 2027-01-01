@@ -16,7 +16,7 @@ use f4x_core::world::Command;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const WINDOW: (f32, f32) = (30.0, 50.0);
 const SCAPE: (f32, f32, f32, f32) = (215.0, 80.0, 72.0, 66.0);
@@ -66,8 +66,7 @@ impl App {
     }
 
     pub fn open_first_outpost(&mut self, new: bool) {
-        if let Some((city, ..)) = self.game.economy().cities().first() {
-            let city = *city;
+        if let Some((city, _)) = self.first_own_city() {
             if !new {
                 let spells: Vec<_> = self
                     .game
@@ -84,7 +83,7 @@ impl App {
                     self.game.world_mut().attach_enchantment(
                         f4x_core::rules::exec::Target::City(city),
                         spell,
-                        HUMAN,
+                        self.me,
                     );
                 }
             }
@@ -189,7 +188,7 @@ impl App {
         let lay = Layout::new();
         let prompt = self.text("outpost.name_starting");
         if self.name_box(&lay, (60.0, 30.0), &prompt, &mut name, input) {
-            let events = self.game.apply(HUMAN, Command::RenameCity { city, name });
+            let events = self.game.apply(self.me, Command::RenameCity { city, name });
             self.note(events);
             None
         } else {
@@ -203,7 +202,7 @@ impl App {
             .economy()
             .cities()
             .into_iter()
-            .find(|(e, c, _)| c.owner == HUMAN && self.game.economy().is_fortress_city(*e));
+            .find(|(e, c, _)| c.owner == self.me && self.game.economy().is_fortress_city(*e));
         if let Some((city, ..)) = capital {
             let name = self.city_name(city);
             self.modals.open(CapitalName { city, name });
@@ -331,7 +330,7 @@ impl Page for OutpostUi {
         } else if input.key_pressed(KeyCode::Escape)
             || (input.mouse_pressed(MouseButton::Left) && !on_list)
         {
-            if left.is_some() && app.game.economy().city_owner(city) == Some(HUMAN) {
+            if left.is_some() && app.game.economy().city_owner(city) == Some(app.me) {
                 app.select_at(at);
             }
             app.screen = Screen::Map;
@@ -349,7 +348,7 @@ impl OutpostUi {
         self.name = name;
         if done {
             let name = std::mem::take(&mut self.name);
-            let events = app.game.apply(HUMAN, Command::RenameCity { city, name });
+            let events = app.game.apply(app.me, Command::RenameCity { city, name });
             app.note(events);
             self.naming = false;
         }

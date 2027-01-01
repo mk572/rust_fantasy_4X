@@ -20,7 +20,7 @@ use macroquad::prelude::*;
 
 use crate::diplomacy_text as say;
 use crate::frame::Layout;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const PORTRAIT_AT: (f32, f32) = (107.0, 13.0);
 const MIRROR_AT: (f32, f32) = (95.0, 1.0);
@@ -111,7 +111,7 @@ struct Row {
 }
 
 fn ok_trade(app: &App, with: PlayerId, draft: Draft) -> bool {
-    app.game.check_proposal(HUMAN, with, draft.kind()).is_ok()
+    app.game.check_proposal(app.me, with, draft.kind()).is_ok()
 }
 
 fn takes_counter(kind: ProposalKind) -> bool {
@@ -201,7 +201,7 @@ impl App {
         let call = proposal.round == 0 && self.game.is_call_to_arms(proposal);
         (call || takes_counter(proposal.kind))
             && proposal.round + 1 < self.game.content().rules.config.diplomacy.max_rounds
-            && !self.game.wizard(HUMAN).is_some_and(|w| w.is_banished())
+            && !self.game.wizard(self.me).is_some_and(|w| w.is_banished())
     }
 
     pub(crate) fn open_counter(&mut self, proposal: Proposal) -> bool {
@@ -230,10 +230,10 @@ impl App {
     }
 
     fn start_talk(&mut self, with: PlayerId) -> Option<DiploUi> {
-        if !self.game.have_met(HUMAN, with) {
+        if !self.game.have_met(self.me, with) {
             return None;
         }
-        if self.game.wizard(HUMAN).is_some_and(|w| w.is_banished()) {
+        if self.game.wizard(self.me).is_some_and(|w| w.is_banished()) {
             self.log.push(self.text("log.banished_diplomacy"));
             return None;
         }
@@ -241,7 +241,7 @@ impl App {
         let first = self
             .game
             .diplomacy
-            .stance(HUMAN, with)
+            .stance(self.me, with)
             .is_some_and(|s| s.stage == Stage::Greeted);
         let salt = (self.game.round() as usize).wrapping_add(usize::from(with.0));
         let personality = self
@@ -264,9 +264,9 @@ impl App {
                 Mood::Neutral
             };
             self.game.apply(
-                HUMAN,
+                self.me,
                 Command::Diplomacy(f4x_core::diplomacy::DiplomacyCommand::Greeted {
-                    player: HUMAN,
+                    player: self.me,
                     with,
                 }),
             );
@@ -284,11 +284,11 @@ impl App {
     }
 
     pub fn open_test_talk(&mut self, menu: &str, relation: i32) {
-        let Some(with) = self.game.wizards().into_iter().find(|&w| w != HUMAN) else {
+        let Some(with) = self.game.wizards().into_iter().find(|&w| w != self.me) else {
             return;
         };
-        self.game.world_mut().make_contact(HUMAN, with);
-        self.master.set_feeling(&self.game, with, HUMAN, relation);
+        self.game.world_mut().make_contact(self.me, with);
+        self.master.set_feeling(&self.game, with, self.me, relation);
         self.game.world_mut().drain_diplomacy_events();
         let Some(mut ui) = self.start_talk(with) else {
             return;
@@ -318,7 +318,7 @@ impl App {
     }
 
     fn audience_refused(&self, with: PlayerId) -> bool {
-        self.master.refuses_audience(&self.game, with, HUMAN)
+        self.master.refuses_audience(&self.game, with, self.me)
     }
 
     pub(crate) fn diplo_name(&self, p: PlayerId) -> String {
@@ -342,14 +342,14 @@ impl App {
             .player_ids()
             .into_iter()
             .filter(|&t| self.game.takes_part_in_diplomacy(t) && !self.game.is_dormant(t))
-            .filter(|&t| t != HUMAN && t != with)
+            .filter(|&t| t != self.me && t != with)
             .filter(|&t| {
                 let kind = if war {
                     ProposalKind::WarOn(t)
                 } else {
                     ProposalKind::BreakAllianceWith(t)
                 };
-                self.game.check_proposal(HUMAN, with, kind).is_ok()
+                self.game.check_proposal(self.me, with, kind).is_ok()
             })
             .collect()
     }
@@ -371,7 +371,7 @@ impl App {
 
     fn exchange_realms(&self, with: PlayerId) -> Vec<Realm> {
         let rules = &self.game.content().rules;
-        let spells = self.spells_to_give(with, HUMAN);
+        let spells = self.spells_to_give(with, self.me);
         Realm::ALL
             .into_iter()
             .filter(|&r| spells.iter().any(|&s| rules.spells.get(s).realm == r))
@@ -406,16 +406,16 @@ impl App {
     ) -> Option<String> {
         use f4x_core::diplomacy::DiplomacyEvent as D;
         match d {
-            D::ContactMade { a, b } if a == HUMAN || b == HUMAN => {
-                let other = if a == HUMAN { b } else { a };
+            D::ContactMade { a, b } if a == self.me || b == self.me => {
+                let other = if a == self.me { b } else { a };
                 self.greetings_due.push(other);
                 Some(self.text_with(
                     "diplomacy.met",
                     &Args::new().text("wizard", self.diplo_name(other)),
                 ))
             }
-            D::WarDeclared { attacker, defender } if attacker == HUMAN || defender == HUMAN => {
-                let other = if attacker == HUMAN {
+            D::WarDeclared { attacker, defender } if attacker == self.me || defender == self.me => {
+                let other = if attacker == self.me {
                     defender
                 } else {
                     attacker
@@ -439,7 +439,7 @@ impl App {
                     .text("victim", self.diplo_name(victim));
                 Some(self.text_with("diplomacy.breaks_treaty", &args))
             }
-            D::IndependenceLost { player } if self.game.have_met(HUMAN, player) => {
+            D::IndependenceLost { player } if self.game.have_met(self.me, player) => {
                 let race = self.game.race_of_player(player)?;
                 let num = self.game.content().rules.races.get(race).num;
                 Some(self.text_with(
@@ -447,11 +447,11 @@ impl App {
                     &Args::new().term("race", self.names.race_plural_term(num)),
                 ))
             }
-            D::Remarked { from, to, why } if to == HUMAN => Some(self.text_with(
+            D::Remarked { from, to, why } if to == self.me => Some(self.text_with(
                 why.key(),
                 &Args::new().text("wizard", self.diplo_name(from)),
             )),
-            D::Warned { from, to } if to == HUMAN => Some(self.text_with(
+            D::Warned { from, to } if to == self.me => Some(self.text_with(
                 "diplomacy.warns_you",
                 &Args::new().text("wizard", self.diplo_name(from)),
             )),
@@ -459,8 +459,8 @@ impl App {
                 owner,
                 intruder,
                 warning,
-            } if owner == HUMAN || intruder == HUMAN => {
-                let (key, other) = if intruder == HUMAN {
+            } if owner == self.me || intruder == self.me => {
+                let (key, other) = if intruder == self.me {
                     ("diplomacy.trespass", owner)
                 } else {
                     ("diplomacy.you_warn_trespass", intruder)
@@ -476,7 +476,7 @@ impl App {
                     ),
                 )
             }
-            D::GoldGiven { from, to, gold } if to == HUMAN && from != HUMAN => Some(
+            D::GoldGiven { from, to, gold } if to == self.me && from != self.me => Some(
                 self.text_with(
                     "diplomacy.gives_gold",
                     &Args::new()
@@ -484,7 +484,7 @@ impl App {
                         .count("gold", gold),
                 ),
             ),
-            D::SpellGiven { from, to, spell } if to == HUMAN && from != HUMAN => {
+            D::SpellGiven { from, to, spell } if to == self.me && from != self.me => {
                 let name_term = self
                     .names
                     .spell_term(self.game.content().rules.spells.get(spell).num);
@@ -497,8 +497,8 @@ impl App {
                     ),
                 )
             }
-            D::TreatyChanged { a, b, treaty } if a == HUMAN || b == HUMAN => {
-                let other = if a == HUMAN { b } else { a };
+            D::TreatyChanged { a, b, treaty } if a == self.me || b == self.me => {
+                let other = if a == self.me { b } else { a };
                 let key = match treaty {
                     Treaty::None | Treaty::War => return None,
                     Treaty::Pact => "diplomacy.have_pact",
@@ -513,15 +513,15 @@ impl App {
 impl DiploUi {
     fn diplo_rows(&self, app: &App) -> (String, Vec<Row>) {
         let with = self.with;
-        let status = app.game.treaty(HUMAN, with);
-        let ok = |kind| app.game.check_proposal(HUMAN, with, kind).is_ok();
+        let status = app.game.treaty(app.me, with);
+        let ok = |kind| app.game.check_proposal(app.me, with, kind).is_ok();
         let forget = || row(app.text("diplomacy.forget_it"), true, Act::Back);
         match self.menu {
             Menu::Main => {
                 let war = status == Treaty::War;
                 let gold = app
                     .game
-                    .player(HUMAN)
+                    .player(app.me)
                     .map_or(0, |p| p.treasury().gold.floor());
                 let mut rows = vec![
                     row(
@@ -587,7 +587,7 @@ impl DiploUi {
                 if app.game.race_of_player(with).is_some() {
                     rows.retain(|r| !matches!(r.act, Act::Go(Menu::ExchangeRealm)));
                 }
-                let prompt = match PlayerView::new(&app.game, HUMAN).map_news(with) {
+                let prompt = match PlayerView::new(&app.game, app.me).map_news(with) {
                     Some(news) => app.text_with(
                         "diplomacy.exchange_what_prompt_maps",
                         &Args::new()
@@ -603,13 +603,13 @@ impl DiploUi {
                 let mut rows: Vec<Row> = [
                     (
                         ProposalKind::TradePact,
-                        pacts.has_trade_pact(HUMAN, with),
+                        pacts.has_trade_pact(app.me, with),
                         "diplomacy.trade_pact",
                         "diplomacy.trade_pact_held",
                     ),
                     (
                         ProposalKind::ResearchPact,
-                        pacts.has_research_pact(HUMAN, with),
+                        pacts.has_research_pact(app.me, with),
                         "diplomacy.research_pact",
                         "diplomacy.research_pact_held",
                     ),
@@ -715,7 +715,7 @@ impl DiploUi {
             Menu::Tribute => {
                 let gold = app
                     .game
-                    .player(HUMAN)
+                    .player(app.me)
                     .map_or(0, |p| p.treasury().gold.floor());
                 let cap = gold / 25 * 25;
                 let amounts: Vec<i32> = if cap < 100 {
@@ -738,7 +738,7 @@ impl DiploUi {
                     .collect();
                 rows.push(row(
                     app.text("diplomacy.spells"),
-                    !app.spells_to_give(HUMAN, with).is_empty(),
+                    !app.spells_to_give(app.me, with).is_empty(),
                     Act::Go(Menu::TributeSpell),
                 ));
                 rows.push(forget());
@@ -746,7 +746,7 @@ impl DiploUi {
             }
             Menu::TributeSpell => {
                 let mut rows: Vec<Row> = app
-                    .spells_to_give(HUMAN, with)
+                    .spells_to_give(app.me, with)
                     .into_iter()
                     .take(5)
                     .map(|s| {
@@ -762,7 +762,7 @@ impl DiploUi {
             }
             Menu::ExchangeRealm => {
                 let realms = app.exchange_realms(with);
-                if realms.is_empty() || app.spells_to_give(HUMAN, with).is_empty() {
+                if realms.is_empty() || app.spells_to_give(app.me, with).is_empty() {
                     return (say::nothing_to_trade(app.texts()), vec![forget()]);
                 }
                 let mut rows: Vec<Row> = realms
@@ -778,7 +778,7 @@ impl DiploUi {
             Menu::ExchangeGet(realm) => {
                 let rules = &app.game.content().rules;
                 let mut rows: Vec<Row> = app
-                    .spells_to_give(with, HUMAN)
+                    .spells_to_give(with, app.me)
                     .into_iter()
                     .filter(|&s| rules.spells.get(s).realm == realm)
                     .take(5)
@@ -796,7 +796,7 @@ impl DiploUi {
             Menu::ExchangeGive(get) => {
                 let rules = &app.game.content().rules;
                 let mut rows: Vec<Row> = app
-                    .spells_to_give(HUMAN, with)
+                    .spells_to_give(app.me, with)
                     .into_iter()
                     .take(5)
                     .map(|s| {
@@ -856,8 +856,8 @@ impl DiploUi {
             }
             Menu::TradeAdd(side) => {
                 let (owner, to) = match side {
-                    Side::Give => (HUMAN, with),
-                    Side::Ask => (with, HUMAN),
+                    Side::Give => (app.me, with),
+                    Side::Ask => (with, app.me),
                 };
                 let neutral = app.game.race_of_player(with).is_some();
                 let mut rows: Vec<Row> = Cat::ALL
@@ -885,8 +885,8 @@ impl DiploUi {
             }
             Menu::TradePick(side, cat) => {
                 let (owner, to) = match side {
-                    Side::Give => (HUMAN, with),
-                    Side::Ask => (with, HUMAN),
+                    Side::Give => (app.me, with),
+                    Side::Ask => (with, app.me),
                 };
                 let mut rows: Vec<Row> = if cat == Cat::Gold {
                     let gold = app
@@ -956,7 +956,7 @@ impl DiploUi {
                 };
                 let mut rows = vec![row(
                     app.text(yes),
-                    !open && app.game.check_proposal(p.from, HUMAN, p.kind).is_ok(),
+                    !open && app.game.check_proposal(p.from, app.me, p.kind).is_ok(),
                     Act::AnswerTrade(true),
                 )];
                 if !matches!(p.kind, ProposalKind::WarPrice { .. }) {
@@ -989,7 +989,7 @@ impl DiploUi {
     }
 
     fn waiting_offer(&self, app: &App) -> Option<Proposal> {
-        f4x_core::player::view::PlayerView::new(&app.game, HUMAN)
+        f4x_core::player::view::PlayerView::new(&app.game, app.me)
             .proposals_to_me()
             .into_iter()
             .find(|&p| {
@@ -1024,25 +1024,25 @@ impl DiploUi {
         let level = relation_level(app.feeling(with));
         let command = if counter {
             f4x_core::diplomacy::DiplomacyCommand::Counter {
-                player: HUMAN,
+                player: app.me,
                 from: with,
                 kind,
             }
         } else {
             f4x_core::diplomacy::DiplomacyCommand::Propose {
-                from: HUMAN,
+                from: app.me,
                 to: with,
                 kind,
             }
         };
         let call = !counter
             && app.game.is_call_to_arms(Proposal {
-                from: HUMAN,
+                from: app.me,
                 to: with,
                 kind,
                 round: 0,
             });
-        let mut events = app.game.apply(HUMAN, Command::Diplomacy(command));
+        let mut events = app.game.apply(app.me, Command::Diplomacy(command));
         if events.iter().any(|e| matches!(e, Event::Rejected(_))) {
             app.note(events);
             let said = say::refused(app.texts(), kind, level, salt);
@@ -1063,7 +1063,7 @@ impl DiploUi {
         });
         let countered = events.iter().any(|e| {
             matches!(e, Event::Diplomacy(f4x_core::diplomacy::DiplomacyEvent::ProposalCountered { new, .. })
-                if new.to == HUMAN)
+                if new.to == app.me)
         });
         app.note(events);
         let called_again = self
@@ -1082,7 +1082,7 @@ impl DiploUi {
                 self.diplo_say(said, Mood::Good, false)
             }
             Some((false, false)) if kind == ProposalKind::Threat => {
-                let at_war = app.game.treaty(HUMAN, with) == Treaty::War;
+                let at_war = app.game.treaty(app.me, with) == Treaty::War;
                 let key = if at_war {
                     "diplomacy.threat_war"
                 } else {
@@ -1091,7 +1091,7 @@ impl DiploUi {
                 let said = app.text(key);
                 self.diplo_say(said, Mood::Bad, false);
             }
-            Some((false, false)) if call && app.game.treaty(HUMAN, with) != Treaty::Alliance => {
+            Some((false, false)) if call && app.game.treaty(app.me, with) != Treaty::Alliance => {
                 let said = app.text("diplomacy.call_refused");
                 self.diplo_say(said, Mood::Bad, false);
             }
@@ -1125,9 +1125,9 @@ impl DiploUi {
             Act::Propose(kind) => self.diplo_propose(app, kind),
             Act::Break => {
                 let events = app.game.apply(
-                    HUMAN,
+                    app.me,
                     Command::Diplomacy(f4x_core::diplomacy::DiplomacyCommand::BreakTreaty {
-                        player: HUMAN,
+                        player: app.me,
                         with,
                     }),
                 );
@@ -1136,9 +1136,9 @@ impl DiploUi {
             }
             Act::Gold(amount) => {
                 let events = app.game.apply(
-                    HUMAN,
+                    app.me,
                     Command::Diplomacy(f4x_core::diplomacy::DiplomacyCommand::GiveGold {
-                        from: HUMAN,
+                        from: app.me,
                         to: with,
                         amount,
                     }),
@@ -1152,9 +1152,9 @@ impl DiploUi {
             }
             Act::GiveSpell(spell) => {
                 let events = app.game.apply(
-                    HUMAN,
+                    app.me,
                     Command::Diplomacy(f4x_core::diplomacy::DiplomacyCommand::GiveSpell {
-                        from: HUMAN,
+                        from: app.me,
                         to: with,
                         spell,
                     }),
@@ -1234,7 +1234,7 @@ impl DiploUi {
                 let call = app.game.is_call_to_arms(p);
                 let events = app.answer_offer(with, accept);
                 app.note(events);
-                let allied = app.game.treaty(HUMAN, with) == Treaty::Alliance;
+                let allied = app.game.treaty(app.me, with) == Treaty::Alliance;
                 if call {
                     let (key, mood) = if accept {
                         ("diplomacy.call_thanks", Mood::Good)
@@ -1272,7 +1272,7 @@ impl Page for DiploUi {
 
     fn frame(&mut self, app: &mut App, input: &Input) {
         let with = self.with;
-        if !app.game.have_met(HUMAN, with) {
+        if !app.game.have_met(app.me, with) {
             self.leave(app);
             return;
         }
@@ -1440,14 +1440,15 @@ mod tests {
     use super::*;
     use f4x_def::testdir::TestResult;
 
+    const ME: PlayerId = PlayerId(0);
     const RIVAL: PlayerId = PlayerId(1);
 
     #[test]
     fn the_pact_menu_is_there_under_the_expanded_options() {
         for expanded in [false, true] {
             let mut app = App::for_test();
-            app.game.make_contact(HUMAN, RIVAL);
-            app.game.start_treaty(HUMAN, RIVAL, Treaty::Pact);
+            app.game.make_contact(app.me, RIVAL);
+            app.game.start_treaty(app.me, RIVAL, Treaty::Pact);
             app.game
                 .scenario_change_settings(|s| s.rules.expanded_diplomacy = expanded);
             let ui = |menu| {
@@ -1474,7 +1475,7 @@ mod tests {
 
     fn app_with_books() -> App {
         let mut app = App::for_test();
-        let mut human = app.game.wizard_mut(HUMAN).expect("a human wizard");
+        let mut human = app.game.wizard_mut(app.me).expect("a human wizard");
         for &realm in f4x_core::rules::BOOK_REALMS {
             let books = &mut human.get_mut::<f4x_core::wizard::sheet::Books>().0;
             let n = books.entry(realm).or_insert(0);
@@ -1486,8 +1487,8 @@ mod tests {
     #[test]
     fn world_maps_are_offered_under_exchange_when_the_options_are_expanded() -> TestResult {
         let mut app = App::for_test();
-        app.game.make_contact(HUMAN, RIVAL);
-        app.game.start_treaty(HUMAN, RIVAL, Treaty::Pact);
+        app.game.make_contact(app.me, RIVAL);
+        app.game.start_treaty(app.me, RIVAL, Treaty::Pact);
         let ui = |menu| DiploUi {
             with: RIVAL,
             menu,
@@ -1526,7 +1527,7 @@ mod tests {
             .ok_or("no independent race")?;
         let news = f4x_core::diplomacy::DiplomacyEvent::IndependenceLost { player: race };
         assert_eq!(app.diplomacy_line(news.clone()), None, "never met");
-        app.game.make_contact(HUMAN, race);
+        app.game.make_contact(app.me, race);
         let line = app.diplomacy_line(news).ok_or("no news")?;
         let num = app.game.race_of_player(race).ok_or("no race")?;
         let num = app.game.content().rules.races.get(num).num;
@@ -1538,12 +1539,12 @@ mod tests {
     #[test]
     fn the_human_chooses_which_unit_of_a_lot_goes_before_the_offer_is_made() -> TestResult {
         let mut app = App::for_test();
-        app.game.make_contact(HUMAN, RIVAL);
-        let home = app.game.economy().cities_of(HUMAN)[0].1;
+        app.game.make_contact(app.me, RIVAL);
+        let home = app.game.economy().cities_of(app.me)[0].1;
         let unit = f4x_core::rules::UnitId::new(113 /* high_men_paladins */);
         let made = [
-            app.game.spawn_unit(HUMAN, home, unit),
-            app.game.spawn_unit(HUMAN, home, unit),
+            app.game.spawn_unit(app.me, home, unit),
+            app.game.spawn_unit(app.me, home, unit),
         ];
         let lot = f4x_core::diplomacy::trade::UnitLot::of(&app.game, made[0]).ok_or("a lot")?;
         let mut ui = DiploUi {
@@ -1579,7 +1580,7 @@ mod tests {
     fn a_counter_starts_from_the_offer_turned_round_and_keeps_its_treaty() {
         let proposal = Proposal {
             from: RIVAL,
-            to: HUMAN,
+            to: ME,
             kind: ProposalKind::Priced {
                 deal: Deal::Alliance,
                 give: Goods::NONE,
@@ -1610,7 +1611,7 @@ mod tests {
         let third = PlayerId(2);
         let call = Proposal {
             from: RIVAL,
-            to: HUMAN,
+            to: ME,
             kind: ProposalKind::WarOn(third),
             round: 0,
         };
@@ -1629,20 +1630,20 @@ mod tests {
     #[test]
     fn what_a_wizard_can_give_is_what_the_other_lacks_the_dearest_first() -> TestResult {
         let mut app = app_with_books();
-        let offered = app.spells_to_give(RIVAL, HUMAN);
+        let offered = app.spells_to_give(RIVAL, app.me);
         assert!(
             !offered.is_empty(),
             "the rival starts with spells the human lacks"
         );
-        let human = app.game.wizard(HUMAN).ok_or("no human wizard")?;
+        let human = app.game.wizard(app.me).ok_or("no human wizard")?;
         assert!(offered.iter().all(|&s| !human.knows(s)));
         let spells = &app.game.content().rules.spells;
         assert!(offered
             .windows(2)
             .all(|w| spells.get(w[0]).research_cost >= spells.get(w[1]).research_cost));
         let first = offered[0];
-        assert!(app.game.cheat_learn_spell(HUMAN, first));
-        assert!(!app.spells_to_give(RIVAL, HUMAN).contains(&first));
+        assert!(app.game.cheat_learn_spell(app.me, first));
+        assert!(!app.spells_to_give(RIVAL, app.me).contains(&first));
         Ok(())
     }
 
@@ -1650,7 +1651,7 @@ mod tests {
     fn the_exchange_menu_lists_the_realms_the_wizard_has_a_spell_in() {
         let app = app_with_books();
         let rules = &app.game.content().rules;
-        let spells = app.spells_to_give(RIVAL, HUMAN);
+        let spells = app.spells_to_give(RIVAL, app.me);
         let realms = app.exchange_realms(RIVAL);
         assert!(!realms.is_empty());
         for realm in Realm::ALL {

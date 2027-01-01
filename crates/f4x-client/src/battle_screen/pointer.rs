@@ -60,7 +60,7 @@ impl App {
                 RED_CROSS
             }
         };
-        match (Self::seen_unit_at(battle, cell), sel) {
+        match (self.seen_unit_at(battle, cell), sel) {
             (Some(target), _) if target.side == battle.active => FINGER,
             (Some(_), Some(u)) => strike(u),
             (Some(_), None) => RED_CROSS,
@@ -90,7 +90,6 @@ impl App {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::view::HUMAN;
     use f4x_battle::battle::RangedKind;
     use f4x_def::testdir::TestResult;
 
@@ -102,7 +101,7 @@ pub(super) mod tests {
 
     pub fn fight() -> Result<Fight, Box<dyn std::error::Error>> {
         let mut app = App::for_test();
-        let attackers = app.game.units().player_units(HUMAN);
+        let attackers = app.game.units().player_units(app.me);
         let pos = attackers
             .first()
             .and_then(|&u| app.game.units().unit_position(u))
@@ -119,7 +118,7 @@ pub(super) mod tests {
             app.game.spawn_unit(f4x_core::player::MONSTERS, pos, kind),
         ];
         app.game.apply(
-            HUMAN,
+            app.me,
             Command::BeginBattle {
                 attackers,
                 defenders,

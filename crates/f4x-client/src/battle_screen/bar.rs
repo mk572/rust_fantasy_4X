@@ -200,7 +200,7 @@ impl App {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         self.draw_pic(&lay, "backgrnd", 3, 0, 0.0, BAR_Y);
 
-        let mine = Self::human_side(battle).unwrap_or(Side::Attacker);
+        let mine = self.human_side(battle).unwrap_or(Side::Attacker);
         let ours = battle.player_of(mine);
         let theirs = battle.player_of(mine.other());
         for (player, x) in [(theirs, 40.0), (ours, 278.0)] {
@@ -221,7 +221,8 @@ impl App {
         let turn = self.text_with("battle.turn", &Args::new().count("turn", battle.turn));
         self.bar_text(view, 0, &turn, (218.0, 167.0), Align::Center);
 
-        let (skill, mana, range) = Self::my_caster(battle)
+        let (skill, mana, range) = self
+            .my_caster(battle)
             .map_or((0, HalfInt::default(), 10), |c| {
                 (c.skill_left, c.mana, c.range)
             });
@@ -267,8 +268,7 @@ impl App {
         let can_cast = my_turn
             && ui.aiming.is_none()
             && ui.fallen_list.is_none()
-            && (unit_caster.is_some()
-                || Self::my_caster(battle).is_some_and(|c| !c.cast_this_turn));
+            && (unit_caster.is_some() || self.my_caster(battle).is_some_and(|c| !c.cast_this_turn));
         let (lx, rx) = (LEFT_BUTTONS_X, RIGHT_BUTTONS_X);
         let row = |i: f32| BUTTONS_Y + 10.0 * i;
         if self.battle_button(&lay, "battle.button_spell", (lx, row(0.0)), can_cast, input)
@@ -522,7 +522,7 @@ impl App {
         {
             return;
         }
-        let Some(u) = hovered.and_then(|p| Self::seen_unit_at(battle, p)) else {
+        let Some(u) = hovered.and_then(|p| self.seen_unit_at(battle, p)) else {
             return;
         };
         let n = battle.now_of(u);

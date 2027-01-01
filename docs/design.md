@@ -139,8 +139,11 @@ setting that fills in the original's bonuses for computer wizards and sets how h
 - Which races build a building is its `races` list in `buildings.ron`, complete (empty means nobody);
   `requires` only orders construction, and the loader rejects inconsistent lists.
 - Saves are snapshots, not command logs.
+- Multiplayer is meant for strangers: a server runs the game and sends each player only what they may know. The
+  client plays the game's human whichever player that is (`App::me`), and changes the game in play only by commands;
+  it still reads the whole world, which a client for remote play cannot.
 
 ## 12. Open questions
 
-- Multiplayer: in v1, or only keep the command log compatible (task 811)?
+- Multiplayer (task 811): when, and with which network protocol?
 - Source of final art.

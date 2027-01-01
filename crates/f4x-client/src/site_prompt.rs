@@ -260,7 +260,7 @@ impl App {
             || !matches!(self.screen, Screen::Map)
             || !self.item_pool_pending
             || self.modals.has(crate::modal::kind::EVENT)
-            || !self.game.offers(crate::view::HUMAN).is_empty()
+            || !self.game.offers(self.me).is_empty()
         {
             return false;
         }

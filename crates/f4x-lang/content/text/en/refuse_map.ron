@@ -66,4 +66,5 @@
     "refuse_map.not_your_command": "That order is not yours to give.",
     "refuse_map.setup_only": "No player can give that order.",
     "refuse_map.not_your_turn": "It is another player's turn.",
+    "refuse_map.no_such_location": "There is no such place to remember on the map.",
 }

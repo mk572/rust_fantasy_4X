@@ -16,7 +16,7 @@ use macroquad::audio::{
 use macroquad::prelude::*;
 
 use crate::preferences::Pref;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumIter)]
 pub(crate) enum Archive {
@@ -517,10 +517,10 @@ impl App {
             .game
             .player_ids()
             .into_iter()
-            .filter(|&p| p != HUMAN && self.game.is_wizard(p))
+            .filter(|&p| p != self.me && self.game.is_wizard(p))
             .filter_map(power)
             .collect();
-        power(HUMAN).map_or(music::BACKGROUND_NEUTRAL, |me| {
+        power(self.me).map_or(music::BACKGROUND_NEUTRAL, |me| {
             background_entry(me, &rivals)
         })
     }
@@ -534,7 +534,7 @@ impl App {
 
     fn combat_track(&mut self) -> Option<Track> {
         let battle = self.game.battle()?;
-        let foe = if battle.attacker == HUMAN {
+        let foe = if battle.attacker == self.me {
             battle.defender
         } else {
             battle.attacker
@@ -555,7 +555,7 @@ impl App {
 
     fn game_over_track(&self) -> Option<Track> {
         let over = self.game.game_over()?;
-        let won = over.winner == HUMAN;
+        let won = over.winner == self.me;
         Some(Track::piece(match (won, over.kind) {
             (true, _) => music::WIN_MILITARY,
             (false, f4x_core::world::endgame::EndKind::SpellOfMastery) => music::LOSE_BY_MAGIC,

@@ -10,7 +10,7 @@ use macroquad::prelude::*;
 
 use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Purpose {
@@ -82,7 +82,7 @@ impl App {
     pub(crate) fn open_advisor_menu(&mut self) {
         let vizier = self
             .game
-            .player(HUMAN)
+            .player(self.me)
             .is_some_and(|p| p.has_grand_vizier());
         let rows = ADVISORS
             .iter()
@@ -123,7 +123,7 @@ impl App {
             5 => self.open_chancellor_advisor(),
             6 => self.open_tax_collector(),
             7 => self.toggle_grand_vizier(),
-            8 => self.open_wizard(HUMAN),
+            8 => self.open_wizard(self.me),
             _ => {}
         }
     }
@@ -133,7 +133,7 @@ impl App {
         let quarters = self.game.content().rules.config.tax_gold_quarters.clone();
         let current = self
             .game
-            .player_component::<f4x_core::player::Tax>(HUMAN)
+            .player_component::<f4x_core::player::Tax>(self.me)
             .map_or(0, |t| usize::from(t.0));
         let rows = unrest
             .iter()
@@ -175,13 +175,13 @@ impl App {
     fn toggle_grand_vizier(&mut self) {
         let on = self
             .game
-            .player(HUMAN)
+            .player(self.me)
             .is_some_and(|p| p.has_grand_vizier());
         if on {
             self.game.apply(
-                HUMAN,
+                self.me,
                 Command::SetGrandVizier {
-                    player: HUMAN,
+                    player: self.me,
                     on: false,
                 },
             );
@@ -196,9 +196,9 @@ impl App {
         match self.confirmation_box(&Layout::new(), &text, input) {
             Some(true) => {
                 self.game.apply(
-                    HUMAN,
+                    self.me,
                     Command::SetGrandVizier {
-                        player: HUMAN,
+                        player: self.me,
                         on: true,
                     },
                 );
@@ -357,9 +357,9 @@ impl App {
             Purpose::Advisors => self.open_advisor(row),
             Purpose::Tax => {
                 self.game.apply(
-                    HUMAN,
+                    self.me,
                     Command::SetTaxRate {
-                        player: HUMAN,
+                        player: self.me,
                         rate: row as u8,
                     },
                 );

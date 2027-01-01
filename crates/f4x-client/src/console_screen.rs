@@ -3,11 +3,12 @@
 use crate::gfx::{clear_background, draw_rectangle, get_time, screen_height, screen_width};
 use crate::input::Input;
 use crate::page::Page;
+use f4x_core::player::PlayerId;
 use f4x_master::console::{Console, Mode, Request};
 use macroquad::prelude::*;
 
 use crate::ui::{GOLD, PANEL};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const MAX_LINES: usize = 500;
 
@@ -22,10 +23,10 @@ pub(crate) struct ConsoleUi {
     scroll: usize,
 }
 
-impl Default for ConsoleUi {
-    fn default() -> Self {
+impl ConsoleUi {
+    pub(crate) fn new(player: PlayerId) -> Self {
         Self {
-            console: Console::new(HUMAN),
+            console: Console::new(player),
             input: String::new(),
             lines: vec![
                 "Console. `help` lists the commands; `mode override` allows cheats.".into(),
@@ -325,7 +326,7 @@ mod tests {
         type_line(&mut app, &format!("new 3 players={more}"));
         assert_eq!(app.game.wizards().len(), more, "{:?}", app.console.lines);
         let seats = app.master.seats().iter();
-        let seated: Vec<_> = seats.map(|s| s.player()).filter(|&p| p != HUMAN).collect();
+        let seated: Vec<_> = seats.map(|s| s.player()).filter(|&p| p != app.me).collect();
         let expected = f4x_ai::computer_players(&app.game);
         assert_eq!(seated, expected);
         assert!(app.screen == Screen::Console, "the console stays open");

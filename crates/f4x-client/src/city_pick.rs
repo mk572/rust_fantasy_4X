@@ -5,7 +5,7 @@ use crate::gfx::{draw_rectangle, draw_rectangle_lines, screen_height, screen_wid
 use crate::input::Input;
 use crate::modal::{keep, Modal};
 use crate::ui::{self, GOLD};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 use f4x_core::rules::exec::Target;
 use f4x_def::rules::SpellId;
 use macroquad::prelude::*;
@@ -88,7 +88,7 @@ impl App {
         use f4x_def::rules::SpellTarget;
         let def = self.game.content().rules.spells.get(spell);
         let summons_to_a_circle = self.game.spell_summons(spell)
-            && self.game.has_several_circles(HUMAN)
+            && self.game.has_several_circles(self.me)
             && !f4x_core::spell::hero::HeroSummon::Resurrection.is_in(def);
         let by_target = matches!(def.target, SpellTarget::OwnCity | SpellTarget::EnemyCity);
         let by_hook =
@@ -103,12 +103,12 @@ impl App {
                 .cities()
                 .into_iter()
                 .filter(|&(c, _, at)| {
-                    let mine = self.game.economy().city_owner(c) == Some(HUMAN);
-                    (mine || self.game.is_explored(HUMAN, at))
+                    let mine = self.game.economy().city_owner(c) == Some(self.me);
+                    (mine || self.game.is_explored(self.me, at))
                         && !(ward && self.game.fully_warded(c))
                         && self
                             .game
-                            .check_target(HUMAN, spell, Some(Target::City(c)))
+                            .check_target(self.me, spell, Some(Target::City(c)))
                             .is_ok()
                 })
                 .map(|(c, ..)| c)
@@ -119,15 +119,15 @@ impl App {
     pub(crate) fn circle_cities(&self) -> Vec<hecs::Entity> {
         self.game
             .economy()
-            .cities_of(HUMAN)
+            .cities_of(self.me)
             .into_iter()
             .map(|c| c.0)
-            .filter(|&c| self.game.circle_in(HUMAN, c).is_some())
+            .filter(|&c| self.game.circle_in(self.me, c).is_some())
             .collect()
     }
 
     pub(crate) fn circle_position(&self, city: hecs::Entity) -> Option<f4x_core::map::Position> {
-        self.game.circle_in(HUMAN, city)
+        self.game.circle_in(self.me, city)
     }
 
     pub(crate) fn pick_city_for(&mut self, t: Targeting, cities: Vec<hecs::Entity>) {

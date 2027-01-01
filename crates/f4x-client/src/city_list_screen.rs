@@ -14,7 +14,7 @@ use crate::ui;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const ROWS: usize = 9;
 const SCROLL: usize = 5;
@@ -78,7 +78,7 @@ impl App {
         let rules = &self.game.content().rules;
         eco.cities()
             .into_iter()
-            .filter(|(_, c, _)| c.owner == HUMAN)
+            .filter(|(_, c, _)| c.owner == self.me)
             .map(|(city, _, _)| {
                 let e = eco.city_economy(city).unwrap_or_default();
                 let prod = eco.city_production(city);
@@ -144,7 +144,7 @@ impl Page for CityListUi {
 
         let owner = app
             .game
-            .wizard(HUMAN)
+            .wizard(app.me)
             .map_or_else(String::new, |w| w.name());
         let title = app.text_with("cities.title", &Args::new().text("owner", owner));
         app.draw_title_stack(
@@ -163,7 +163,7 @@ impl Page for CityListUi {
             let head = app.text(head);
             app.draw_styled(view, &Style::city_list_text(1), &head, x, 17.0);
         }
-        let (reserve_gold, reserve_mana) = app.game.player(HUMAN).map_or(
+        let (reserve_gold, reserve_mana) = app.game.player(app.me).map_or(
             (
                 f4x_def::half_int::HalfInt::ZERO,
                 f4x_def::half_int::HalfInt::ZERO,

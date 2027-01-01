@@ -20,7 +20,7 @@ use f4x_def::rules::{CastContext, Realm, SpellId, SpellTarget};
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Targeting {
@@ -161,7 +161,7 @@ impl App {
                 }
                 Some(BookSort::ManaCost) => of.sort_by_key(|&s| {
                     (
-                        self.game.casting_cost(HUMAN, s, false),
+                        self.game.casting_cost(self.me, s, false),
                         self.names.spell(rules.spells.get(s).num).to_string(),
                     )
                 }),
@@ -181,7 +181,7 @@ impl App {
     }
 
     fn book_spell_usable(&self, spell: SpellId) -> bool {
-        self.game.wizard(HUMAN).is_some_and(|m| m.knows(spell))
+        self.game.wizard(self.me).is_some_and(|m| m.knows(spell))
             && self
                 .game
                 .content()
@@ -193,7 +193,7 @@ impl App {
     }
 
     fn why_not_learnable(&self, spell: SpellId) -> BookAsk {
-        let Some(m) = self.game.wizard(HUMAN) else {
+        let Some(m) = self.game.wizard(self.me) else {
             return BookAsk::Say("spell.cannot_learn_yet");
         };
         let realm = Some(self.game.content().rules.spells.get(spell).realm);
@@ -278,14 +278,14 @@ impl App {
     }
 
     pub(crate) fn continue_cast(&mut self, spell: SpellId) {
-        let needs = self.game.spell_needs_target(HUMAN, spell);
+        let needs = self.game.spell_needs_target(self.me, spell);
         let cost = self
             .game
-            .casting_cost_with_extra(HUMAN, spell, self.chosen_extra(spell));
-        let instant = self.game.wizard(HUMAN).map_or(0, |m| m.skill_left());
+            .casting_cost_with_extra(self.me, spell, self.chosen_extra(spell));
+        let instant = self.game.wizard(self.me).map_or(0, |m| m.skill_left());
         let mana = self
             .game
-            .player(HUMAN)
+            .player(self.me)
             .map_or(0, |p| p.treasury().mana.floor());
         if needs && cost <= instant.min(mana) {
             if f4x_core::spell::hero::HeroSummon::Resurrection
@@ -317,10 +317,10 @@ impl App {
         }
         let extra = self.chosen_extra(spell);
         let events = self.game.apply(
-            HUMAN,
+            self.me,
             Command::CastSpell {
                 extra,
-                player: HUMAN,
+                player: self.me,
                 spell,
                 target: None,
             },
@@ -382,7 +382,7 @@ impl App {
             SpellTarget::OwnUnit | SpellTarget::EnemyUnit | SpellTarget::AnyUnit => {
                 let units = self.game.units().units_at(pos);
                 let wanted = units.into_iter().find(|&u| {
-                    let mine = self.game.units().unit_owner(u) == Some(HUMAN);
+                    let mine = self.game.units().unit_owner(u) == Some(self.me);
                     match def.target {
                         SpellTarget::OwnUnit => mine,
                         SpellTarget::EnemyUnit => !mine,
@@ -406,7 +406,7 @@ impl App {
                         .into_iter()
                         .find_map(|u| self.game.units().unit_owner(u))
                 })
-                .filter(|&o| o != HUMAN)
+                .filter(|&o| o != self.me)
                 .map(Target::Player),
             _ => Some(Target::Tile(pos)),
         };
@@ -415,7 +415,7 @@ impl App {
         {
             match target {
                 Some(Target::City(city))
-                    if self.game.economy().city_owner(city) == Some(HUMAN)
+                    if self.game.economy().city_owner(city) == Some(self.me)
                         && !self.game.fully_warded(city) =>
                 {
                     self.modals.open(crate::view::Ward {
@@ -436,7 +436,7 @@ impl App {
                 f4x_core::spell::special::RECALL,
                 f4x_core::spell::special::RECALL_ANYONE,
             );
-            if recalls && self.game.has_several_circles(HUMAN) {
+            if recalls && self.game.has_several_circles(self.me) {
                 let cities = self.circle_cities();
                 let prompt = self.text("battle.choose_circle");
                 self.pick_city(prompt, cities, move |app, city| {
@@ -459,18 +459,18 @@ impl App {
     pub(crate) fn cast_on(&mut self, t: Targeting, target: Target) {
         let cmd = if t.resolve {
             Command::ResolveCast {
-                player: HUMAN,
+                player: self.me,
                 target,
             }
         } else {
             Command::CastSpell {
                 extra: self.chosen_extra(t.spell),
-                player: HUMAN,
+                player: self.me,
                 spell: t.spell,
                 target: Some(target),
             }
         };
-        let events = self.game.apply(HUMAN, cmd.clone());
+        let events = self.game.apply(self.me, cmd.clone());
         if Self::refused_as_pointless(&events) {
             self.ask_cast_anyway(cmd, t.spell, Some(t));
             return;
@@ -503,8 +503,8 @@ impl App {
         if self.refuse_banished_spells() {
             return;
         }
-        if let Some(spell) = self.game.wizard(HUMAN).and_then(|m| m.casting_paid()) {
-            if self.game.spell_needs_target(HUMAN, spell) {
+        if let Some(spell) = self.game.wizard(self.me).and_then(|m| m.casting_paid()) {
+            if self.game.spell_needs_target(self.me, spell) {
                 self.aim_paid_spell(spell);
                 return;
             }
@@ -518,7 +518,7 @@ impl App {
         let spells = ui.castable_spells(self);
         ui.pages = self.book_pages_sorted(&spells, SMALL_PAGE, Some(ui.sort));
         let mut left = ui.last_left.min(ui.pages.len().saturating_sub(2));
-        if let Some(c) = self.game.wizard(HUMAN).and_then(|m| m.casting()) {
+        if let Some(c) = self.game.wizard(self.me).and_then(|m| m.casting()) {
             if let Some(i) = ui.pages.iter().position(|p| p.spells.contains(&c.spell)) {
                 left = i - i % 2;
             }
@@ -530,7 +530,7 @@ impl App {
 
 impl BookUi {
     fn castable_spells(&self, app: &App) -> Vec<SpellId> {
-        let Some(m) = app.game.wizard(HUMAN) else {
+        let Some(m) = app.game.wizard(app.me) else {
             return Vec::new();
         };
         let spells = &app.game.content().rules.spells;
@@ -567,7 +567,7 @@ impl BookUi {
                     .spell_term(app.game.content().rules.spells.get(spell).num);
                 let researching = app
                     .game
-                    .wizard(HUMAN)
+                    .wizard(app.me)
                     .and_then(|m| m.researching())
                     .is_some();
                 let text = app.text_with(
@@ -591,9 +591,9 @@ impl BookUi {
                             );
                         } else {
                             let events = app.game.apply(
-                                HUMAN,
+                                app.me,
                                 Command::SetResearch {
-                                    player: HUMAN,
+                                    player: app.me,
                                     spell,
                                 },
                             );
@@ -638,7 +638,7 @@ impl BookUi {
     }
 
     fn choose_spell_to_cast(&mut self, app: &mut App, spell: SpellId) {
-        let casting = app.game.wizard(HUMAN).and_then(|m| m.casting());
+        let casting = app.game.wizard(app.me).and_then(|m| m.casting());
         match casting {
             Some(c) if c.spell == spell => self.replace = Some((spell, true)),
             Some(_) => self.replace = Some((spell, false)),
@@ -769,15 +769,15 @@ impl BookUi {
         }
         let casting = app
             .game
-            .wizard(HUMAN)
+            .wizard(app.me)
             .and_then(|m| m.casting())
             .filter(|c| c.spell == spell);
         let cost = casting.map_or_else(
-            || app.game.casting_cost(HUMAN, spell, false),
+            || app.game.casting_cost(app.me, spell, false),
             |c| c.remaining,
         );
         let usable = app.book_spell_usable(spell);
-        let known = app.game.wizard(HUMAN).is_some_and(|m| m.knows(spell));
+        let known = app.game.wizard(app.me).is_some_and(|m| m.knows(spell));
         let ink = if usable {
             Color::new(0.2, 0.12, 0.05, 1.0)
         } else if known {
@@ -820,13 +820,13 @@ impl BookUi {
         );
         let skill = app
             .game
-            .wizard(HUMAN)
+            .wizard(app.me)
             .map_or(0, |m| m.casting_skill(&app.game.content().rules));
         let mana = app
             .game
-            .player(HUMAN)
+            .player(app.me)
             .map_or(0, |p| p.treasury().mana.floor());
-        let income = app.cache.income(&app.game, HUMAN).split.mana.floor();
+        let income = app.cache.income(&app.game, app.me).split.mana.floor();
         let limit = skill.min(mana + income).max(0);
         let turns = if limit == 0 {
             40
@@ -837,7 +837,7 @@ impl BookUi {
         if turns < 1 {
             let instant = app
                 .game
-                .wizard(HUMAN)
+                .wizard(app.me)
                 .map_or(0, |m| m.skill_left())
                 .min(mana)
                 >= cost;
@@ -938,7 +938,7 @@ impl BookUi {
             self.draw_spellbook(app, &lay, view, input);
             let casting = app
                 .game
-                .wizard(HUMAN)
+                .wizard(app.me)
                 .and_then(|m| m.casting())
                 .map(|c| {
                     app.names
@@ -949,12 +949,14 @@ impl BookUi {
             match app.confirm_box(&question, input) {
                 Some(true) => {
                     self.replace = None;
-                    let events = app.game.apply(HUMAN, Command::CancelCast { player: HUMAN });
+                    let events = app
+                        .game
+                        .apply(app.me, Command::CancelCast { player: app.me });
                     app.note(events);
                     if !abort_only
                         && app
                             .game
-                            .wizard(HUMAN)
+                            .wizard(app.me)
                             .is_some_and(|m| m.casting().is_none())
                     {
                         app.begin_cast(spell);
@@ -1022,7 +1024,7 @@ impl BookUi {
                         self.choose_spell_to_cast(app, spell);
                         return;
                     }
-                    if !app.game.wizard(HUMAN).is_some_and(|m| m.knows(spell)) {
+                    if !app.game.wizard(app.me).is_some_and(|m| m.knows(spell)) {
                         self.last_left = left;
                         self.ask = Some(app.why_not_learnable(spell));
                         return;

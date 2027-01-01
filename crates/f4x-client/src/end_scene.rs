@@ -14,7 +14,7 @@ use macroquad::prelude::*;
 
 use crate::audio::Track;
 use crate::frame::Layout;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const TICKS_PER_SECOND: f64 = 18.2;
 
@@ -163,14 +163,15 @@ impl App {
         };
         let wizard = self
             .game
-            .wizard(HUMAN)
+            .wizard(self.me)
             .map_or(0, |w| usize::from(w.portrait()));
-        if over.winner == HUMAN && over.kind == f4x_core::world::endgame::EndKind::SpellOfMastery {
+        if over.winner == self.me && over.kind == f4x_core::world::endgame::EndKind::SpellOfMastery
+        {
             let rivals = self
                 .game
                 .player_ids()
                 .into_iter()
-                .filter(|&p| p != HUMAN && self.game.is_wizard(p))
+                .filter(|&p| p != self.me && self.game.is_wizard(p))
                 .filter_map(|p| self.game.wizard(p))
                 .filter(|w| !w.is_banished())
                 .map(|w| usize::from(w.portrait()))
@@ -178,7 +179,8 @@ impl App {
             self.end_scenes
                 .push_back(Scene::new(Kind::Parade { wizard, rivals }));
         }
-        if over.winner != HUMAN && over.kind == f4x_core::world::endgame::EndKind::SpellOfMastery {
+        if over.winner != self.me && over.kind == f4x_core::world::endgame::EndKind::SpellOfMastery
+        {
             let realm = self.primary_realm();
             self.end_scenes.push_back(Scene::new(Kind::MasteryLost {
                 wizard,
@@ -187,7 +189,7 @@ impl App {
             }));
         }
         self.end_scenes
-            .push_back(Scene::new(if over.winner == HUMAN {
+            .push_back(Scene::new(if over.winner == self.me {
                 Kind::Win { wizard }
             } else {
                 Kind::Lose { wizard }
@@ -225,10 +227,10 @@ impl App {
             loser: portrait,
             winner,
             caption,
-            human: player == HUMAN,
+            human: player == self.me,
             feminine,
         }));
-        if banished && player != HUMAN {
+        if banished && player != self.me {
             let caption = self.text_with(
                 "end.returns",
                 &self.wizard_arg(Args::new(), "wizard", player),
@@ -241,14 +243,14 @@ impl App {
     pub fn open_test_scene(&mut self, name: &str) {
         let wizard = self
             .game
-            .wizard(HUMAN)
+            .wizard(self.me)
             .map_or(0, |w| usize::from(w.portrait()));
         let rival = self
             .game
             .player_ids()
             .into_iter()
-            .find(|&p| p != HUMAN && self.game.is_wizard(p))
-            .unwrap_or(HUMAN);
+            .find(|&p| p != self.me && self.game.is_wizard(p))
+            .unwrap_or(self.me);
         match name {
             "win" => self.end_scenes.push_back(Scene::new(Kind::Win { wizard })),
             "lose" => self.end_scenes.push_back(Scene::new(Kind::Lose { wizard })),
@@ -268,8 +270,8 @@ impl App {
                     .push_back(Scene::new(Kind::Parade { wizard, rivals }));
             }
             "conquest" => self.queue_conquest_scene(rival, None, true),
-            "conquest_by_wizard" => self.queue_conquest_scene(rival, Some(HUMAN), true),
-            "return" => self.queue_conquest_scene(rival, Some(HUMAN), true),
+            "conquest_by_wizard" => self.queue_conquest_scene(rival, Some(self.me), true),
+            "return" => self.queue_conquest_scene(rival, Some(self.me), true),
             other => eprintln!("unknown scene {other}"),
         }
     }

@@ -15,7 +15,7 @@ use macroquad::prelude::*;
 
 use crate::city_list_screen::scrolled;
 use crate::frame::Layout;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const ROWS: usize = 9;
 const BANNER_X: f32 = 31.0;
@@ -114,12 +114,12 @@ impl App {
             .into_iter()
             .map(|id| {
                 let relation = self.feeling(id);
-                let treaty = self.game.treaty(HUMAN, id);
+                let treaty = self.game.treaty(self.me, id);
                 let peace = treaty == Treaty::None
                     && self
                         .game
                         .diplomacy
-                        .stance(id, HUMAN)
+                        .stance(id, self.me)
                         .is_some_and(|s| s.peace_duration > 0);
                 Contact {
                     id,
@@ -187,7 +187,7 @@ impl App {
             .game
             .wizards()
             .into_iter()
-            .filter(|&w| w != HUMAN && !self.game.have_met(HUMAN, w))
+            .filter(|&w| w != self.me && !self.game.have_met(self.me, w))
             .filter(|&w| !self.game.player(w).is_some_and(|p| p.is_defeated()))
             .count();
         if unmet > 0 {
@@ -270,12 +270,12 @@ impl App {
             .game
             .player_ids()
             .into_iter()
-            .filter(|&id| id != HUMAN && self.game.takes_part_in_diplomacy(id))
+            .filter(|&id| id != self.me && self.game.takes_part_in_diplomacy(id))
             .collect();
         for (i, &id) in others.iter().enumerate() {
-            self.game.world_mut().make_contact(HUMAN, id);
+            self.game.world_mut().make_contact(self.me, id);
             let feeling = [-90, -50, -25, -5, 0, 15, 40, 70, 95][i % 9];
-            self.master.set_feeling(&self.game, id, HUMAN, feeling);
+            self.master.set_feeling(&self.game, id, self.me, feeling);
         }
         for (i, pair) in others.windows(2).enumerate() {
             let treaty = [Treaty::War, Treaty::Alliance, Treaty::Pact][i % 3];
@@ -285,12 +285,12 @@ impl App {
         if let Some(&first) = others.first() {
             self.game
                 .world_mut()
-                .start_treaty(HUMAN, first, Treaty::War);
+                .start_treaty(self.me, first, Treaty::War);
         }
         if let Some(&second) = others.get(1) {
             self.game
                 .world_mut()
-                .start_treaty(HUMAN, second, Treaty::Alliance);
+                .start_treaty(self.me, second, Treaty::Alliance);
         }
         self.game.world_mut().drain_diplomacy_events();
         self.open_diplomacy_list();
@@ -317,7 +317,7 @@ impl Page for DiplomacyListUi {
 
         let owner = app
             .game
-            .wizard(HUMAN)
+            .wizard(app.me)
             .map_or_else(String::new, |w| w.name());
         let title = app.text_with("diplomacy.list_title", &Args::new().text("owner", owner));
         app.draw_title_stack(
@@ -467,7 +467,7 @@ impl Page for DiplomacyListUi {
             }
         }
 
-        let (gold, mana) = app.game.player(HUMAN).map_or(
+        let (gold, mana) = app.game.player(app.me).map_or(
             (
                 f4x_def::half_int::HalfInt::ZERO,
                 f4x_def::half_int::HalfInt::ZERO,
@@ -519,7 +519,7 @@ mod tests {
             .game
             .wizards()
             .into_iter()
-            .filter(|&w| w != HUMAN)
+            .filter(|&w| w != app.me)
             .collect();
         assert!(!rivals.is_empty(), "the test game has a rival");
         let rows = app.diplomacy_rows();
@@ -528,7 +528,7 @@ mod tests {
             "nobody is met at the start"
         );
         assert!(matches!(rows.last(), Some(Row::Note(_))), "{rows:?}");
-        app.game.make_contact(HUMAN, rivals[0]);
+        app.game.make_contact(app.me, rivals[0]);
         let rows = app.diplomacy_rows();
         let met: Vec<PlayerId> = rows
             .iter()
@@ -547,10 +547,10 @@ mod tests {
             .game
             .wizards()
             .into_iter()
-            .find(|&w| w != HUMAN)
+            .find(|&w| w != app.me)
             .expect("a rival");
-        app.game.make_contact(HUMAN, rival);
-        app.game.start_treaty(HUMAN, rival, Treaty::War);
+        app.game.make_contact(app.me, rival);
+        app.game.start_treaty(app.me, rival, Treaty::War);
         let rows = app.diplomacy_rows();
         let Some(Row::Contact(c)) = rows.first() else {
             panic!("no contact row in {rows:?}");
@@ -581,7 +581,7 @@ mod tests {
             .game
             .wizards()
             .into_iter()
-            .find(|&w| w != HUMAN)
+            .find(|&w| w != app.me)
             .expect("a rival");
         let neutral = app
             .game
@@ -589,8 +589,8 @@ mod tests {
             .into_iter()
             .find(|&p| app.game.race_of_player(p).is_some() && !app.game.is_dormant(p))
             .expect("an independent race");
-        app.game.make_contact(HUMAN, neutral);
-        app.game.make_contact(HUMAN, rival);
+        app.game.make_contact(app.me, neutral);
+        app.game.make_contact(app.me, rival);
         let rows = app.diplomacy_rows();
         let heading = rows
             .iter()
@@ -615,8 +615,8 @@ mod tests {
             .into_iter()
             .find(|&p| app.game.is_dormant(p))
             .expect("a race with nothing");
-        app.game.make_contact(HUMAN, idle);
-        assert!(app.game.have_met(HUMAN, idle));
+        app.game.make_contact(app.me, idle);
+        assert!(app.game.have_met(app.me, idle));
         assert!(app.contacts().iter().all(|c| c.id != idle));
     }
 
@@ -627,15 +627,15 @@ mod tests {
             .game
             .wizards()
             .into_iter()
-            .find(|&w| w != HUMAN)
+            .find(|&w| w != app.me)
             .expect("a rival");
         assert!(
             !app.wizard_ranks().contains_key(&rival),
             "a wizard not met is not ranked"
         );
-        app.game.make_contact(HUMAN, rival);
+        app.game.make_contact(app.me, rival);
         let ranks = app.wizard_ranks();
-        let (mine, theirs) = (ranks[&HUMAN], ranks[&rival]);
+        let (mine, theirs) = (ranks[&app.me], ranks[&rival]);
         for k in 0..3 {
             assert!((1..=2).contains(&mine[k]) && (1..=2).contains(&theirs[k]));
             assert!(

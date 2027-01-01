@@ -19,7 +19,7 @@ use macroquad::prelude::*;
 
 use crate::craft_art::TAB_KEYS;
 use crate::frame::{Disabled, Layout};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 pub(crate) const KINDS: &[ItemKind] = &[
     ItemKind::Sword,
@@ -189,7 +189,7 @@ impl App {
     fn craft_allowed(&self, craft: Craft, kind: ItemKind) -> Vec<ItemPowerId> {
         let rules = &self.game.content().rules;
         self.game
-            .wizard(HUMAN)
+            .wizard(self.me)
             .map(|m| {
                 available_powers(kind, craft, &m, rules)
                     .iter()
@@ -201,7 +201,7 @@ impl App {
 
     fn charge_spells(&self) -> Vec<(SpellId, String)> {
         let rules = &self.game.content().rules;
-        let Some(m) = self.game.wizard(HUMAN) else {
+        let Some(m) = self.game.wizard(self.me) else {
             return Vec::new();
         };
         m.known()
@@ -217,7 +217,7 @@ impl App {
         let value = build(&ui.design, rules).worth(rules) as i32;
         let reduction = self
             .game
-            .wizard(HUMAN)
+            .wizard(self.me)
             .zip(ui.craft.spell_in(rules))
             .map(|(m, s)| m.cost_reduction(rules, rules.spells.get(s), false))
             .unwrap_or(0);
@@ -252,7 +252,7 @@ impl App {
         let rules = &content.rules;
         let wizard_ok = self
             .game
-            .wizard(HUMAN)
+            .wizard(self.me)
             .map(|m| check(&ui.design, ui.craft, &m, rules));
         if let Some(Err(e)) = wizard_ok {
             ui.message = Some(self.text(e.key()));
@@ -260,9 +260,9 @@ impl App {
         }
         self.leave_name(ui);
         let events = self.game.apply(
-            HUMAN,
+            self.me,
             Command::CraftItem {
-                player: HUMAN,
+                player: self.me,
                 craft: ui.craft,
                 design: ui.design.clone(),
             },

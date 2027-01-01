@@ -1065,7 +1065,7 @@ async fn main() {
     if let Some((x, y)) = options.survey_at {
         app.start_surveyor();
         app.survey_probe = if x == u32::MAX {
-            app.game.economy().cities().first().map(|c| c.2)
+            app.first_own_city().map(|c| c.1)
         } else {
             Some(f4x_core::map::Position {
                 plane: f4x_core::map::Plane::Arcanus,

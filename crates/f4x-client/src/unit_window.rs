@@ -18,7 +18,7 @@ use f4x_def::rules::unit_flag::UnitFlag;
 use macroquad::prelude::*;
 
 use crate::frame::{FrameClick, Layout};
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const START: (f32, f32) = (247.0, 79.0);
 const STEP: (f32, f32) = (23.0, 29.0);
@@ -89,7 +89,7 @@ impl App {
             return;
         };
         let banner = self
-            .banner_index(HUMAN.0)
+            .banner_index(self.me.0)
             .min(f4x_core::player::NEUTRAL_BANNER);
         if selected {
             self.draw_pic(
@@ -310,7 +310,7 @@ impl App {
     pub(crate) fn select_next_idle(&mut self, keep: bool) {
         let from = self.selection_position();
         let mut idle: Vec<Position> = Vec::new();
-        for unit in self.game.units().player_units(HUMAN) {
+        for unit in self.game.units().player_units(self.me) {
             let Some(at) = self.game.units().unit_position(unit) else {
                 continue;
             };
@@ -336,7 +336,7 @@ impl App {
         !self
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(self.me)
             .into_iter()
             .any(|u| self.game.unit_is_idle(u))
     }
@@ -351,7 +351,7 @@ mod tests {
         let at = app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .and_then(|&u| app.game.units().unit_position(u))
             .ok_or("the human has no unit")?;
@@ -362,7 +362,7 @@ mod tests {
             .units
             .id_numbered(unit)
             .ok_or(format!("no unit {unit}"))?;
-        let spawned = app.game.spawn_unit(HUMAN, at, id);
+        let spawned = app.game.spawn_unit(app.me, at, id);
         app.selection = vec![spawned];
         Ok(())
     }
@@ -399,7 +399,7 @@ mod tests {
     fn next_turn_shows_once_every_unit_has_moved() {
         let mut app = App::for_test();
         assert!(!app.all_units_moved());
-        for u in app.game.units().player_units(HUMAN) {
+        for u in app.game.units().player_units(app.me) {
             app.game.scenario_set_moves_left(u, HalfInt::from_int(0));
         }
         assert!(app.all_units_moved());

@@ -9,7 +9,7 @@ use crate::input::Input;
 use crate::modal::Modal;
 use crate::scroll::{self, Window};
 use crate::ui::{self, GOLD};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
 use f4x_core::world::Command;
@@ -89,11 +89,11 @@ impl App {
         self.game
             .player_ids()
             .into_iter()
-            .filter(|&id| id != HUMAN && self.game.is_wizard(id))
+            .filter(|&id| id != self.me && self.game.is_wizard(id))
             .map(|id| {
                 let standing = if self.game.player(id).is_some_and(|p| p.is_defeated()) {
                     Standing::Defeated
-                } else if self.game.have_met(HUMAN, id) {
+                } else if self.game.have_met(self.me, id) {
                     Standing::Pickable
                 } else {
                     Standing::Unmet
@@ -143,8 +143,8 @@ impl App {
             return;
         };
         for id in self.game.player_ids() {
-            if id != HUMAN {
-                self.game.world_mut().make_contact(HUMAN, id);
+            if id != self.me {
+                self.game.world_mut().make_contact(self.me, id);
             }
         }
         self.open_wizard_pick(spell, false);
@@ -279,18 +279,18 @@ impl Modal for WizardPick {
             let target = Target::Player(id);
             let command = if resolve {
                 Command::ResolveCast {
-                    player: HUMAN,
+                    player: app.me,
                     target,
                 }
             } else {
                 Command::CastSpell {
-                    player: HUMAN,
+                    player: app.me,
                     spell,
                     target: Some(target),
                     extra: 0,
                 }
             };
-            let events = app.game.apply(HUMAN, command);
+            let events = app.game.apply(app.me, command);
             app.note(events);
             return None;
         }

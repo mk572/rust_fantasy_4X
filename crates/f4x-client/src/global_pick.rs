@@ -8,7 +8,7 @@ use crate::input::Input;
 use crate::modal::Modal;
 use crate::scroll::{self, Window};
 use crate::ui::{self, GOLD};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 use f4x_core::player::PlayerId;
 use f4x_core::rules::exec::Target;
 use f4x_core::world::Command;
@@ -128,7 +128,7 @@ impl App {
     fn rival_enchantments(&self) -> Vec<(hecs::Entity, PlayerId)> {
         let spells = self.game.spells();
         self.game
-            .rival_globals(HUMAN)
+            .rival_globals(self.me)
             .into_iter()
             .filter_map(|i| Some((i, spells.caster_player(i)?)))
             .collect()
@@ -355,18 +355,18 @@ impl App {
             let target = Target::Spell(instance);
             let command = if pick.resolve {
                 Command::ResolveCast {
-                    player: HUMAN,
+                    player: self.me,
                     target,
                 }
             } else {
                 Command::CastSpell {
                     extra: self.chosen_extra(pick.spell),
-                    player: HUMAN,
+                    player: self.me,
                     spell: pick.spell,
                     target: Some(target),
                 }
             };
-            let events = self.game.apply(HUMAN, command);
+            let events = self.game.apply(self.me, command);
             self.note(events);
             return None;
         }
@@ -392,10 +392,10 @@ impl App {
             .game
             .player_ids()
             .into_iter()
-            .filter(|&id| id != HUMAN && self.game.is_wizard(id))
+            .filter(|&id| id != self.me && self.game.is_wizard(id))
             .collect();
         for (&id, count) in rivals.iter().zip([1, 4, 2, 0]) {
-            self.game.world_mut().make_contact(HUMAN, id);
+            self.game.world_mut().make_contact(self.me, id);
             for &g in globals.iter().take(count) {
                 self.game.world_mut().scenario_add_global(id, g);
             }
@@ -405,7 +405,7 @@ impl App {
 
     pub(crate) fn open_global_pick(&mut self, spell: SpellId, resolve: bool) {
         self.screen = Screen::Map;
-        if self.game.rival_globals(HUMAN).is_empty() {
+        if self.game.rival_globals(self.me).is_empty() {
             let key = if resolve {
                 "spell.no_globals_waits"
             } else {

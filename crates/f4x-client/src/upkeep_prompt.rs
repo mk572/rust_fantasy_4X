@@ -15,7 +15,7 @@ use macroquad::prelude::*;
 use crate::frame::{Align, Layout};
 use crate::modal::{keep, kind, Modal};
 use crate::ui;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const ROW: f32 = 10.0;
 const SHOWN: usize = 11;
@@ -442,7 +442,7 @@ impl App {
     pub(crate) fn request_end_turn(&mut self) {
         let starving = self
             .game
-            .treasury_shortfall(HUMAN)
+            .treasury_shortfall(self.me)
             .is_some_and(|t| t.missing(&[]).0 > f4x_def::half_int::HalfInt::ZERO);
         if starving && !self.modals.has(FOOD_WARNING) {
             self.modals.open(FoodWarning);
@@ -452,8 +452,8 @@ impl App {
     }
 
     fn ask_for_upkeep(&mut self) {
-        let mana = self.game.upkeep_shortfall(HUMAN);
-        let troops = self.game.treasury_shortfall(HUMAN);
+        let mana = self.game.upkeep_shortfall(self.me);
+        let troops = self.game.treasury_shortfall(self.me);
         if (mana.is_some() || troops.is_some()) && !self.modals.has(kind::UPKEEP) {
             self.modals.open(UpkeepPrompt::new(mana, troops));
         } else {
@@ -462,7 +462,7 @@ impl App {
     }
 
     pub(crate) fn open_test_upkeep(&mut self) {
-        let Some(at) = self.game.economy().cities().first().map(|c| c.2) else {
+        let Some(at) = self.first_own_city().map(|c| c.1) else {
             return;
         };
         let rules = &self.game.content().rules;
@@ -483,24 +483,24 @@ impl App {
             .filter_map(|s| rules.spells.id_numbered(s.num))
             .collect();
         for u in troops.iter().cycle().take(6) {
-            self.game.world_mut().spawn_unit(HUMAN, at, *u);
+            self.game.world_mut().spawn_unit(self.me, at, *u);
         }
         self.spawn_test_hero(at);
-        if let Some(t) = self.game.world_mut().treasury_mut(HUMAN) {
+        if let Some(t) = self.game.world_mut().treasury_mut(self.me) {
             t.gold = f4x_def::half_int::HalfInt::ZERO;
             t.mana = f4x_def::half_int::HalfInt::ZERO;
         }
         for spell in spells {
             self.game.world_mut().attach_enchantment(
-                f4x_core::rules::exec::Target::Player(HUMAN),
+                f4x_core::rules::exec::Target::Player(self.me),
                 spell,
-                HUMAN,
+                self.me,
             );
         }
         self.game.apply(
-            HUMAN,
+            self.me,
             Command::SetTaxRate {
-                player: HUMAN,
+                player: self.me,
                 rate: 0,
             },
         );
@@ -524,9 +524,9 @@ impl App {
         let items = prompt.released_upkeep();
         if !items.is_empty() {
             let events = self.game.apply(
-                HUMAN,
+                self.me,
                 Command::ReleaseUpkeep {
-                    player: HUMAN,
+                    player: self.me,
                     items,
                 },
             );
@@ -536,9 +536,9 @@ impl App {
         let scrap = prompt.scrapped();
         if !units.is_empty() {
             let events = self.game.apply(
-                HUMAN,
+                self.me,
                 Command::ReleaseTroops {
-                    player: HUMAN,
+                    player: self.me,
                     units,
                     scrap,
                 },
@@ -553,8 +553,8 @@ impl App {
         mut prompt: UpkeepPrompt,
         input: &Input,
     ) -> Option<UpkeepPrompt> {
-        if self.game.upkeep_shortfall(HUMAN).is_none()
-            && self.game.treasury_shortfall(HUMAN).is_none()
+        if self.game.upkeep_shortfall(self.me).is_none()
+            && self.game.treasury_shortfall(self.me).is_none()
         {
             return None;
         }
@@ -623,7 +623,7 @@ impl App {
         if confirm {
             if prompt.items.is_none() {
                 let released = prompt.released_units();
-                if let Some(over) = self.game.item_overflow(HUMAN, &released) {
+                if let Some(over) = self.game.item_overflow(self.me, &released) {
                     prompt.item_marked = over
                         .lines
                         .iter()

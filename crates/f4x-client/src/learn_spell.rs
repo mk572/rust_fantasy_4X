@@ -15,7 +15,7 @@ use crate::event_popup::GREEN;
 use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const LAB_STEP: f64 = 0.11;
 const LAB_LOOPS: f64 = 60.0;
@@ -108,7 +108,7 @@ fn phase(t: f64, lab_end: f64, place: Option<(usize, usize)>, pressed: bool) -> 
 impl App {
     /// The place of the human's strongest realm among the realms with books.
     pub(crate) fn primary_realm(&self) -> usize {
-        let books = |r: Realm| self.game.wizard(HUMAN).map_or(0, |m| m.books_in(r));
+        let books = |r: Realm| self.game.wizard(self.me).map_or(0, |m| m.books_in(r));
         let realm = f4x_def::rules::primary_realm(|r| u32::try_from(books(r)).unwrap_or(0));
         let place = |realm| f4x_def::rules::BOOK_REALMS.iter().position(|&r| r == realm);
         realm.and_then(place).unwrap_or(0)
@@ -116,7 +116,7 @@ impl App {
 
     fn draw_lab(&mut self, lay: &Layout, t: f64) {
         clear_background(BLACK);
-        let slot = self.game.wizard(HUMAN).map_or(0, |w| w.portrait());
+        let slot = self.game.wizard(self.me).map_or(0, |w| w.portrait());
         let wizard = self.art.wizard(slot).lab;
         let familiar = 14 + self.primary_realm();
         let frames = self.art.frames("wizlab", familiar).max(1);

@@ -537,6 +537,7 @@ pub enum Rejection {
     NotYourCommand,
     SetupOnly,
     NotYourTurn,
+    NoSuchLocation,
 }
 
 impl Rejection {
@@ -565,6 +566,7 @@ impl Rejection {
             Self::NotYourCommand => "refuse_map.not_your_command",
             Self::SetupOnly => "refuse_map.setup_only",
             Self::NotYourTurn => "refuse_map.not_your_turn",
+            Self::NoSuchLocation => "refuse_map.no_such_location",
         }
     }
 }

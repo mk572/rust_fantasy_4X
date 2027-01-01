@@ -13,7 +13,7 @@ use crate::city_screen::CityPage;
 use crate::font::Ink;
 use crate::font_ramp;
 use crate::frame::{Align, Layout as FrameLayout};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 pub(crate) struct AutoDialog {
     pub plan: BuildPlan,
@@ -57,7 +57,7 @@ pub(crate) fn label(texts: &Texts, plan: Option<&BuildPlan>) -> String {
 
 impl App {
     pub(crate) fn open_test_autobuild(&mut self) {
-        let Some(city) = self.game.economy().cities().first().map(|c| c.0) else {
+        let Some(city) = self.first_own_city().map(|c| c.0) else {
             return;
         };
         let mut page = CityPage::new(city);
@@ -259,7 +259,7 @@ impl App {
         match chosen {
             Some(0) => {
                 let events = self.game.apply(
-                    HUMAN,
+                    self.me,
                     Command::SetAutoBuild {
                         city,
                         plan: Some(d.plan),
@@ -270,7 +270,7 @@ impl App {
             Some(1) => {
                 let events = self
                     .game
-                    .apply(HUMAN, Command::SetAutoBuild { city, plan: None });
+                    .apply(self.me, Command::SetAutoBuild { city, plan: None });
                 self.note(events);
             }
             Some(_) => {}

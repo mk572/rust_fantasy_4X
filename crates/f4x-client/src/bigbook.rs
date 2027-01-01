@@ -17,7 +17,7 @@ use macroquad::prelude::*;
 
 use crate::frame::Layout;
 use crate::spellbook::BookPage;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const BIG_PAGE: usize = 4;
 
@@ -55,7 +55,7 @@ impl App {
     }
 
     pub(crate) fn library_book(&mut self) -> Option<BigBookUi> {
-        let m = self.game.wizard(HUMAN)?;
+        let m = self.game.wizard(self.me)?;
         let all: Vec<SpellId> = m
             .known()
             .iter()
@@ -77,7 +77,7 @@ impl App {
     fn research_pages(&self) -> Vec<BookPage> {
         let offer = self
             .game
-            .wizard(HUMAN)
+            .wizard(self.me)
             .map(|m| m.candidates())
             .unwrap_or_default();
         let page = |i: usize, title: &str| BookPage {
@@ -110,19 +110,19 @@ impl App {
         }
         let idle = self
             .game
-            .wizard(HUMAN)
+            .wizard(self.me)
             .is_some_and(|m| m.researching().is_none() && !m.candidates().is_empty());
         if let Some(spell) = self.queued_research.filter(|_| idle) {
             self.queued_research = None;
             if self
                 .game
-                .wizard(HUMAN)
+                .wizard(self.me)
                 .is_some_and(|m| m.candidates().contains(&spell))
             {
                 let events = self.game.apply(
-                    HUMAN,
+                    self.me,
                     Command::SetResearch {
-                        player: HUMAN,
+                        player: self.me,
                         spell,
                     },
                 );
@@ -130,8 +130,8 @@ impl App {
                 return;
             }
         }
-        let alive = self.game.has_player(HUMAN)
-            && !self.game.player(HUMAN).is_some_and(|p| p.is_defeated());
+        let alive = self.game.has_player(self.me)
+            && !self.game.player(self.me).is_some_and(|p| p.is_defeated());
         if idle && alive && self.game.game_over().is_none() {
             self.open_research_choice();
         }
@@ -149,7 +149,7 @@ impl App {
         ink_override: Option<Color>,
     ) {
         let def = self.game.content().rules.spells.get(spell).clone();
-        let magic = self.game.wizard(HUMAN);
+        let magic = self.game.wizard(self.me);
         let known = magic.is_some_and(|m| m.knows(spell));
         let current = magic.is_some_and(|m| m.researching() == Some(spell));
         let research_left = magic.map_or(0, |m| m.research_remaining());
@@ -166,7 +166,7 @@ impl App {
         let shown = self.names.spell(def.num).to_string();
         self.draw_styled(view, &Style::nearest(4, color), &shown, x, y);
         let line = if research_page {
-            let bonus = self.game.wizard(HUMAN).map_or(0, |m| {
+            let bonus = self.game.wizard(self.me).map_or(0, |m| {
                 m.research_bonus(
                     &self.game.content().rules,
                     self.game.content().rules.spells.get(spell),
@@ -177,7 +177,7 @@ impl App {
             } else {
                 def.research_cost as i32 * 100 / (100 + bonus)
             };
-            let income = self.cache.income(&self.game, HUMAN).research.max(0);
+            let income = self.cache.income(&self.game, self.me).research.max(0);
             let turns = if income == 0 {
                 999
             } else {
@@ -190,16 +190,16 @@ impl App {
         } else if def.reform {
             self.text("spell.reform")
         } else {
-            let cost = self.game.casting_cost(HUMAN, spell, false);
+            let cost = self.game.casting_cost(self.me, spell, false);
             let limit = self
                 .game
-                .wizard(HUMAN)
+                .wizard(self.me)
                 .map_or(0, |m| m.casting_skill(&self.game.content().rules))
                 .min(
                     self.game
-                        .player(HUMAN)
+                        .player(self.me)
                         .map_or(0, |p| p.treasury().mana.floor())
-                        + self.cache.income(&self.game, HUMAN).split.mana.floor(),
+                        + self.cache.income(&self.game, self.me).split.mana.floor(),
                 );
             let turns = if limit <= 0 {
                 999
@@ -535,15 +535,15 @@ impl BigBookUi {
                 if ui::hit(lay.rect((x, y, 110.0, 33.0)), true, input).hovered() {
                     let Some(spell) = app
                         .game
-                        .wizard(HUMAN)
+                        .wizard(app.me)
                         .and_then(|m| m.candidates().get(slot).copied())
                     else {
                         continue;
                     };
                     let events = app.game.apply(
-                        HUMAN,
+                        app.me,
                         Command::SetResearch {
-                            player: HUMAN,
+                            player: app.me,
                             spell,
                         },
                     );

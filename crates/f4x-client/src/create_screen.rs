@@ -173,7 +173,7 @@ impl CreateState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::{Screen, HUMAN};
+    use crate::view::Screen;
 
     #[test]
     fn the_five_realms_of_magic_hold_books_and_arcane_does_not() {
@@ -227,7 +227,7 @@ mod tests {
         state.confirm_banner(&mut app);
         assert_eq!(state.warn, None);
         assert!(matches!(app.screen, Screen::Map));
-        assert_eq!(app.banner_index(HUMAN.0), 3);
+        assert_eq!(app.banner_index(app.me.0), 3);
     }
 
     #[test]

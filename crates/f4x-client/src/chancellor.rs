@@ -15,7 +15,7 @@ use macroquad::prelude::*;
 use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Section {
@@ -66,7 +66,7 @@ impl Chancellor {
 impl App {
     pub(crate) fn collect_report(&self, events: &[Event]) -> Vec<Section> {
         let rules = &self.game.content().rules;
-        let mine = |city: hecs::Entity| self.game.economy().city_owner(city) == Some(HUMAN);
+        let mine = |city: hecs::Entity| self.game.economy().city_owner(city) == Some(self.me);
         let mut disbanded = Vec::new();
         let mut growth = Vec::new();
         let mut deaths = Vec::new();
@@ -74,7 +74,7 @@ impl App {
         let mut rivals = Vec::new();
         let mut ships = Vec::new();
         let rival_name = |player: &f4x_core::player::PlayerId| {
-            (*player != HUMAN && self.game.have_met(HUMAN, *player))
+            (*player != self.me && self.game.have_met(self.me, *player))
                 .then(|| self.player_name(*player))
                 .flatten()
         };
@@ -88,7 +88,7 @@ impl App {
                     player,
                     unit,
                     cause,
-                } if *player == HUMAN => {
+                } if *player == self.me => {
                     let args =
                         Args::new().term("unit", self.names.unit_term(rules.units.get(*unit).num));
                     disbanded.push(say(
@@ -119,21 +119,21 @@ impl App {
                         .term("hero", self.names.unit_term(rules.units.get(*hero).num));
                     rivals.push(say("chancellor.rival_hero_left", args));
                 }
-                Event::ShipLanded { player, units, at } if *player == HUMAN => ships.push(say(
+                Event::ShipLanded { player, units, at } if *player == self.me => ships.push(say(
                     "chancellor.ship_landed",
                     Args::new()
                         .count("units", *units)
                         .count("x", at.x)
                         .count("y", at.y),
                 )),
-                Event::ShipStranded { player, units, at } if *player == HUMAN => ships.push(say(
+                Event::ShipStranded { player, units, at } if *player == self.me => ships.push(say(
                     "chancellor.ship_stranded",
                     Args::new()
                         .count("units", *units)
                         .count("x", at.x)
                         .count("y", at.y),
                 )),
-                Event::UnitsDrowned { player, units } if *player == HUMAN => {
+                Event::UnitsDrowned { player, units } if *player == self.me => {
                     disbanded.push(say("chancellor.drowned", Args::new().count("n", *units)))
                 }
                 Event::CityGrew { city, figures } if mine(*city) => growth.push(say(
@@ -179,7 +179,7 @@ impl App {
                         .count("buildings", *buildings_lost);
                     strikes.push(say("log.world_spell_struck", args));
                 }
-                Event::EnchantmentLapsed { player, spell } if *player == HUMAN => {
+                Event::EnchantmentLapsed { player, spell } if *player == self.me => {
                     let def = rules.spells.get(*spell);
                     let list = match def.target {
                         SpellTarget::OwnUnit | SpellTarget::EnemyUnit | SpellTarget::AnyUnit => {
@@ -242,7 +242,7 @@ impl App {
             else {
                 continue;
             };
-            if self.game.economy().city_owner(city) == Some(HUMAN) {
+            if self.game.economy().city_owner(city) == Some(self.me) {
                 lines.push(self.text_with(key, &Args::new().text("city", self.city_name(city))));
             }
         }
@@ -273,13 +273,13 @@ impl App {
 
     fn shortfall_forecast(&self) -> Option<Section> {
         let mut lines = Vec::new();
-        if let Some(m) = self.game.upkeep_shortfall(HUMAN) {
+        if let Some(m) = self.game.upkeep_shortfall(self.me) {
             let args = Args::new()
                 .text("needed", self.texts.half_amount(m.owed))
                 .text("reserve", self.texts.half_amount(m.reserve));
             lines.push(self.text_with("chancellor.forecast_mana", &args));
         }
-        if let Some(t) = self.game.treasury_shortfall(HUMAN) {
+        if let Some(t) = self.game.treasury_shortfall(self.me) {
             let (food, gold) = t.missing(&[]);
             if food > f4x_def::half_int::HalfInt::ZERO {
                 lines.push(self.text_with(
@@ -453,7 +453,7 @@ mod tests {
     fn the_report_names_the_running_world_event() -> f4x_def::testdir::TestResult {
         let mut app = App::for_test();
         assert!(app.running_events().is_empty());
-        app.game.cheat_event(EventKind::GoodMoon, HUMAN)?;
+        app.game.cheat_event(EventKind::GoodMoon, app.me)?;
         assert_eq!(app.running_events(), vec![app.text("event.good_moon")]);
         Ok(())
     }

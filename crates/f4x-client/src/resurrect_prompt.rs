@@ -4,12 +4,13 @@
 use crate::gfx::{draw_rectangle, draw_rectangle_lines, screen_height, screen_width};
 use crate::input::Input;
 use crate::text::Args;
+use f4x_core::player::PlayerId;
 use f4x_core::world::Command;
 use macroquad::prelude::*;
 
 use crate::modal::{keep, Modal};
 use crate::ui::{self, GOLD};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 use f4x_core::rules::exec::Target;
 use f4x_def::rules::SpellId;
 
@@ -46,6 +47,7 @@ fn decide(row: usize, clicked: Option<usize>, dead: usize, input: &Input) -> (us
 }
 
 fn raise_command(
+    player: PlayerId,
     spell: SpellId,
     resolve: bool,
     hero: usize,
@@ -56,14 +58,11 @@ fn raise_command(
         None => Target::Hero(hero),
     };
     if resolve {
-        Command::ResolveCast {
-            player: HUMAN,
-            target,
-        }
+        Command::ResolveCast { player, target }
     } else {
         Command::CastSpell {
             extra: 0,
-            player: HUMAN,
+            player,
             spell,
             target: Some(target),
         }
@@ -82,7 +81,7 @@ impl Modal for Resurrect {
 impl App {
     pub(crate) fn open_resurrect(&mut self, spell: SpellId, resolve: bool) {
         self.screen = Screen::Map;
-        if self.game.units().raisable_heroes(HUMAN).is_empty() {
+        if self.game.units().raisable_heroes(self.me).is_empty() {
             self.log.push(self.text("spell.no_dead"));
         } else {
             self.modals.open(Resurrect {
@@ -103,7 +102,7 @@ impl App {
             resolve,
             row,
         } = resurrect;
-        let dead = self.game.units().raisable_heroes(HUMAN);
+        let dead = self.game.units().raisable_heroes(self.me);
         let lines: Vec<String> = dead
             .iter()
             .map(|&kind| self.game.units().hero_type_name(kind).unwrap_or_default())
@@ -124,15 +123,16 @@ impl App {
         let mut left = None;
         match verdict {
             Step::Cancel => self.log.push(self.text("log.cast_cancelled")),
-            Step::Raise if self.game.has_several_circles(HUMAN) => {
+            Step::Raise if self.game.has_several_circles(self.me) => {
                 let (hero, cities) = (dead[pick], self.circle_cities());
                 let prompt = self.text("offer.choose_circle");
                 self.pick_city(prompt, cities, move |app, city| {
                     match city.and_then(|c| app.circle_position(c)) {
                         Some(at) => {
-                            let events = app
-                                .game
-                                .apply(HUMAN, raise_command(spell, resolve, hero, Some(at)));
+                            let events = app.game.apply(
+                                app.me,
+                                raise_command(app.me, spell, resolve, hero, Some(at)),
+                            );
                             app.note(events);
                         }
                         None => app.log.push(app.text("log.cast_cancelled")),
@@ -140,8 +140,8 @@ impl App {
                 });
             }
             Step::Raise => {
-                let command = raise_command(spell, resolve, dead[pick], None);
-                let events = self.game.apply(HUMAN, command);
+                let command = raise_command(self.me, spell, resolve, dead[pick], None);
+                let events = self.game.apply(self.me, command);
                 self.note(events);
             }
             Step::Stay => {
@@ -253,14 +253,14 @@ mod tests {
             .id_numbered(132 /* resurrection */)
             .ok_or("resurrection is not in the content")?;
         assert!(matches!(
-            raise_command(spell, true, 7, None),
+            raise_command(PlayerId(1), spell, true, 7, None),
             Command::ResolveCast {
                 target: Target::Hero(7),
                 ..
             }
         ));
         assert!(matches!(
-            raise_command(spell, false, 7, None),
+            raise_command(PlayerId(1), spell, false, 7, None),
             Command::CastSpell {
                 extra: 0,
                 target: Some(Target::Hero(7)),

@@ -13,7 +13,7 @@ use crate::preferences::Pref;
 use crate::spell_art::Role;
 use crate::spell_of::spell_of;
 use crate::text::Args;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use f4x_core::player::PlayerId;
 use macroquad::prelude::*;
 
@@ -51,7 +51,7 @@ fn shake(stage: usize) -> (f32, f32) {
 
 impl App {
     pub(crate) fn announce_wrath(&mut self, victim: PlayerId) {
-        if (victim != HUMAN && !self.prefs.get(Pref::EnemySpells))
+        if (victim != self.me && !self.prefs.get(Pref::EnemySpells))
             || !self.prefs.get(Pref::OverlandSpellEvents)
         {
             return;
@@ -68,7 +68,7 @@ impl App {
         let Some(picture) = wrath.and_then(|num| self.art.spell_picture(num, &Role::Global)) else {
             return;
         };
-        let text = if victim == HUMAN {
+        let text = if victim == self.me {
             self.text("spell.wrath_strikes_you")
         } else {
             let args = self.wizard_arg(Args::new(), "wizard", victim);
@@ -142,7 +142,7 @@ mod tests {
         let mut app = App::for_test();
         let rival = PlayerId(1);
         app.prefs.set(Pref::OverlandSpellEvents, false);
-        app.announce_wrath(HUMAN);
+        app.announce_wrath(app.me);
         assert!(!app.modals.has(kind::WRATH_SCENE), "events off");
         app.prefs.set(Pref::OverlandSpellEvents, true);
         app.prefs.set(Pref::EnemySpells, false);
@@ -151,7 +151,7 @@ mod tests {
             !app.modals.has(kind::WRATH_SCENE),
             "a rival's needs Enemy Spells"
         );
-        app.announce_wrath(HUMAN);
+        app.announce_wrath(app.me);
         assert!(app.modals.has(kind::WRATH_SCENE), "the human's strike does");
         Ok(())
     }

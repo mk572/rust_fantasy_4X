@@ -48,7 +48,7 @@ impl Modal for GlobalCast {
 
 impl App {
     pub(crate) fn announce_global_cast(&mut self, player: PlayerId, spell: SpellId) {
-        let rival_hidden = player != crate::view::HUMAN && !self.prefs.get(Pref::EnemySpells);
+        let rival_hidden = player != self.me && !self.prefs.get(Pref::EnemySpells);
         if rival_hidden || !self.prefs.get(Pref::OverlandSpellEvents) {
             return;
         }
@@ -66,7 +66,7 @@ impl App {
             .global_music
             .get(&num)
             .map(|file| Track::piece_file(file));
-        let words = if player == crate::view::HUMAN {
+        let words = if player == self.me {
             self.text("spell.you_completed")
         } else {
             let args = self.wizard_arg(Args::new(), "wizard", player);
@@ -99,7 +99,7 @@ impl App {
             return;
         };
         self.modals.enqueue(GlobalCast {
-            player: crate::view::HUMAN,
+            player: self.me,
             words: self.text("spell.prize_won"),
             name,
             picture,
@@ -260,7 +260,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::HUMAN;
     use f4x_def::testdir::TestResult;
 
     fn spell(app: &App) -> Result<SpellId, &'static str> {
@@ -278,7 +277,7 @@ mod tests {
         let spell = spell(&app)?;
         let rival = PlayerId(1);
         app.prefs.set(Pref::OverlandSpellEvents, false);
-        app.announce_global_cast(HUMAN, spell);
+        app.announce_global_cast(app.me, spell);
         assert!(
             !app.modals.has(kind::GLOBAL_CAST),
             "Overland Spell Events off"
@@ -290,7 +289,7 @@ mod tests {
             !app.modals.has(kind::GLOBAL_CAST),
             "a rival's cast needs Enemy Spells"
         );
-        app.announce_global_cast(HUMAN, spell);
+        app.announce_global_cast(app.me, spell);
         assert!(app.modals.has(kind::GLOBAL_CAST), "your own cast does not");
         Ok(())
     }

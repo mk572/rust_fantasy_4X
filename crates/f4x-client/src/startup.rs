@@ -210,7 +210,7 @@ impl App {
         self.race = race;
         self.options = options;
         self.default_game = default_game;
-        self.game = crate::revised::Revised::new(Self::played(world));
+        self.sit_at(Self::played(world));
         if let Some(rec) = f4x_def::settings::DefaultGame::load(
             &self.player_dir.join(f4x_def::settings::DEFAULT_GAME_FILE),
         ) {

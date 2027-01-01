@@ -27,6 +27,13 @@ pub enum Entry {
     Step(Step),
 }
 
+impl Entry {
+    fn is_saved_location(&self) -> bool {
+        // A command is kept as its text, which begins with its name.
+        matches!(self, Self::Command(_, text) if text.starts_with("SaveLocation"))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplayError {
     NotRecording,
@@ -119,9 +126,12 @@ impl Game {
             .map_or(&[], |r| r.entries.get(from..).unwrap_or(&[]))
     }
 
+    /// The saved locations since stay in the log, as they stay in the game.
     pub(super) fn forget_commands_after(&mut self, kept: usize) {
         if let Some(r) = self.recording.as_mut() {
-            r.entries.truncate(kept);
+            let taken_back = r.entries.split_off(kept.min(r.entries.len()));
+            r.entries
+                .extend(taken_back.into_iter().filter(Entry::is_saved_location));
         }
     }
 

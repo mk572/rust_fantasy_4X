@@ -15,7 +15,7 @@ use f4x_core::map::Position;
 use macroquad::prelude::*;
 
 use crate::frame::{Disabled, Layout};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const ROWS: usize = 6;
 const START: (f32, f32) = (77.0, 24.0);
@@ -43,7 +43,7 @@ impl App {
     fn army_stacks(&self) -> Vec<Vec<hecs::Entity>> {
         let units = self.game.units();
         let placed: Vec<_> = units
-            .player_units(HUMAN)
+            .player_units(self.me)
             .into_iter()
             .filter_map(|u| Some((u, units.unit_position(u)?)))
             .collect();
@@ -58,14 +58,14 @@ impl App {
         let rules = &self.game.content().rules;
         let mut out = [0; 2];
         let mut gold = f4x_def::half_int::HalfInt::ZERO;
-        let food = units.food_of(&units.player_units(HUMAN));
-        for u in units.player_units(HUMAN) {
+        let food = units.food_of(&units.player_units(self.me));
+        for u in units.player_units(self.me) {
             gold += units.unit_gold_upkeep(u);
             if let Some(def) = units.unit_def(u) {
                 out[1] += def.upkeep.mana as i32;
             }
             for (spell, caster) in units.unit_enchantments(u) {
-                if caster == HUMAN {
+                if caster == self.me {
                     out[1] += rules.spells.get(spell).upkeep as i32;
                 }
             }
@@ -150,7 +150,7 @@ impl App {
                     x,
                     y,
                 };
-                if !self.game.is_explored(HUMAN, pos) {
+                if !self.game.is_explored(self.me, pos) {
                     continue;
                 }
                 let class = grid
@@ -209,7 +209,7 @@ impl Page for ArmyUi {
 
         let owner = app
             .game
-            .wizard(HUMAN)
+            .wizard(app.me)
             .map_or_else(String::new, |w| w.name());
         let title = app.text_with("army.title", &Args::new().text("owner", owner));
         app.draw_title_stack(

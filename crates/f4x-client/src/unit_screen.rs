@@ -12,7 +12,7 @@ use macroquad::prelude::*;
 
 use crate::frame::Layout;
 use crate::unit_sheet::{hit_cells, stat_cells, Cell, ItemIcon, Row, Sheet, Source};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const MAP_AT: (f32, f32) = (31.0, 6.0);
 const BATTLE_AT: (f32, f32) = (61.0, 6.0);
@@ -99,7 +99,7 @@ impl App {
             let Some(at) = self.game.units().unit_position(unit) else {
                 return;
             };
-            match self.game.world_mut().spawn_hero(crate::view::HUMAN, at, 0) {
+            match self.game.world_mut().spawn_hero(self.me, at, 0) {
                 Ok(hero) => hero,
                 Err(e) => {
                     eprintln!("cannot bring in a hero: {e:?}");
@@ -114,7 +114,7 @@ impl App {
                 return;
             };
             let world = self.game.world_mut();
-            match world.scenario_spawn_own_hero(crate::view::HUMAN, at, kind) {
+            match world.scenario_spawn_own_hero(self.me, at, kind) {
                 Some(hero) => hero,
                 None => return,
             }
@@ -126,7 +126,7 @@ impl App {
             let who = f4x_core::rules::exec::Target::Unit(unit);
             self.game
                 .world_mut()
-                .attach_enchantment(who, spell, crate::view::HUMAN);
+                .attach_enchantment(who, spell, self.me);
         }
         let Some(sheet) = self.overland_sheet(unit) else {
             return;
@@ -543,7 +543,7 @@ impl SheetUi {
         match app.confirmation_box(lay, &text, input) {
             Some(true) => {
                 if let Source::Overland(unit) = sheet.source {
-                    let events = app.game.apply(HUMAN, Command::DismissUnit { unit });
+                    let events = app.game.apply(app.me, Command::DismissUnit { unit });
                     app.note(events);
                     app.selection.retain(|&u| u != unit);
                 }
@@ -573,9 +573,9 @@ impl SheetUi {
         match app.confirmation_box(lay, &text, input) {
             Some(true) => {
                 let events = app.game.apply(
-                    HUMAN,
+                    app.me,
                     Command::TurnOffUnitSpell {
-                        player: crate::view::HUMAN,
+                        player: app.me,
                         unit,
                         spell: ask.spell,
                     },

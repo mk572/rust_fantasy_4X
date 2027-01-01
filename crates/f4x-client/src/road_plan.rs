@@ -282,7 +282,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::HUMAN;
     use f4x_def::testdir::TestResult;
 
     #[test]
@@ -330,7 +329,7 @@ mod tests {
         let u = *app
             .game
             .units()
-            .player_units(crate::view::HUMAN)
+            .player_units(app.me)
             .first()
             .ok_or("no unit")?;
         let from = app.game.units().unit_position(u).ok_or("no position")?;
@@ -351,7 +350,7 @@ mod tests {
             })
             .ok_or("no square beside the stack without a road")?;
         app.game.apply(
-            HUMAN,
+            app.me,
             f4x_core::world::Command::MoveStack {
                 units: stack,
                 to: off,

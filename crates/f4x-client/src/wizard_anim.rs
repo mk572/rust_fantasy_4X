@@ -8,7 +8,7 @@ use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
 use crate::spell_art::Role;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use f4x_core::player::PlayerId;
 use f4x_def::rules::SpellId;
 use macroquad::prelude::*;
@@ -43,7 +43,7 @@ impl App {
         if !self.prefs.get(Pref::SpellAnimations) {
             return;
         }
-        if player != HUMAN && victim != HUMAN && !self.rival_spell_seen(player, None, true) {
+        if player != self.me && victim != self.me && !self.rival_spell_seen(player, None, true) {
             return;
         }
         if let Some(anim) = self.wizard_anim_for(spell, victim, None) {
@@ -118,10 +118,10 @@ mod tests {
             .id_numbered(63 /* banish */)
             .ok_or("no banish")?;
         app.prefs.set(Pref::SpellAnimations, false);
-        app.announce_wizard_spell(PlayerId(1), spell, HUMAN);
+        app.announce_wizard_spell(PlayerId(1), spell, app.me);
         assert!(!app.modals.has(kind::WIZARD_ANIM));
         app.prefs.set(Pref::SpellAnimations, true);
-        app.announce_wizard_spell(PlayerId(1), spell, HUMAN);
+        app.announce_wizard_spell(PlayerId(1), spell, app.me);
         assert!(app.modals.has(kind::WIZARD_ANIM));
         Ok(())
     }

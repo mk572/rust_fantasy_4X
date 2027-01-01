@@ -34,8 +34,6 @@ use crate::preferences::Pref;
 use crate::ui::GOLD;
 use f4x_master::Game;
 
-pub(crate) const HUMAN: PlayerId = PlayerId(0);
-
 pub const QUICKSAVE: &str = "saves/quick.ron";
 pub const AUTOSAVE: &str = "saves/autosave.ron";
 
@@ -145,6 +143,8 @@ pub struct App {
     pub(crate) player_dir: std::path::PathBuf,
     #[cfg(test)]
     pub(crate) test_dir: Option<f4x_def::testdir::TestDir>,
+    /// The player at this screen.
+    pub(crate) me: PlayerId,
     /// Runs the turns and holds the computer players.
     pub(crate) master: f4x_master::Master<'static>,
     pub(crate) seating: std::rc::Rc<crate::turn_seats::Seating>,
@@ -312,8 +312,11 @@ impl App {
         let prefs = crate::preferences::Preferences::default();
         let world = Self::new_game(seed, &options, &content, &names.bundle(), None, race, true)
             .map_err(|e| e.to_string())?;
+        let game = Self::played(world);
+        let me = Self::player_here(&game);
         let mut app = Self {
-            game: crate::revised::Revised::new(Self::played(world)),
+            me,
+            game: crate::revised::Revised::new(game),
             art,
             params,
             options,
@@ -397,7 +400,7 @@ impl App {
             hotkeys: Default::default(),
             names,
             texts,
-            console: Default::default(),
+            console: crate::console_screen::ConsoleUi::new(me),
             combat_results: None,
             battle_site: None,
             modals: Default::default(),
@@ -412,6 +415,23 @@ impl App {
         game.set_undo(true);
         game.set_battle_brain(Some(f4x_ai::battle::brain()));
         game
+    }
+
+    /// Who sits at this screen: the game's human, or its first player where it has none.
+    fn player_here(game: &Game) -> PlayerId {
+        game.human()
+            .or_else(|| game.turn_players().first().copied())
+            .unwrap_or(f4x_core::player::MONSTERS)
+    }
+
+    /// Takes up another game in place of this one, and the place of its human.
+    pub(crate) fn sit_at(&mut self, game: Game) {
+        let me = Self::player_here(&game);
+        if me != self.me {
+            self.console = crate::console_screen::ConsoleUi::new(me);
+        }
+        self.me = me;
+        self.game = crate::revised::Revised::new(game);
     }
 
     pub(crate) fn first_race(content: &Content) -> f4x_core::rules::RaceId {
@@ -453,7 +473,7 @@ impl App {
             .economy()
             .cities()
             .into_iter()
-            .find(|(_, c, _)| c.owner == HUMAN)
+            .find(|(_, c, _)| c.owner == self.me)
             .map(|(_, _, pos)| pos);
         if let Some(pos) = fortress {
             self.center_on(pos);
@@ -461,7 +481,7 @@ impl App {
     }
 
     pub(crate) fn feeling(&self, with: PlayerId) -> i32 {
-        self.master.feeling(&self.game, with, HUMAN).unwrap_or(0)
+        self.master.feeling(&self.game, with, self.me).unwrap_or(0)
     }
 
     pub(crate) fn answer_proposals(&mut self, player: PlayerId) -> Vec<Event> {
@@ -514,7 +534,7 @@ impl App {
         for event in events {
             self.start_slide(&event);
             if let Event::SpellCast { player, spell } = &event {
-                if *player == HUMAN || self.prefs.get(crate::preferences::Pref::EnemySpells) {
+                if *player == self.me || self.prefs.get(crate::preferences::Pref::EnemySpells) {
                     let num = self.game.content().rules.spells.get(*spell).num;
                     let key = self.audio.table.spells.get(&num).cloned();
                     self.audio.effect(key);
@@ -557,7 +577,7 @@ impl App {
                     spell,
                     site,
                 } => {
-                    if victim == HUMAN {
+                    if victim == self.me {
                         self.announce_dispelled(spell, site, &mut dispelled);
                     }
                     None
@@ -572,7 +592,7 @@ impl App {
                 Event::Rejected(why) => Some(self.text(why.key())),
                 Event::OrderOver {
                     player, at, why, ..
-                } if player == HUMAN => Some(
+                } if player == self.me => Some(
                     self.text_with(
                         "log.order_over",
                         &Args::new()
@@ -583,7 +603,7 @@ impl App {
                 ),
                 Event::OrderFailed {
                     player, at, why, ..
-                } if player == HUMAN => Some(
+                } if player == self.me => Some(
                     self.text_with(
                         "log.order_failed",
                         &Args::new()
@@ -593,7 +613,7 @@ impl App {
                     ),
                 ),
                 Event::ItemMade { player, .. } => {
-                    self.item_pool_pending |= player == HUMAN;
+                    self.item_pool_pending |= player == self.me;
                     None
                 }
                 Event::ItemsAwarded {
@@ -601,7 +621,7 @@ impl App {
                     items,
                     lost,
                 } => {
-                    if player == HUMAN {
+                    if player == self.me {
                         self.item_pool_pending = true;
                         self.item_pool_warning = true;
                     }
@@ -695,7 +715,7 @@ impl App {
                 } => {
                     if attackers
                         .first()
-                        .is_some_and(|&u| self.game.units().unit_owner(u) == Some(HUMAN))
+                        .is_some_and(|&u| self.game.units().unit_owner(u) == Some(self.me))
                     {
                         self.modals.open(crate::attack_prompt::AttackAsk::new(
                             crate::attack_prompt::PendingAttack {
@@ -710,7 +730,7 @@ impl App {
                 Event::SiteEncounter { units, to, .. } => {
                     if units
                         .first()
-                        .is_some_and(|&u| self.game.units().unit_owner(u) == Some(HUMAN))
+                        .is_some_and(|&u| self.game.units().unit_owner(u) == Some(self.me))
                     {
                         self.site_encounter(units, to);
                     }
@@ -723,7 +743,7 @@ impl App {
                     loot,
                     ..
                 } => {
-                    if player == HUMAN {
+                    if player == self.me {
                         self.site_cleared(site, guarded, &loot);
                     }
                     Some(self.loot_line(&loot))
@@ -735,7 +755,7 @@ impl App {
                     buildings_lost,
                     ..
                 } => {
-                    let mine = self.game.economy().city_owner(city) == Some(HUMAN);
+                    let mine = self.game.economy().city_owner(city) == Some(self.me);
                     let args = Args::new()
                         .text("city", self.city_name(city))
                         .count("gold", gold)
@@ -769,7 +789,7 @@ impl App {
                         .cities()
                         .into_iter()
                         .find(|(e, ..)| *e == city)
-                        .is_some_and(|(.., p)| self.game.is_explored(HUMAN, p));
+                        .is_some_and(|(.., p)| self.game.is_explored(self.me, p));
                     seen.then(|| {
                         let args = Args::new()
                             .text("city", self.city_name(city))
@@ -779,11 +799,11 @@ impl App {
                 }
                 Event::SeaRaidLanded { at, count, .. } => self
                     .game
-                    .is_explored(HUMAN, at)
+                    .is_explored(self.me, at)
                     .then(|| self.text_with("log.sea_raid", &Args::new().count("n", count))),
                 Event::MonstersSettled { pos, site, count }
                 | Event::MonstersRaided { pos, site, count } => {
-                    self.game.is_explored(HUMAN, pos).then(|| {
+                    self.game.is_explored(self.me, pos).then(|| {
                         let name = self.game.content().features.try_get(site).map_or_else(
                             || f4x_lang::text::Term::plain(site.num().to_string()),
                             |def| self.names.feature_term(def.num),
@@ -803,7 +823,7 @@ impl App {
                     ruined,
                     ..
                 } => {
-                    let key = match (owner == HUMAN, ruined) {
+                    let key = match (owner == self.me, ruined) {
                         (true, true) => "log.city_ruined_yours",
                         (true, false) => "log.city_rampaged_yours",
                         (false, true) => "log.city_ruined",
@@ -811,12 +831,12 @@ impl App {
                     };
                     Some(self.text_with(key, &Args::new().text("city", name)))
                 }
-                Event::WizardBanished { player, .. } if player == HUMAN => {
+                Event::WizardBanished { player, .. } if player == self.me => {
                     self.modals.open(Resign);
                     Some(self.text("log.banished_you"))
                 }
                 Event::WizardBanished { .. } => Some(self.text("log.banished_rival")),
-                Event::WizardReturned { player, .. } if player == HUMAN => {
+                Event::WizardReturned { player, .. } if player == self.me => {
                     Some(self.text("log.returned"))
                 }
                 Event::WizardDefeated { player } => {
@@ -824,7 +844,7 @@ impl App {
                     Some(self.text_with("log.wizard_defeated", &args))
                 }
                 Event::ConquestSpells { winner, spells, .. } => {
-                    if winner == HUMAN {
+                    if winner == self.me {
                         self.announce_conquest_spells(&spells);
                     }
                     None
@@ -834,23 +854,23 @@ impl App {
                     loser,
                     realm,
                     retort,
-                } if winner == HUMAN || loser == HUMAN => {
-                    let other = if winner == HUMAN { loser } else { winner };
-                    if winner == HUMAN {
+                } if winner == self.me || loser == self.me => {
+                    let other = if winner == self.me { loser } else { winner };
+                    if winner == self.me {
                         self.announce_prize(realm, retort);
                     }
                     let args = self.wizard_arg(Args::new(), "wizard", other);
                     match (realm, retort) {
                         (Some(r), _) => {
                             let args = args.term("realm", self.names.realm_term(r));
-                            let key = if winner == HUMAN {
+                            let key = if winner == self.me {
                                 "log.book_taken"
                             } else {
                                 "log.book_lost"
                             };
                             Some(self.text_with(key, &args))
                         }
-                        (_, Some(r)) if winner == HUMAN => {
+                        (_, Some(r)) if winner == self.me => {
                             let args = args.term("retort", self.names.retort_term(r.num()));
                             Some(self.text_with("log.retort_from_wizard", &args))
                         }
@@ -858,7 +878,7 @@ impl App {
                     }
                 }
                 Event::FortressMoved { .. } => Some(self.text("log.fortress_moved")),
-                Event::UnitsLostFleeing { player, units } if player == HUMAN => {
+                Event::UnitsLostFleeing { player, units } if player == self.me => {
                     self.announce_fled_losses(units);
                     Some(self.text_with("battle.fled_losses", &Args::new().count("n", units)))
                 }
@@ -879,7 +899,7 @@ impl App {
                 Event::TerrainChanged { .. } => Some(self.text("log.terrain_changed")),
                 Event::SummoningCircleMoved { .. } => Some(self.text("log.circle_moved")),
                 Event::SpellLearned { player, spell } => {
-                    if player == HUMAN {
+                    if player == self.me {
                         self.modals.enqueue(crate::learn_spell::Learned::new(spell));
                     }
                     Some(self.text_with("log.learned", &self.spell_arg(Args::new(), spell)))
@@ -951,7 +971,7 @@ impl App {
                     player,
                     unit,
                     cause: f4x_core::world::LossCause::Crowded,
-                } if player == HUMAN => {
+                } if player == self.me => {
                     let units = &self.game.content().rules.units;
                     let args = Args::new().term("unit", self.names.unit_term(units.get(unit).num));
                     Some(self.text_with("log.unit_crowded_out", &args))
@@ -986,7 +1006,7 @@ impl App {
                 Event::StasisEnded { unit } => {
                     let stasis = UnitEffect::Stasis.spell_in(&self.game.content().rules);
                     if let Some(spell) = stasis {
-                        if self.game.units().unit_owner(unit) == Some(HUMAN) {
+                        if self.game.units().unit_owner(unit) == Some(self.me) {
                             self.announce_dispelled(
                                 spell,
                                 f4x_core::world::DispelSite::Unit,
@@ -1050,13 +1070,13 @@ impl App {
                     Some(self.text_with("log.dispelled", &Args::new().count("n", removed)))
                 }
                 Event::NoTargetForCast { player, spell } => {
-                    if player == HUMAN {
+                    if player == self.me {
                         self.modals.open(NoTarget(spell));
                     }
                     None
                 }
                 Event::SpellReady { player, spell } => {
-                    if player == HUMAN {
+                    if player == self.me {
                         self.aim_paid_spell(spell);
                     }
                     Some(self.text_with("log.spell_ready", &self.spell_arg(Args::new(), spell)))
@@ -1207,9 +1227,15 @@ impl App {
     }
 
     pub fn open_first_city(&mut self) {
-        if let Some((city, ..)) = self.game.economy().cities().first() {
-            self.open_city_screen(*city);
+        if let Some((city, _)) = self.first_own_city() {
+            self.open_city_screen(city);
         }
+    }
+
+    pub(crate) fn first_own_city(&self) -> Option<(hecs::Entity, Position)> {
+        let cities = self.game.economy().cities();
+        let own = cities.into_iter().find(|(_, c, _)| c.owner == self.me);
+        own.map(|(city, _, at)| (city, at))
     }
 
     pub fn save_to(&mut self, path: &Path) {
@@ -1307,7 +1333,7 @@ impl App {
         if integrity != f4x_core::world::save::Integrity::Intact {
             self.log.push(self.text("log.save_edited"));
         }
-        if self.master.state().phase != f4x_master::Phase::Acting(HUMAN) {
+        if self.master.state().phase != f4x_master::Phase::Acting(self.me) {
             self.turn_events = Some(Vec::new());
             self.resume_turn();
         }
@@ -1316,14 +1342,14 @@ impl App {
 
     /// Goes on with this game in place of the one played, with AIs that recall their plans.
     pub(crate) fn install_game(&mut self, mut game: f4x_master::Game, plans: &f4x_master::Plans) {
-        if let Some(r) = game.wizard(HUMAN).and_then(|w| w.capital_race()) {
-            self.race = r;
-        }
         game.set_undo(true);
         game.set_battle_brain(Some(f4x_ai::battle::brain()));
-        self.game = crate::revised::Revised::new(game);
+        self.sit_at(game);
+        if let Some(r) = self.game.wizard(self.me).and_then(|w| w.capital_race()) {
+            self.race = r;
+        }
         self.game.world_mut().set_names(self.names.bundle());
-        self.game.world_mut().ensure_human(HUMAN);
+        self.game.world_mut().ensure_human(self.me);
         self.seat_players(plans);
         self.close_page(&Screen::Battle);
         self.game_over_seen = false;
@@ -1337,7 +1363,7 @@ impl App {
             .economy()
             .cities()
             .into_iter()
-            .find(|(_, c, _)| c.owner == HUMAN)
+            .find(|(_, c, _)| c.owner == self.me)
             .map(|(_, _, p)| p);
         if let Some(pos) = home {
             self.center_on(pos);
@@ -1368,7 +1394,7 @@ impl App {
         let human = crate::turn_seats::HumanSeat {
             seating: self.seating.clone(),
         };
-        let mut seats = vec![f4x_master::PlayerSeat::new(HUMAN, Box::new(human))];
+        let mut seats = vec![f4x_master::PlayerSeat::new(self.me, Box::new(human))];
         seats.extend(f4x_ai::computer_seats(&self.game));
         seats
     }
@@ -1380,7 +1406,7 @@ impl App {
         self.seating = Default::default();
         let seats = self.seats();
         let human = State {
-            phase: Phase::Acting(HUMAN),
+            phase: Phase::Acting(self.me),
         };
         let seated = |p: PlayerId| seats.iter().any(|s| s.player() == p);
         let state = self
@@ -1401,10 +1427,10 @@ impl App {
         if self.turn_events.is_some() {
             return;
         }
-        let t = self.cache.budget(&self.game, HUMAN);
+        let t = self.cache.budget(&self.game, self.me);
         if t.food_surplus < t.food_upkeep {
             self.game
-                .apply(HUMAN, Command::BalanceFarmers { player: HUMAN });
+                .apply(self.me, Command::BalanceFarmers { player: self.me });
         }
         self.seating.human_done.set(true);
         self.turn_events = Some(Vec::new());
@@ -1426,7 +1452,7 @@ impl App {
         let progress = self.run_master();
         events.extend(progress.events);
         let waits = matches!(progress.stopped, f4x_master::Stopped::Waiting(_));
-        let own_turn = self.master.state().phase == f4x_master::Phase::Acting(HUMAN);
+        let own_turn = self.master.state().phase == f4x_master::Phase::Acting(self.me);
         let helped = if waits && own_turn {
             self.check_unit_tasks()
         } else {
@@ -1476,7 +1502,10 @@ impl App {
     }
 
     pub(crate) fn next_defence(&self) -> Option<crate::attack_prompt::PendingAttack> {
-        let attack = self.game.waiting_attack().filter(|a| a.defender == HUMAN)?;
+        let attack = self
+            .game
+            .waiting_attack()
+            .filter(|a| a.defender == self.me)?;
         Some(crate::attack_prompt::PendingAttack {
             attackers: attack.attackers,
             defenders: attack.defenders,
@@ -1494,7 +1523,7 @@ impl App {
     }
 
     pub(crate) fn concerns_human(&self, event: &Event) -> bool {
-        PlayerView::new(&self.game, HUMAN).told(event)
+        PlayerView::new(&self.game, self.me).told(event)
     }
 
     pub fn end_turns(&mut self, turns: u32) {
@@ -1510,7 +1539,7 @@ impl App {
     }
 
     pub fn select_first_stack(&mut self) {
-        if let Some(&u) = self.game.units().player_units(HUMAN).first() {
+        if let Some(&u) = self.game.units().player_units(self.me).first() {
             if let Some(at) = self.game.units().unit_position(u) {
                 self.select_at(at);
             }
@@ -1585,7 +1614,7 @@ impl App {
             self.prefs.get(crate::preferences::Pref::RandomEvents),
         ) {
             Ok(world) => {
-                self.game = crate::revised::Revised::new(Self::played(world));
+                self.sit_at(Self::played(world));
                 self.seed = if self.seed_fixed { seed } else { fresh_seed() };
                 self.seed_chosen = false;
                 self.game_over_seen = false;
@@ -1621,7 +1650,7 @@ impl App {
     }
 
     fn has_coastal_fortress(&self) -> bool {
-        let Some(at) = self.game.wizard(HUMAN).and_then(|w| w.fortress()) else {
+        let Some(at) = self.game.wizard(self.me).and_then(|w| w.fortress()) else {
             return false;
         };
         let economy = self.game.economy();
@@ -1631,7 +1660,7 @@ impl App {
     }
 
     pub fn reveal_all(&mut self) {
-        self.game.world_mut().reveal_map(HUMAN);
+        self.game.world_mut().reveal_map(self.me);
     }
 
     pub fn set_camera(&mut self, x: f32, y: f32) {
@@ -1643,7 +1672,7 @@ impl App {
         for node in &nodes {
             self.game.world_mut().warp_node(node.pos, None);
         }
-        self.game.world_mut().reveal_map(HUMAN);
+        self.game.world_mut().reveal_map(self.me);
         if let Some(node) = nodes.first() {
             self.set_camera(node.pos.x as f32 - 4.0, node.pos.y as f32 - 3.0);
         }
@@ -1856,18 +1885,18 @@ impl App {
                 let target = f4x_core::rules::exec::Target::CityRealm(city, realm);
                 let cmd = if resolve {
                     Command::ResolveCast {
-                        player: HUMAN,
+                        player: self.me,
                         target,
                     }
                 } else {
                     Command::CastSpell {
                         extra: 0,
-                        player: HUMAN,
+                        player: self.me,
                         spell,
                         target: Some(target),
                     }
                 };
-                let events = self.game.apply(HUMAN, cmd);
+                let events = self.game.apply(self.me, cmd);
                 self.note(events);
             }
         }
@@ -1910,7 +1939,7 @@ impl App {
 
     fn no_target_frame(&mut self, no_target: NoTarget, input: &Input) -> Option<NoTarget> {
         let NoTarget(spell) = no_target;
-        let casting = self.game.wizard(HUMAN).and_then(|m| m.casting());
+        let casting = self.game.wizard(self.me).and_then(|m| m.casting());
         if casting.is_none_or(|c| c.spell != spell) {
             return None;
         }
@@ -1924,7 +1953,7 @@ impl App {
             Some(false) => {
                 let events = self
                     .game
-                    .apply(HUMAN, Command::CancelCast { player: HUMAN });
+                    .apply(self.me, Command::CancelCast { player: self.me });
                 self.note(events);
                 None
             }
@@ -1935,14 +1964,14 @@ impl App {
     fn turns_to_return(&self, remaining: i32) -> i32 {
         let skill = self
             .game
-            .wizard(HUMAN)
+            .wizard(self.me)
             .map_or(1, |m| m.casting_skill(&self.game.content().rules))
             .max(1);
         (remaining + skill - 1) / skill
     }
 
     pub(crate) fn refuse_banished_spells(&mut self) -> bool {
-        let Some(wizard) = self.game.wizard(HUMAN).filter(|w| w.is_banished()) else {
+        let Some(wizard) = self.game.wizard(self.me).filter(|w| w.is_banished()) else {
             return false;
         };
         let remaining = wizard.casting().map_or(0, |c| c.remaining);
@@ -1954,7 +1983,9 @@ impl App {
 
     pub(crate) fn resign_answer(&mut self, input: &Input) -> bool {
         if input.key_pressed(KeyCode::Y) {
-            let events = self.game.apply(HUMAN, Command::Resign { player: HUMAN });
+            let events = self
+                .game
+                .apply(self.me, Command::Resign { player: self.me });
             self.note(events);
             return false;
         }
@@ -1964,8 +1995,8 @@ impl App {
     }
 
     fn resign_prompt_frame(&mut self, input: &Input) -> Option<Resign> {
-        let casting = self.game.wizard(HUMAN).and_then(|m| m.casting());
-        let casting = casting.filter(|_| self.game.casting_return(HUMAN))?;
+        let casting = self.game.wizard(self.me).and_then(|m| m.casting());
+        let casting = casting.filter(|_| self.game.casting_return(self.me))?;
         let left = self.resign_answer(input).then_some(Resign);
         let (w, h) = (screen_width(), screen_height());
         draw_rectangle(
@@ -2054,7 +2085,7 @@ impl App {
             .units()
             .units_at(pos)
             .into_iter()
-            .filter(|&u| self.game.units().unit_owner(u) == Some(HUMAN))
+            .filter(|&u| self.game.units().unit_owner(u) == Some(self.me))
             .collect();
         self.stack_page = 0;
         self.selection = mine;
@@ -2065,7 +2096,7 @@ impl App {
             .economy()
             .army_at(pos)
             .into_iter()
-            .filter(|&u| self.game.units().unit_owner(u) == Some(HUMAN))
+            .filter(|&u| self.game.units().unit_owner(u) == Some(self.me))
             .collect()
     }
 
@@ -2117,7 +2148,7 @@ impl App {
         let cities: Vec<Position> = self
             .game
             .economy()
-            .cities_of(HUMAN)
+            .cities_of(self.me)
             .into_iter()
             .map(|(_, at)| at)
             .collect();
@@ -2133,7 +2164,7 @@ impl App {
             let squares: Vec<Position> = if army {
                 self.game
                     .units()
-                    .player_units(HUMAN)
+                    .player_units(self.me)
                     .into_iter()
                     .filter_map(|u| self.game.units().unit_position(u))
                     .filter(|at| !cities.contains(at))
@@ -2193,12 +2224,17 @@ impl App {
         let args = Args::new().count("slot", slot as u32 + 1);
         if save {
             let at = self.view_centre();
-            if self.game.world_mut().save_location(HUMAN, slot as u8, at) {
+            let command = Command::SaveLocation {
+                player: self.me,
+                slot: slot as u8,
+                at,
+            };
+            if self.game.apply(self.me, command).is_empty() {
                 self.log.push(self.text_with("log.location_saved", &args));
             }
         } else if let Some(&(_, at)) = self
             .game
-            .locations(HUMAN)
+            .locations(self.me)
             .iter()
             .find(|&&(s, _)| usize::from(s) == slot)
         {
@@ -2340,7 +2376,7 @@ impl App {
         self.stack_keys(input);
         if self.hotkeys.pressed("balance_farmers", input) {
             self.game
-                .apply(HUMAN, Command::BalanceFarmers { player: HUMAN });
+                .apply(self.me, Command::BalanceFarmers { player: self.me });
             self.log.push(self.text("log.farmers_balanced"));
         }
         if self.hotkeys.pressed("wait", input) && !self.selection.is_empty() {
@@ -2368,7 +2404,7 @@ impl App {
                 self.road_plan_cancel();
             } else if input.mouse_pressed(MouseButton::Right)
                 && (self.cancel_order_target()
-                    || self.game.is_explored(HUMAN, pos)
+                    || self.game.is_explored(self.me, pos)
                         && self.foreign_stack_at(pos)
                         && self.open_unit_list(pos))
             {
@@ -2451,16 +2487,16 @@ impl App {
             .units()
             .units_at(pos)
             .iter()
-            .any(|&u| self.game.units().unit_owner(u) == Some(HUMAN));
+            .any(|&u| self.game.units().unit_owner(u) == Some(self.me));
         if has_mine {
             self.select_at(pos);
         } else if !self.selection.is_empty() && self.prefs.get(Pref::LeftClickMoves) {
             self.go_to(pos);
         } else if let Some(city) = self.game.economy().city_at(pos) {
             self.selection.clear();
-            if self.game.economy().city_owner(city) == Some(HUMAN) {
+            if self.game.economy().city_owner(city) == Some(self.me) {
                 self.open_city_or_outpost(city);
-            } else if self.game.is_explored(HUMAN, pos) {
+            } else if self.game.is_explored(self.me, pos) {
                 let neutral = self
                     .game
                     .economy()
@@ -2480,7 +2516,7 @@ impl App {
             .economy()
             .army_at(pos)
             .into_iter()
-            .filter(|&u| self.game.units().unit_owner(u) == Some(HUMAN))
+            .filter(|&u| self.game.units().unit_owner(u) == Some(self.me))
             .collect()
     }
 
@@ -2489,7 +2525,7 @@ impl App {
             .economy()
             .army_at(pos)
             .iter()
-            .any(|&u| self.game.units().unit_owner(u) != Some(HUMAN))
+            .any(|&u| self.game.units().unit_owner(u) != Some(self.me))
     }
 
     pub(crate) fn special_button(&mut self) {
@@ -2568,7 +2604,7 @@ impl App {
             (self.cam.y - y0 as f32) * t.y,
         );
         let width = grid.width();
-        let visible = self.cache.visibility(&self.game, HUMAN, self.plane);
+        let visible = self.cache.visibility(&self.game, self.me, self.plane);
         let cities = self.game.economy().cities();
         let anim = (get_time() * 2.5) as usize;
 
@@ -2598,7 +2634,7 @@ impl App {
                 let wx = grid.wrap_x(x0 + i);
                 let (sx, sy) = (r.x + i as f32 * t.x - off.x, r.y + j as f32 * t.y - off.y);
                 let corners = self.game.explored_corners(
-                    HUMAN,
+                    self.me,
                     Position {
                         plane: self.plane,
                         x: wx,
@@ -2637,7 +2673,7 @@ impl App {
         for (entity, city, pos) in &cities {
             if pos.plane != self.plane
                 || !self.game.is_explored(
-                    HUMAN,
+                    self.me,
                     Position {
                         plane: self.plane,
                         x: pos.x,
@@ -2688,7 +2724,7 @@ impl App {
                 x,
                 y,
             };
-            if off_map || !self.game.is_explored(HUMAN, square) {
+            if off_map || !self.game.is_explored(self.me, square) {
                 continue;
             }
             let color = self.banner_color(edge.owner.0);
@@ -2716,10 +2752,10 @@ impl App {
             {
                 continue;
             }
-            let mine = self.game.units().unit_owner(unit) == Some(HUMAN);
+            let mine = self.game.units().unit_owner(unit) == Some(self.me);
             if !mine
                 && (!visible.at(at).copied().unwrap_or(false)
-                    || !self.game.economy().unit_visible_to(unit, HUMAN))
+                    || !self.game.economy().unit_visible_to(unit, self.me))
             {
                 continue;
             }
@@ -2781,7 +2817,7 @@ impl App {
             );
         }
         let glow = self.unit_glow_realm(top);
-        let patrolling = owner == HUMAN.0
+        let patrolling = owner == self.me.0
             && self.game.units().unit_standby(top) == Some(f4x_core::unit::Standby::Patrol);
         let tint = if self.game.unit_in_stasis(top) {
             Color::new(0.65, 0.8, 1.0, 0.75)
@@ -2823,7 +2859,7 @@ impl App {
             let count = units.len().to_string();
             self.draw_styled(view, &Style::outlined(1).right(), &count, 19.0, 11.0);
         }
-        let transport = owner == HUMAN.0
+        let transport = owner == self.me.0
             && units
                 .iter()
                 .any(|&u| self.unit_task(u).is_some_and(Role::is_transport));
@@ -2920,7 +2956,7 @@ impl App {
             x: pos.x,
             y: pos.y,
         };
-        if !self.game.is_explored(HUMAN, at) {
+        if !self.game.is_explored(self.me, at) {
             return vec![(self.text("ui.unexplored"), GRAY)];
         }
         let tile = Args::new().count("x", pos.x).count("y", pos.y);
@@ -2940,7 +2976,7 @@ impl App {
                 Color::new(0.6, 0.9, 1.0, 1.0),
             ));
         }
-        if let Some(guards) = self.game.economy().lair_guards_known_to(at, HUMAN) {
+        if let Some(guards) = self.game.economy().lair_guards_known_to(at, self.me) {
             for (id, n) in guards {
                 let u = content.rules.units.get(id);
                 let args = Args::new()
@@ -2960,7 +2996,7 @@ impl App {
             .units()
             .units_at(pos)
             .into_iter()
-            .filter(|&u| self.game.units().unit_owner(u) != Some(HUMAN));
+            .filter(|&u| self.game.units().unit_owner(u) != Some(self.me));
         for u in foreign.take(4) {
             if let Some(def) = self.game.units().unit_def(u) {
                 let args = Args::new().term("unit", self.names.unit_term(def.num));
@@ -2988,14 +3024,14 @@ mod tests {
         use f4x_core::world::Command;
         let mut app = App::for_test();
         let r = app.game.revision();
-        let _ = app.game.economy().cities_of(HUMAN);
-        let _ = app.game.units().player_units(HUMAN);
+        let _ = app.game.economy().cities_of(app.me);
+        let _ = app.game.units().player_units(app.me);
         app.screen = Screen::Map;
         app.selection.clear();
         app.view_step_keys(&press(&[KeyCode::V]));
         assert_eq!(app.game.revision(), r, "a read or a UI change");
         app.game
-            .apply(HUMAN, Command::BalanceFarmers { player: HUMAN });
+            .apply(app.me, Command::BalanceFarmers { player: app.me });
         let after_command = app.game.revision();
         assert_ne!(after_command, r, "a command");
         app.game.set_undo(false);
@@ -3047,7 +3083,7 @@ mod tests {
             .turn_players()
             .iter()
             .copied()
-            .filter(|&p| p != HUMAN)
+            .filter(|&p| p != app.me)
             .collect();
         let planned: Vec<PlayerId> = first.iter().map(|(p, _)| *p).collect();
         assert_eq!(planned, computer);
@@ -3170,7 +3206,7 @@ mod tests {
     #[test]
     fn the_find_keys_step_the_view_through_the_cities_and_the_armies_outside_them() {
         let mut app = App::for_test();
-        let cities = app.game.economy().cities_of(HUMAN);
+        let cities = app.game.economy().cities_of(app.me);
         assert!(!cities.is_empty(), "the test game gives the human a city");
         let squares: Vec<Position> = cities.iter().map(|&(_, at)| at).collect();
         let city = crate::step_view::step(&squares, None, true).expect("a city");
@@ -3189,7 +3225,7 @@ mod tests {
         let armies: Vec<Position> = app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .into_iter()
             .filter_map(|u| app.game.units().unit_position(u))
             .filter(|at| !cities.iter().any(|&(_, c)| c == *at))
@@ -3213,7 +3249,7 @@ mod tests {
             "the key waits for a digit"
         );
         assert!(app.location_keys(&press(&[KeyCode::Key3])));
-        assert_eq!(app.game.locations(HUMAN), vec![(2, centre)]);
+        assert_eq!(app.game.locations(app.me), vec![(2, centre)]);
         app.center_on(Position {
             plane: Plane::Arcanus,
             x: 2,
@@ -3228,7 +3264,7 @@ mod tests {
         app.location_keys(&press(&[KeyCode::K]));
         assert!(app.location_keys(&press(&[KeyCode::X])));
         assert!(app.location_pending.is_none());
-        assert_eq!(app.game.locations(HUMAN).len(), 1);
+        assert_eq!(app.game.locations(app.me).len(), 1);
     }
 
     #[test]
@@ -3246,7 +3282,7 @@ mod tests {
             to: at,
             why: f4x_core::unit::movement::MoveError::StackFull,
         };
-        app.note(vec![order(HUMAN)]);
+        app.note(vec![order(app.me)]);
         let line = app.log.last().cloned().unwrap_or_default();
         assert!(line.starts_with("Orders cancelled at 12, 7,"), "{line}");
         let before = app.log.len();
@@ -3260,9 +3296,9 @@ mod tests {
     fn a_player_without_a_wizard_has_the_neutral_banner() {
         let app = App::for_test();
         assert_eq!(app.banner_index(255), f4x_core::player::NEUTRAL_BANNER);
-        let human = app.game.wizard(HUMAN).map(|w| w.banner());
-        assert_eq!(Some(app.banner_index(HUMAN.0)), human);
-        assert_ne!(app.banner_color(HUMAN.0), app.banner_color(255));
+        let human = app.game.wizard(app.me).map(|w| w.banner());
+        assert_eq!(Some(app.banner_index(app.me.0)), human);
+        assert_ne!(app.banner_color(app.me.0), app.banner_color(255));
     }
 
     #[test]

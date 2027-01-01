@@ -2,9 +2,9 @@
 
 use crate::gfx::{headless, Draw};
 use crate::input::Input;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
-use super::support::{app, frame, OPENERS};
+use super::support::{app, frame, take_another_seat, OPENERS};
 
 fn secrets(app: &App) -> Vec<(String, String)> {
     let mut found = Vec::new();
@@ -12,7 +12,7 @@ fn secrets(app: &App) -> Vec<(String, String)> {
         .game
         .player_ids()
         .into_iter()
-        .filter(|&p| p != HUMAN && app.game.is_wizard(p))
+        .filter(|&p| p != app.me && app.game.is_wizard(p))
         .collect();
     for &rival in &rivals {
         if let Some(name) = app.player_name(rival) {
@@ -78,14 +78,24 @@ const FIXTURES: [&str; 7] = [
 
 #[test]
 fn a_game_with_no_contact_names_no_rival_and_no_rival_city_anywhere() {
+    names_no_stranger(&mut app());
+}
+
+#[test]
+fn a_player_in_another_seat_is_told_of_no_stranger_either() {
     let mut app = app();
-    let rivals = secrets(&app);
+    take_another_seat(&mut app);
+    names_no_stranger(&mut app);
+}
+
+fn names_no_stranger(app: &mut App) {
+    let rivals = secrets(app);
     assert!(
         rivals.len() >= 2,
         "a rival and a city of theirs: {rivals:?}"
     );
     let mut leaks = Vec::new();
-    for (where_, text) in everything_shown(&mut app) {
+    for (where_, text) in everything_shown(app) {
         let opener = where_.split(" (frame").next().unwrap_or_default();
         if FIXTURES.contains(&opener) {
             continue;
@@ -113,9 +123,9 @@ fn after_contact_the_same_scan_finds_the_rival_so_the_first_test_can_fail() {
         .game
         .player_ids()
         .into_iter()
-        .find(|&p| p != HUMAN && app.game.is_wizard(p))
+        .find(|&p| p != app.me && app.game.is_wizard(p))
         .expect("a rival");
-    app.game.make_contact(HUMAN, rival);
+    app.game.make_contact(app.me, rival);
     let name = app.player_name(rival).expect("a name");
     let shown = everything_shown(&mut app);
     assert!(
@@ -134,7 +144,7 @@ fn what_a_rival_does_before_contact_makes_no_line_and_no_box() {
         .economy()
         .cities()
         .into_iter()
-        .find(|(_, c, _)| c.owner != HUMAN)
+        .find(|(_, c, _)| c.owner != app.me)
         .map(|(e, ..)| e)
         .expect("a rival city");
     let lines = app.log.len();
@@ -157,10 +167,10 @@ fn the_wizard_pick_names_only_the_rivals_the_player_has_met() {
         .game
         .player_ids()
         .into_iter()
-        .filter(|&p| p != HUMAN && app.game.is_wizard(p))
+        .filter(|&p| p != app.me && app.game.is_wizard(p))
         .collect();
     assert!(rivals.len() >= 3, "{} rivals", rivals.len());
-    app.game.make_contact(HUMAN, rivals[0]);
+    app.game.make_contact(app.me, rivals[0]);
     let spell = app
         .game
         .content()

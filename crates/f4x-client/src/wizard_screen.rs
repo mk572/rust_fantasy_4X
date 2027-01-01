@@ -13,7 +13,7 @@ use f4x_core::player::PlayerId;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 use f4x_def::rules::{Realm, Resource};
 
 const PANEL: (f32, f32, f32, f32) = (75.0, 2.0, 180.0, 196.0);
@@ -69,8 +69,8 @@ pub(crate) fn book_entries(books: impl Fn(Realm) -> i32) -> Vec<usize> {
 
 impl App {
     pub fn open_wizard(&mut self, who: PlayerId) {
-        let known = who == HUMAN
-            || (self.game.have_met(HUMAN, who)
+        let known = who == self.me
+            || (self.game.have_met(self.me, who)
                 && self.game.has_player(who)
                 && self.game.is_wizard(who));
         if !known {
@@ -108,7 +108,7 @@ impl Page for WizardUi {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.18, 0.2, 0.3, 1.0));
             let _ = (pw, ph);
         }
-        let Some(sheet) = PlayerView::new(&app.game, HUMAN).mirror(ui.who) else {
+        let Some(sheet) = PlayerView::new(&app.game, app.me).mirror(ui.who) else {
             return;
         };
         let (wallet, owned_books, owned_retorts) =
@@ -126,7 +126,7 @@ impl Page for WizardUi {
             py + 11.0,
         );
 
-        if ui.who != HUMAN {
+        if ui.who != app.me {
             let relation = app.text(relation_key(app.feeling(ui.who)));
             let treaty = app.text(treaty.key());
             let personality = app.text(personality.key());

@@ -631,7 +631,7 @@ impl App {
             .items()
             .spells(unit)
             .into_iter()
-            .map(|spell| (spell, crate::view::HUMAN));
+            .map(|spell| (spell, self.me));
         let own = units.unit_enchantments(unit);
         let enchantments = own
             .iter()
@@ -643,7 +643,7 @@ impl App {
                 (
                     spell,
                     self.names.spell(def.num).to_string(),
-                    caster == crate::view::HUMAN && own.iter().any(|(o, _)| *o == spell),
+                    caster == self.me && own.iter().any(|(o, _)| *o == spell),
                     def.help,
                 )
             })
@@ -752,7 +752,7 @@ impl App {
             hurt: front,
             specials,
             level: level_special(level, self.texts()),
-            can_dismiss: owner == crate::view::HUMAN,
+            can_dismiss: owner == self.me,
             hero,
         })
     }
@@ -1442,7 +1442,7 @@ mod tests {
             .ok_or("the stack has no position")?;
         let hero = app
             .game
-            .spawn_hero(crate::view::HUMAN, at, 0)
+            .spawn_hero(app.me, at, 0)
             .map_err(|e| format!("{e:?}"))?;
         let sheet = app.overland_sheet(hero).ok_or("the hero has no sheet")?;
         assert!(sheet.hero.is_some());
@@ -1479,7 +1479,7 @@ mod tests {
             .ok_or("the stack has no position")?;
         let hero = app
             .game
-            .spawn_hero(crate::view::HUMAN, at, 0)
+            .spawn_hero(app.me, at, 0)
             .map_err(|e| format!("{e:?}"))?;
         let sheet = app.overland_sheet(hero).ok_or("the hero has no sheet")?;
         let all = names(&sheet.specials);
@@ -1523,7 +1523,7 @@ mod tests {
             .ok_or("the stack has no position")?;
         let hero = app
             .game
-            .spawn_hero(crate::view::HUMAN, at, 0)
+            .spawn_hero(app.me, at, 0)
             .map_err(|e| format!("{e:?}"))?;
         let name = app.game.units().hero_name(hero).ok_or("no hero name")?;
         app.open_test_battle();

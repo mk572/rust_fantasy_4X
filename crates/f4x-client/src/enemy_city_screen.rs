@@ -13,7 +13,7 @@ use f4x_core::player::view::PlayerView;
 use macroquad::prelude::*;
 
 use crate::city_screen::Layout;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const X: f32 = 60.0;
 
@@ -28,14 +28,14 @@ impl App {
         let cities = self.game.economy().cities();
         let pick = cities
             .iter()
-            .find(|(_, c, _)| c.owner != HUMAN)
+            .find(|(_, c, _)| c.owner != self.me)
             .or_else(|| cities.first());
         if let Some((city, ..)) = pick {
             let city = *city;
             let at = self.city_position(city);
             self.game
                 .world_mut()
-                .explore(HUMAN, at, f4x_def::half_int::HalfInt::from_raw(5));
+                .explore(self.me, at, f4x_def::half_int::HalfInt::from_raw(5));
             self.open_enemy_city(city);
         }
     }
@@ -50,7 +50,7 @@ impl Page for EnemyCityPage {
         let city = self.city;
         let at = app.city_position(city);
         if app.game.economy().city_at(at) != Some(city)
-            || app.game.economy().city_owner(city) == Some(HUMAN)
+            || app.game.economy().city_owner(city) == Some(app.me)
         {
             app.screen = Screen::Map;
             return;
@@ -65,7 +65,7 @@ impl Page for EnemyCityPage {
             lay.scale,
         );
 
-        let report = PlayerView::new(&app.game, HUMAN).city_report(city);
+        let report = PlayerView::new(&app.game, app.me).city_report(city);
         let Some(report) = report else {
             let none = app.text("enemy_city.no_report");
             app.draw_styled(view, &Style::city_figures(), &none, X + 54.0, 64.0);

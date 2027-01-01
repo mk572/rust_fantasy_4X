@@ -11,7 +11,7 @@ use macroquad::prelude::*;
 use crate::action_button_art::Slab;
 use crate::modal::{keep, kind, Modal};
 use crate::sell_prompt::{Pick, Third, BREAK_OR_OVERLOOK, JOIN_OR_BREAK, YES_NO, YES_OR_NO_ONLY};
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 pub(crate) struct ProposalAsk;
 
@@ -59,7 +59,7 @@ pub(crate) fn question_key(kind: ProposalKind) -> &'static str {
 
 impl App {
     fn pending_proposal(&self) -> Option<Proposal> {
-        PlayerView::new(&self.game, HUMAN)
+        PlayerView::new(&self.game, self.me)
             .proposals_to_me()
             .into_iter()
             .next()
@@ -88,7 +88,7 @@ impl App {
             }
             ProposalKind::Demand { gold } => args = args.count("gold", gold),
             ProposalKind::MapExchange => {
-                let news = PlayerView::new(&self.game, HUMAN).map_news(proposal.from);
+                let news = PlayerView::new(&self.game, self.me).map_news(proposal.from);
                 let news = news.unwrap_or(f4x_core::player::view::MapNews { squares: 0, new: 0 });
                 args = args.count("squares", news.squares).count("new", news.new);
             }
@@ -115,25 +115,25 @@ impl App {
         accept: bool,
     ) -> Vec<Event> {
         let mut events = self.game.apply(
-            HUMAN,
+            self.me,
             Command::Diplomacy(DiplomacyCommand::Answer {
-                player: HUMAN,
+                player: self.me,
                 from,
                 accept,
             }),
         );
         let proposals = self.game.diplomacy.proposals();
-        if proposals.iter().any(|p| p.from == HUMAN && p.to == from) {
+        if proposals.iter().any(|p| p.from == self.me && p.to == from) {
             events.extend(self.answer_proposals(from));
         }
         events
     }
 
     fn trespass_to_judge(&self) -> Option<f4x_core::player::PlayerId> {
-        if self.game.wizard(HUMAN).is_some_and(|w| w.is_banished()) {
+        if self.game.wizard(self.me).is_some_and(|w| w.is_banished()) {
             return None;
         }
-        self.game.trespass_choices(HUMAN).first().copied()
+        self.game.trespass_choices(self.me).first().copied()
     }
 
     pub(crate) fn queue_trespass(&mut self) {
@@ -168,19 +168,19 @@ impl App {
     fn judge_trespass(&mut self, intruder: f4x_core::player::PlayerId, pick: Pick) {
         let command = match pick {
             Pick::Right => DiplomacyCommand::BreakTreaty {
-                player: HUMAN,
+                player: self.me,
                 with: intruder,
             },
             Pick::Left => DiplomacyCommand::Overlook {
-                player: HUMAN,
+                player: self.me,
                 with: intruder,
             },
             Pick::Third => DiplomacyCommand::DeclareWar {
-                player: HUMAN,
+                player: self.me,
                 on: intruder,
             },
         };
-        let events = self.game.apply(HUMAN, Command::Diplomacy(command));
+        let events = self.game.apply(self.me, Command::Diplomacy(command));
         self.note(events);
     }
 
@@ -286,12 +286,12 @@ mod tests {
     fn trespassed() -> Result<(App, PlayerId), Box<dyn std::error::Error>> {
         let mut app = App::for_test();
         let rival = first_rival(&app)?;
-        app.game.make_contact(rival, HUMAN);
-        app.game.start_treaty(rival, HUMAN, Treaty::Pact);
+        app.game.make_contact(rival, app.me);
+        app.game.start_treaty(rival, app.me, Treaty::Pact);
         let (_, city) = *app
             .game
             .economy()
-            .cities_of(HUMAN)
+            .cities_of(app.me)
             .first()
             .ok_or("the human has no city")?;
         let unit = app
@@ -309,13 +309,13 @@ mod tests {
                     pos,
                     unit,
                 });
-                app.game.trespassers(HUMAN).contains(&rival)
+                app.game.trespassers(app.me).contains(&rival)
             });
         if !arrived {
             return Err("no room next to the city".into());
         }
         for _ in 0..app.game.content().rules.config.diplomacy.trespass_warnings {
-            app.game.start_player_turn(HUMAN);
+            app.game.start_player_turn(app.me);
         }
         Ok((app, rival))
     }
@@ -331,7 +331,7 @@ mod tests {
             app.queue_trespass();
             assert!(app.modals.has(kind::TRESPASS), "{pick:?}: not asked");
             app.judge_trespass(rival, pick);
-            assert_eq!(app.game.treaty(HUMAN, rival), treaty, "{pick:?}");
+            assert_eq!(app.game.treaty(app.me, rival), treaty, "{pick:?}");
             assert_eq!(app.trespass_to_judge(), None, "{pick:?}: asked again");
         }
         Ok(())
@@ -348,14 +348,14 @@ mod tests {
         app.game
             .init_wizard(third, &[(Realm::Life, 3)], &[], None)
             .map_err(|e| format!("{e:?}"))?;
-        for (a, b) in [(HUMAN, rival), (HUMAN, third), (rival, third)] {
+        for (a, b) in [(app.me, rival), (app.me, third), (rival, third)] {
             app.game.make_contact(a, b);
         }
-        app.game.start_treaty(HUMAN, rival, Treaty::Alliance);
+        app.game.start_treaty(app.me, rival, Treaty::Alliance);
         let (from, to) = if by_human {
-            (HUMAN, rival)
+            (app.me, rival)
         } else {
-            (rival, HUMAN)
+            (rival, app.me)
         };
         app.game.declare_war(from, third);
         app.game
@@ -388,8 +388,8 @@ mod tests {
                 return Err("not a war".into());
             };
             app.answer_offer(rival, accept);
-            let joined = app.game.treaty(HUMAN, third) == Treaty::War;
-            let allied = app.game.treaty(HUMAN, rival) == Treaty::Alliance;
+            let joined = app.game.treaty(app.me, third) == Treaty::War;
+            let allied = app.game.treaty(app.me, rival) == Treaty::Alliance;
             assert_eq!((joined, allied), (accept, accept));
         }
         Ok(())
@@ -404,7 +404,7 @@ mod tests {
         app.game
             .command(Command::Diplomacy(DiplomacyCommand::Counter {
                 player: rival,
-                from: HUMAN,
+                from: app.me,
                 kind: ProposalKind::WarPrice {
                     third,
                     price: f4x_core::diplomacy::Goods::gold(1),
@@ -413,7 +413,7 @@ mod tests {
         app.answer_offer(rival, false);
         assert_eq!(app.game.diplomacy.proposals(), [], "nothing left waiting");
         let joined = app.game.treaty(rival, third) == Treaty::War;
-        let allied = app.game.treaty(HUMAN, rival) == Treaty::Alliance;
+        let allied = app.game.treaty(app.me, rival) == Treaty::Alliance;
         assert_eq!(joined, allied, "joined, or the alliance is over");
         Ok(())
     }
@@ -422,12 +422,12 @@ mod tests {
     fn a_rivals_pact_is_countered_until_the_rounds_of_the_rules_are_used_up() -> TestResult {
         let mut app = App::for_test();
         let rival = first_rival(&app)?;
-        app.game.make_contact(rival, HUMAN);
+        app.game.make_contact(rival, app.me);
         app.game.apply(
             rival,
             Command::Diplomacy(DiplomacyCommand::Propose {
                 from: rival,
-                to: HUMAN,
+                to: app.me,
                 kind: ProposalKind::Pact,
             }),
         );
@@ -447,12 +447,12 @@ mod tests {
         let mut app = App::for_test();
         let rival = first_rival(&app)?;
         let round = app.game.round();
-        app.game.make_contact(rival, HUMAN);
+        app.game.make_contact(rival, app.me);
         app.game.apply(
             rival,
             Command::Diplomacy(DiplomacyCommand::Propose {
                 from: rival,
-                to: HUMAN,
+                to: app.me,
                 kind: ProposalKind::Pact,
             }),
         );
@@ -471,9 +471,9 @@ mod tests {
         assert!(app.modals.has(kind::PROPOSAL), "the human is asked at once");
 
         app.game.apply(
-            HUMAN,
+            app.me,
             Command::Diplomacy(DiplomacyCommand::Answer {
-                player: HUMAN,
+                player: app.me,
                 from: rival,
                 accept: false,
             }),

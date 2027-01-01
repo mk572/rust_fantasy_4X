@@ -66,4 +66,5 @@
     "refuse_map.not_your_command": "Diesen Befehl darfst du nicht geben.",
     "refuse_map.setup_only": "Diesen Befehl kann kein Spieler geben.",
     "refuse_map.not_your_turn": "Ein anderer Spieler ist am Zug.",
+    "refuse_map.no_such_location": "Diesen Ort kann man sich auf der Karte nicht merken.",
 }

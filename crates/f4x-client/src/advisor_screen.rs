@@ -13,7 +13,7 @@ use f4x_core::wizard::astrology::HISTORY_TURNS;
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const EDGE: Color = rgb(0x18, 0x18, 0x2C);
 const BANNERS: &[u8] = &[172, 216, 124, 201, 211];
@@ -31,7 +31,7 @@ impl App {
     }
 
     pub(crate) fn human_view(&self) -> f4x_core::player::view::PlayerView<'_> {
-        f4x_core::player::view::PlayerView::new(&self.game, HUMAN)
+        f4x_core::player::view::PlayerView::new(&self.game, self.me)
     }
 
     fn leave_on_click_or_escape(&mut self, input: &Input) {
@@ -50,10 +50,10 @@ impl App {
             .game
             .player_ids()
             .into_iter()
-            .filter(|&id| id != HUMAN && self.game.is_wizard(id))
+            .filter(|&id| id != self.me && self.game.is_wizard(id))
             .collect();
         for id in others {
-            self.game.world_mut().make_contact(HUMAN, id);
+            self.game.world_mut().make_contact(self.me, id);
         }
         self.game.world_mut().scenario_reckon_tally();
         self.open_page(Screen::Astrologer, AstrologerPage);
@@ -329,7 +329,7 @@ impl Page for CartographerPage {
         for y in 0..h {
             for x in 0..w {
                 let at = f4x_core::map::Position { plane, x, y };
-                if !app.game.is_explored(HUMAN, at) {
+                if !app.game.is_explored(app.me, at) {
                     continue;
                 }
                 let Some(class) = grid
@@ -352,7 +352,7 @@ impl Page for CartographerPage {
                 }
             }
         }
-        let seen = app.cache.visibility(&app.game, HUMAN, plane);
+        let seen = app.cache.visibility(&app.game, app.me, plane);
         for u in app.game.units().all_units() {
             let (Some(at), Some(owner)) = (
                 app.game.units().unit_position(u),
@@ -362,7 +362,7 @@ impl Page for CartographerPage {
             };
             let visible = seen.at(at).copied().unwrap_or(false);
             if at.plane != plane
-                || !(owner == HUMAN || (visible && !app.game.is_neutral_player(owner)))
+                || !(owner == app.me || (visible && !app.game.is_neutral_player(owner)))
             {
                 continue;
             }
@@ -376,7 +376,7 @@ impl Page for CartographerPage {
         let mut hovered = None;
         let mouse: Vec2 = input.mouse_position().into();
         for (_, city, at) in app.game.economy().cities() {
-            if at.plane != plane || !app.game.is_explored(HUMAN, at) {
+            if at.plane != plane || !app.game.is_explored(app.me, at) {
                 continue;
             }
             let (sx, sy) = px(at.x, at.y);

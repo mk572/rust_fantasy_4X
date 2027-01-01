@@ -12,7 +12,7 @@ use macroquad::prelude::*;
 use crate::audio::{music, Track};
 use crate::frame::Layout;
 use crate::modal::{keep, kind, Modal};
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 const BASE: (f32, f32) = (31.0, 41.0);
 const WIDTH: f32 = 251.0;
@@ -47,7 +47,7 @@ impl App {
         }
         let first = self.levels_turn == u32::MAX;
         self.levels_turn = self.game.round();
-        for hero in self.game.units().hero_units(HUMAN) {
+        for hero in self.game.units().hero_units(self.me) {
             let level = self.game.units().unit_xp_level(hero);
             let before = self.hero_levels.insert(hero, level);
             if !first && before.is_some_and(|b| level > b) {
@@ -60,10 +60,10 @@ impl App {
         let unit = self
             .game
             .units()
-            .hero_units(HUMAN)
+            .hero_units(self.me)
             .first()
             .copied()
-            .or_else(|| self.game.units().player_units(HUMAN).first().copied());
+            .or_else(|| self.game.units().player_units(self.me).first().copied());
         if let Some(unit) = unit {
             self.modals.enqueue(LevelUp(unit));
         }
@@ -79,7 +79,7 @@ impl App {
             return;
         };
         let banner = self
-            .banner_index(HUMAN.0)
+            .banner_index(self.me.0)
             .min(f4x_core::player::NEUTRAL_BANNER);
         let Some(tex) = self.art.unit_picture(row, banner) else {
             return;
@@ -201,12 +201,12 @@ mod tests {
     fn a_hero_that_gains_a_level_between_turns_is_announced_once() -> TestResult {
         let mut app = App::for_test();
         app.game
-            .treasury_mut(HUMAN)
+            .treasury_mut(app.me)
             .ok_or("the human has no treasury")?
             .gold = f4x_def::half_int::HalfInt::from_int(100_000);
         let kinds = app.game.content().rules.hero_templates.len();
         let hero = (0..kinds)
-            .find_map(|kind| app.game.hire_hero(HUMAN, kind).ok())
+            .find_map(|kind| app.game.hire_hero(app.me, kind).ok())
             .ok_or("no hero can be hired")?;
         app.check_hero_levels();
         assert!(

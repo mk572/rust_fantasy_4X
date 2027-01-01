@@ -38,7 +38,7 @@ impl App {
             Ok(side) => side,
             Err(unit) => before.unit(unit)?.side,
         };
-        if before.player_of(side) == crate::view::HUMAN
+        if before.player_of(side) == self.me
             && !self.prefs.get(crate::preferences::Pref::SpellAnimations)
         {
             return None;

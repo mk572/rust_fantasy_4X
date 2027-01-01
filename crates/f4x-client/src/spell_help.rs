@@ -12,7 +12,7 @@ use macroquad::prelude::*;
 
 use crate::frame::Layout;
 use crate::text::Args;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 pub(crate) const FIGURE: (f32, f32) = (48.0, 48.0);
 const FRAMES_PER_SECOND: f64 = 8.0;
@@ -81,7 +81,7 @@ fn target_key(aimed_at: SpellAimedAt) -> &'static str {
 
 impl App {
     pub(crate) fn spell_fact_lines(&self, spell: SpellId, cost_here: Option<i32>) -> Vec<String> {
-        let Some(facts) = self.game.spell_facts(HUMAN, spell) else {
+        let Some(facts) = self.game.spell_facts(self.me, spell) else {
             return Vec::new();
         };
         let def = self.game.content().rules.spells.get(spell);
@@ -195,7 +195,7 @@ impl App {
         let (texture, most) = match picture {
             SpellPicture::Unit { row } => {
                 let banner = self
-                    .banner_index(HUMAN.0)
+                    .banner_index(self.me.0)
                     .min(f4x_core::player::NEUTRAL_BANNER);
                 (self.art.unit_picture(*row, banner).cloned(), 2.0)
             }
@@ -232,7 +232,7 @@ mod tests {
     fn every_spell_has_a_scroll_of_written_facts() {
         let app = App::for_test();
         for (id, def) in app.game.content().rules.spells.iter() {
-            let facts = app.game.spell_facts(HUMAN, id).expect("a wizard");
+            let facts = app.game.spell_facts(app.me, id).expect("a wizard");
             let lines = app.spell_fact_lines(id, None);
             let upkeeps =
                 usize::from(facts.upkeep.is_some()) + usize::from(facts.creature_upkeep.is_some());
@@ -257,7 +257,7 @@ mod tests {
             .rules
             .spells
             .iter()
-            .filter_map(|(id, _)| Some((id, app.game.spell_facts(HUMAN, id)?)))
+            .filter_map(|(id, _)| Some((id, app.game.spell_facts(app.me, id)?)))
             .find(|(_, f)| f.battle_cost.is_some())
             .expect("a battle spell");
         let cost = facts.battle_cost.expect("a price in battle");

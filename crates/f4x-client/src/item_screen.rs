@@ -17,7 +17,7 @@ use f4x_def::rules::{Resource, SlotKind};
 use macroquad::prelude::*;
 
 use crate::frame::Layout;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 
 const WINDOW: (f32, f32) = (17.0, 2.0);
 const HEROES: usize = 6;
@@ -88,7 +88,7 @@ impl App {
     fn item_at(&self, spot: ItemSpot) -> Option<Item> {
         use f4x_core::item::armory::ItemWorld;
         match spot {
-            ItemSpot::Vault(i) => self.game.items().armory(HUMAN).vault.get(i)?.clone(),
+            ItemSpot::Vault(i) => self.game.items().armory(self.me).vault.get(i)?.clone(),
             ItemSpot::Hero(unit, slot) => self.game.items().hero_item(unit, slot),
         }
     }
@@ -97,7 +97,7 @@ impl App {
         let used = self
             .game
             .items()
-            .armory(HUMAN)
+            .armory(self.me)
             .vault
             .iter()
             .rposition(Option::is_some)
@@ -147,7 +147,7 @@ impl ItemUi {
     fn same_location(&self, app: &App, hero: hecs::Entity) -> bool {
         let source = match self.held {
             Some(ItemSpot::Hero(unit, _)) => app.game.units().unit_position(unit),
-            _ => app.game.wizard(HUMAN).and_then(|w| w.fortress()),
+            _ => app.game.wizard(app.me).and_then(|w| w.fortress()),
         };
         source.is_some() && source == app.game.units().unit_position(hero)
     }
@@ -170,9 +170,9 @@ impl ItemUi {
         let taught = taught.filter(|_| matches!(to, ItemSpot::Hero(..)));
         let before = app.item_at(to).filter(|_| taught.is_none());
         let events = app.game.apply(
-            HUMAN,
+            app.me,
             Command::MoveItem {
-                player: HUMAN,
+                player: app.me,
                 from,
                 to,
                 pay,
@@ -211,9 +211,9 @@ impl ItemUi {
             _ => return,
         };
         let events = app.game.apply(
-            HUMAN,
+            app.me,
             Command::ScrapItem {
-                player: HUMAN,
+                player: app.me,
                 from: spot,
             },
         );
@@ -227,9 +227,9 @@ impl ItemUi {
             _ => return,
         };
         let mut events = app.game.apply(
-            HUMAN,
+            app.me,
             Command::SellItem {
-                player: HUMAN,
+                player: app.me,
                 from: spot,
             },
         );
@@ -321,7 +321,7 @@ impl Page for ItemUi {
         let busy = self.card.is_some() || self.confirm.is_some();
         let left = input.mouse_pressed(MouseButton::Left) && !busy;
         let right = input.mouse_pressed(MouseButton::Right) && !busy;
-        let heroes = app.game.units().hero_units(HUMAN);
+        let heroes = app.game.units().hero_units(app.me);
         let held = self.held.is_some();
         let ink = Color::new(0.95, 0.85, 0.5, 1.0);
         let mut card_at = None;
@@ -446,7 +446,7 @@ impl Page for ItemUi {
             }
         }
 
-        let (gold, mana) = app.game.player(HUMAN).map_or((0, 0), |p| {
+        let (gold, mana) = app.game.player(app.me).map_or((0, 0), |p| {
             (p.treasury().gold.floor(), p.treasury().mana.floor())
         });
         let style = if gold > 19999 || mana > 19999 { 0 } else { 1 };

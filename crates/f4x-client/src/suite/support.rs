@@ -27,9 +27,27 @@ pub(super) fn app_with_rivals(rivals: u8) -> App {
     )
     .expect("a game with more rivals starts");
     app.options = options;
-    app.game = crate::revised::Revised::new(App::played(world));
+    app.sit_at(App::played(world));
     headless::take_draws();
     app
+}
+
+/// The same game with the human in another wizard's place, as a save of such a game loads.
+pub(super) fn take_another_seat(app: &mut App) {
+    let before = app.me;
+    let other = app
+        .game
+        .player_ids()
+        .into_iter()
+        .find(|&p| p != before && app.game.is_wizard(p))
+        .expect("another wizard");
+    app.game.world_mut().set_human(Some(other));
+    let dir = f4x_def::testdir::TestDir::new("client-seat");
+    let file = dir.join("seat.save");
+    app.save_to(&file);
+    app.load_from(&file).expect("the game loads");
+    assert_eq!(app.me, other, "the client sits where the human is");
+    headless::take_draws();
 }
 
 pub(super) fn app_with_art(test: &str) -> Option<App> {

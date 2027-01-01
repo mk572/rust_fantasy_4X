@@ -8,7 +8,7 @@ use crate::gfx::{
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::preferences::Pref;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use f4x_core::map::Position;
 use f4x_core::player::PlayerId;
 use macroquad::prelude::*;
@@ -47,7 +47,7 @@ impl App {
         if !self.prefs.get(Pref::SpellAnimations) {
             return;
         }
-        if player != HUMAN && !self.rival_spell_seen(player, Some(from), false) {
+        if player != self.me && !self.rival_spell_seen(player, Some(from), false) {
             return;
         }
         self.modals.enqueue(PlaneShiftAnim {
@@ -132,7 +132,7 @@ mod tests {
         let unit = *app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .ok_or("the human has no unit")?;
         let from = app
@@ -163,10 +163,10 @@ mod tests {
         let mut app = App::for_test();
         let (from, to, units) = squares(&app)?;
         app.prefs.set(Pref::SpellAnimations, false);
-        app.announce_plane_shift(HUMAN, from, to, units.clone());
+        app.announce_plane_shift(app.me, from, to, units.clone());
         assert!(!app.modals.has(kind::PLANE_SHIFT_ANIM));
         app.prefs.set(Pref::SpellAnimations, true);
-        app.announce_plane_shift(HUMAN, from, to, units);
+        app.announce_plane_shift(app.me, from, to, units);
         assert!(app.modals.has(kind::PLANE_SHIFT_ANIM));
         Ok(())
     }
@@ -193,7 +193,7 @@ mod tests {
             .spells
             .id_numbered(131 /* plane_shift */)
             .ok_or("no plane_shift")?;
-        app.announce_square_spell(HUMAN, spell, from);
+        app.announce_square_spell(app.me, spell, from);
         assert!(!app.modals.has(kind::SQUARE_ANIM));
         Ok(())
     }

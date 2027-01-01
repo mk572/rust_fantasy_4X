@@ -212,10 +212,11 @@ impl BorderCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::{App, HUMAN};
+    use crate::view::App;
     use f4x_core::city::economy::works;
     use std::collections::{HashMap, HashSet};
 
+    const ME: PlayerId = PlayerId(0);
     const RIVAL: PlayerId = PlayerId(1);
 
     fn radius() -> u32 {
@@ -299,9 +300,9 @@ mod tests {
     fn a_city_is_outlined_round_the_squares_it_works_across_the_seam_and_at_the_poles() {
         let (w, h) = size();
         for city in [at(w / 2, h / 2), at(0, h / 2), at(w - 1, 0), at(3, h - 1)] {
-            let made = edges(radius(), w, h, &[(city, HUMAN)]);
+            let made = edges(radius(), w, h, &[(city, ME)]);
             let expected = outline(w, h, |x, y| works(radius(), w, city, at(x, y)));
-            assert_eq!(lines_of(w, &made, HUMAN), expected, "{city:?}");
+            assert_eq!(lines_of(w, &made, ME), expected, "{city:?}");
             assert_eq!(made.len(), expected.len(), "{city:?}: no line twice");
             for e in &made {
                 assert!(
@@ -321,11 +322,11 @@ mod tests {
         let first = at(w / 2, h / 2);
         for apart in 1..=2 * radius() + 1 {
             let second = at(first.x + apart, first.y + 1);
-            let made = edges(radius(), w, h, &[(first, HUMAN), (second, HUMAN)]);
+            let made = edges(radius(), w, h, &[(first, ME), (second, ME)]);
             let expected = outline(w, h, |x, y| {
                 works(radius(), w, first, at(x, y)) || works(radius(), w, second, at(x, y))
             });
-            assert_eq!(lines_of(w, &made, HUMAN), expected, "{apart}");
+            assert_eq!(lines_of(w, &made, ME), expected, "{apart}");
             assert_eq!(made.len(), expected.len(), "{apart}");
         }
     }
@@ -335,18 +336,18 @@ mod tests {
         let (w, h) = size();
         let first = at(w / 2, h / 2);
         let second = at(first.x + 2 * radius() + 1, first.y);
-        let made = edges(radius(), w, h, &[(first, HUMAN), (second, RIVAL)]);
-        for (owner, city) in [(HUMAN, first), (RIVAL, second)] {
+        let made = edges(radius(), w, h, &[(first, ME), (second, RIVAL)]);
+        for (owner, city) in [(ME, first), (RIVAL, second)] {
             let expected = outline(w, h, |x, y| works(radius(), w, city, at(x, y)));
             assert_eq!(lines_of(w, &made, owner), expected, "{owner:?}");
         }
-        let shared: Vec<_> = lines_of(w, &made, HUMAN)
+        let shared: Vec<_> = lines_of(w, &made, ME)
             .intersection(&lines_of(w, &made, RIVAL))
             .copied()
             .collect();
         assert!(!shared.is_empty());
         for e in made.iter().filter(|e| shared.contains(&line(w, e))) {
-            let expected = if e.owner == HUMAN { -1 } else { 1 };
+            let expected = if e.owner == ME { -1 } else { 1 };
             assert_eq!(e.inward, (expected, 0), "{e:?}");
         }
     }
@@ -382,7 +383,7 @@ mod tests {
                 first.x.checked_add_signed(dx).expect("on the map"),
                 first.y.checked_add_signed(dy).expect("on the map"),
             );
-            let made = edges(radius(), w, h, &[(first, HUMAN), (second, RIVAL)]);
+            let made = edges(radius(), w, h, &[(first, ME), (second, RIVAL)]);
             let middle = at(
                 first.x.checked_add_signed(dx / 2).expect("on the map"),
                 first.y.checked_add_signed(dy / 2).expect("on the map"),
@@ -390,7 +391,7 @@ mod tests {
             assert!(works(radius(), w, first, middle) && works(radius(), w, second, middle));
             let cut = cuts(&made, middle);
             let ends: HashSet<_> = ends.into_iter().collect();
-            assert_eq!(cut.get(&HUMAN), Some(&ends), "{dx},{dy}");
+            assert_eq!(cut.get(&ME), Some(&ends), "{dx},{dy}");
             assert_eq!(cut.get(&RIVAL), Some(&ends), "{dx},{dy}");
             for e in made
                 .iter()
@@ -400,7 +401,7 @@ mod tests {
                     e.inward.0 * (city.x as i32 - middle.x as i32)
                         + e.inward.1 * (city.y as i32 - middle.y as i32)
                 };
-                let (own, other) = match e.owner == HUMAN {
+                let (own, other) = match e.owner == ME {
                     true => (first, second),
                     false => (second, first),
                 };
@@ -466,9 +467,9 @@ mod tests {
         let (w, h) = size();
         let mut cache = BorderCache::default();
         let city = at(w / 2, h / 2);
-        let first = cache.get(radius(), Plane::Arcanus, w, h, vec![(city, HUMAN)]);
+        let first = cache.get(radius(), Plane::Arcanus, w, h, vec![(city, ME)]);
         cache.get(radius(), Plane::Myrror, w, h, Vec::new());
-        let again = cache.get(radius(), Plane::Arcanus, w, h, vec![(city, HUMAN)]);
+        let again = cache.get(radius(), Plane::Arcanus, w, h, vec![(city, ME)]);
         assert!(Rc::ptr_eq(&first, &again));
         let taken = cache.get(radius(), Plane::Arcanus, w, h, vec![(city, RIVAL)]);
         assert!(taken.iter().all(|e| e.owner == RIVAL) && !taken.is_empty());
@@ -481,7 +482,7 @@ mod tests {
         let tile = vec2(80.0, 72.0);
         let pixel = 4.0;
         let edge = |from, to, inward| Edge {
-            owner: HUMAN,
+            owner: ME,
             square: (1, 1),
             from,
             to,

@@ -7,7 +7,7 @@ use f4x_core::world::Event;
 use macroquad::prelude::*;
 
 use crate::preferences::Pref;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 pub(crate) const STEP_SECONDS: f64 = 0.16;
 
@@ -36,12 +36,12 @@ impl App {
         }
         let mine = units
             .iter()
-            .any(|&u| self.game.units().unit_owner(u) == Some(HUMAN));
+            .any(|&u| self.game.units().unit_owner(u) == Some(self.me));
         if !mine {
-            let seen = self.game.is_explored(HUMAN, *from) || self.game.is_explored(HUMAN, *to);
+            let seen = self.game.is_explored(self.me, *from) || self.game.is_explored(self.me, *to);
             let visible = units
                 .iter()
-                .any(|&u| self.game.economy().unit_visible_to(u, HUMAN));
+                .any(|&u| self.game.economy().unit_visible_to(u, self.me));
             if !(self.prefs.get(Pref::EnemyMoves) && seen && visible) {
                 return;
             }
@@ -122,7 +122,7 @@ mod tests {
         let unit = *app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .ok_or("the human has no unit")?;
         let from = app.game.units().unit_position(unit).ok_or("no position")?;

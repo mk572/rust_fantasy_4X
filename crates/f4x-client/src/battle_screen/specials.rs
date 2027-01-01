@@ -101,7 +101,9 @@ impl App {
             ui.placing = None;
         }
         let mut rows: Vec<Row> = Vec::new();
-        let mine = Self::human_side(battle).filter(|&side| my_turn && side == battle.active);
+        let mine = self
+            .human_side(battle)
+            .filter(|&side| my_turn && side == battle.active);
         for u in battle.units.iter().filter(|u| {
             mine == Some(u.side) && u.status == f4x_battle::Status::Merged && !u.merged_this_turn
         }) {

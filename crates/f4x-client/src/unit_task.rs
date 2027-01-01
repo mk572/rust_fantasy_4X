@@ -5,10 +5,11 @@ use crate::frame::Layout;
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::text::Args;
-use crate::view::{App, HUMAN};
+use crate::view::App;
 use f4x_core::map::terrain::TerrainClass;
 use f4x_core::map::Position;
 use f4x_core::player::view::PlayerView;
+use f4x_core::player::PlayerId;
 use f4x_core::unit::pathing::failure::NoPath;
 use f4x_core::unit::task::{Change, Crossing, Role};
 use f4x_core::unit::task_walk::Check;
@@ -51,28 +52,27 @@ impl Modal for ShipAsk {
     }
 }
 
-fn change(game: &mut Game, change: Change) {
-    let player = HUMAN;
-    game.apply(HUMAN, Command::Task { player, change });
+fn change(game: &mut Game, player: PlayerId, change: Change) {
+    game.apply(player, Command::Task { player, change });
 }
 
-fn check(game: &mut Game, check: Check) -> Vec<Event> {
+fn check(game: &mut Game, player: PlayerId, check: Check) -> Vec<Event> {
     let command = Command::CheckTasks {
-        player: HUMAN,
+        player,
         check,
         door: None,
     };
-    game.apply(HUMAN, command)
+    game.apply(player, command)
 }
 
 fn refused(events: &[Event]) -> bool {
     events.iter().any(|e| matches!(e, Event::Rejected(_)))
 }
 
-fn release_tasks(game: &mut Game, serials: &[Serial]) {
+fn release_tasks(game: &mut Game, player: PlayerId, serials: &[Serial]) {
     for &serial in serials {
         let (role, booked) = {
-            let tasks = game.player_tasks(HUMAN);
+            let tasks = game.player_tasks(player);
             let role = tasks.roles.role_of(serial).filter(|r| !r.is_base());
             let mut booked = tasks.roles.tied_with(serial);
             booked.retain(|&s| tasks.roles.boarding_of(s).is_some());
@@ -81,25 +81,25 @@ fn release_tasks(game: &mut Game, serials: &[Serial]) {
         let Some(role) = role else {
             continue;
         };
-        change(game, Change::ReleaseAny { serial });
+        change(game, player, Change::ReleaseAny { serial });
         let parked = game
             .units()
             .entity_of_serial(serial)
             .filter(|&u| role == Role::Bridge && game.economy().is_bridge(u));
         if let Some(unit) = parked {
-            game.apply(HUMAN, Command::SetBridge { unit, on: false });
+            game.apply(player, Command::SetBridge { unit, on: false });
         }
         if !role.is_transport() {
             continue;
         }
         for passenger in booked.into_iter().filter(|s| !serials.contains(s)) {
-            change(game, Change::ReleaseAny { serial: passenger });
+            change(game, player, Change::ReleaseAny { serial: passenger });
             let walking = game
                 .units()
                 .entity_of_serial(passenger)
                 .filter(|&u| game.unit_has_order(u));
             if let Some(unit) = walking {
-                game.apply(HUMAN, Command::ClearOrders { units: vec![unit] });
+                game.apply(player, Command::ClearOrders { units: vec![unit] });
             }
         }
     }
@@ -109,14 +109,14 @@ fn serials(game: &Game, units: &[hecs::Entity]) -> Vec<Serial> {
     units.iter().map(|&u| game.units().serial_of(u)).collect()
 }
 
-fn clear(game: &mut Game, units: &[hecs::Entity]) {
+fn clear(game: &mut Game, player: PlayerId, units: &[hecs::Entity]) {
     let ordered: Vec<_> = units
         .iter()
         .copied()
         .filter(|&u| game.unit_has_order(u))
         .collect();
     if !ordered.is_empty() {
-        game.apply(HUMAN, Command::ClearOrders { units: ordered });
+        game.apply(player, Command::ClearOrders { units: ordered });
     }
     let standing: Vec<_> = units
         .iter()
@@ -126,16 +126,16 @@ fn clear(game: &mut Game, units: &[hecs::Entity]) {
     if !standing.is_empty() {
         let units = standing;
         let standby = None;
-        game.apply(HUMAN, Command::SetStandby { units, standby });
+        game.apply(player, Command::SetStandby { units, standby });
     }
     let serials = serials(game, units);
-    release_tasks(game, &serials);
+    release_tasks(game, player, &serials);
 }
 
 impl App {
     pub(crate) fn unit_task(&self, unit: hecs::Entity) -> Option<Role> {
         let serial = self.game.units().serial_of(unit);
-        let tasks = self.game.player_tasks(HUMAN);
+        let tasks = self.game.player_tasks(self.me);
         tasks.roles.role_of(serial).filter(|r| !r.is_base())
     }
 
@@ -146,24 +146,27 @@ impl App {
     }
 
     pub(crate) fn wake(&mut self, units: Vec<hecs::Entity>) {
+        let me = self.me;
         let units: Vec<_> = units.into_iter().filter(|&u| self.unit_told(u)).collect();
         if !units.is_empty() {
-            self.game.as_one_step(|game| clear(game, &units));
+            self.game.as_one_step(|game| clear(game, me, &units));
         }
     }
 
     pub(crate) fn set_standby(&mut self, units: Vec<hecs::Entity>, standby: Standby) {
+        let me = self.me;
         let serials = serials(&self.game, &units);
         self.game.as_one_step(|game| {
             let standby = Some(standby);
-            let events = game.apply(HUMAN, Command::SetStandby { units, standby });
+            let events = game.apply(me, Command::SetStandby { units, standby });
             if standby == Some(Standby::Patrol) && !refused(&events) {
-                release_tasks(game, &serials);
+                release_tasks(game, me, &serials);
             }
         });
     }
 
     pub(crate) fn command_by_hand(&mut self, command: Command) -> Vec<Event> {
+        let me = self.me;
         let units = match &command {
             Command::MoveStack { units, .. }
             | Command::GoTo { units, .. }
@@ -177,16 +180,17 @@ impl App {
         };
         let serials = serials(&self.game, &units);
         self.game.as_one_step(|game| {
-            let events = game.apply(HUMAN, command);
+            let events = game.apply(me, command);
             if !refused(&events) {
-                release_tasks(game, &serials);
+                release_tasks(game, me, &serials);
             }
             events
         })
     }
 
     pub(crate) fn give_bridge(&mut self, to: Position) {
-        let sea = PlayerView::new(&self.game, HUMAN).terrain_class(to) == Some(TerrainClass::Ocean);
+        let sea =
+            PlayerView::new(&self.game, self.me).terrain_class(to) == Some(TerrainClass::Ocean);
         if !sea {
             self.log.push(self.text("order.needs_sea"));
             return;
@@ -195,6 +199,7 @@ impl App {
     }
 
     pub(crate) fn give_task(&mut self, mission: Mission) {
+        let me = self.me;
         let mut units = self.selection.clone();
         if matches!(mission, Mission::To(Role::Bridge, _)) {
             units.retain(|&u| self.game.economy().is_ship(u));
@@ -210,31 +215,31 @@ impl App {
         }
         let serials = serials(&self.game, &units);
         let events = self.game.as_one_step(|game| {
-            clear(game, &units);
+            clear(game, me, &units);
             for &serial in &serials {
-                change(game, Change::Claim { serial, role, to });
+                change(game, me, Change::Claim { serial, role, to });
             }
             if let Mission::Escort(charge) = mission {
                 let with = Some(game.units().serial_of(charge));
-                let party = game.player_tasks(HUMAN).roles.new_party();
+                let party = game.player_tasks(me).roles.new_party();
                 let group = Change::Group {
                     serials: serials.clone(),
                     role,
                     party,
                     with,
                 };
-                change(game, group);
+                change(game, me, group);
             }
             let walk = Command::WalkTasks {
-                player: HUMAN,
+                player: me,
                 units: units.clone(),
                 door: None,
             };
-            let mut events = game.apply(HUMAN, walk);
+            let mut events = game.apply(me, walk);
             if refused(&events) {
-                release_tasks(game, &serials);
+                release_tasks(game, me, &serials);
             } else if role == Role::Bridge {
-                events.extend(check(game, Check::Bridges));
+                events.extend(check(game, me, Check::Bridges));
             }
             events
         });
@@ -260,7 +265,7 @@ impl App {
 
     fn ship_offer(&self, units: Vec<hecs::Entity>, role: Role, to: Position) -> Option<ShipAsk> {
         let plan = {
-            let view = PlayerView::new(&self.game, HUMAN);
+            let view = PlayerView::new(&self.game, self.me);
             let ships: Vec<(hecs::Entity, usize)> = view
                 .my_units()
                 .into_iter()
@@ -293,6 +298,7 @@ impl App {
     }
 
     fn book_ship(&mut self, ask: ShipAsk) {
+        let me = self.me;
         let ShipAsk {
             units,
             role,
@@ -305,9 +311,9 @@ impl App {
         let events = self.game.as_one_step(|game| {
             for &serial in &passengers {
                 let to = Some(to);
-                change(game, Change::Claim { serial, role, to });
+                change(game, me, Change::Claim { serial, role, to });
                 let crossing = Some(Crossing::Sea);
-                change(game, Change::SetCrossing { serial, crossing });
+                change(game, me, Change::SetCrossing { serial, crossing });
             }
             let plan_ship = Change::PlanShip {
                 ship,
@@ -316,9 +322,9 @@ impl App {
                 to: plan.sea,
                 dest: Some(to),
             };
-            change(game, plan_ship);
+            change(game, me, plan_ship);
             let (ship_role, party) = {
-                let tasks = game.player_tasks(HUMAN);
+                let tasks = game.player_tasks(me);
                 (tasks.roles.role_of(ship), tasks.roles.new_party())
             };
             if let Some(role) = ship_role {
@@ -328,14 +334,14 @@ impl App {
                     party,
                     with: None,
                 };
-                change(game, group);
+                change(game, me, group);
             }
             for &serial in &passengers {
                 let tile = plan.tile;
-                change(game, Change::BoardAt { serial, ship, tile });
+                change(game, me, Change::BoardAt { serial, ship, tile });
             }
-            let mut events = check(game, Check::Boarding);
-            events.extend(check(game, Check::Voyages));
+            let mut events = check(game, me, Check::Boarding);
+            events.extend(check(game, me, Check::Voyages));
             events
         });
         self.note(events);
@@ -348,6 +354,7 @@ impl App {
     }
 
     pub(crate) fn check_unit_tasks(&mut self) -> Vec<Event> {
+        let me = self.me;
         let checks = [
             Check::Passengers,
             Check::Missions {
@@ -361,7 +368,7 @@ impl App {
         ];
         checks
             .into_iter()
-            .flat_map(|c| check(&mut self.game, c))
+            .flat_map(|c| check(&mut self.game, me, c))
             .collect()
     }
 }
@@ -376,7 +383,7 @@ mod tests {
     type Fixture<T> = Result<T, Box<dyn std::error::Error>>;
 
     fn still(app: &mut App) {
-        for u in app.game.units().player_units(HUMAN) {
+        for u in app.game.units().player_units(app.me) {
             app.game.scenario_set_moves_left(u, HalfInt::ZERO);
         }
     }
@@ -386,7 +393,7 @@ mod tests {
         let first = *app
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(app.me)
             .first()
             .ok_or("the human has no unit")?;
         let at = app.game.units().unit_position(first).ok_or("a position")?;
@@ -400,7 +407,7 @@ mod tests {
         (0..map.height())
             .flat_map(|y| (0..map.width()).map(move |x| Position { x, y, ..at }))
             .find(|&p| {
-                !app.game.is_explored(HUMAN, p) && app.game.find_path(&app.selection, p).is_some()
+                !app.game.is_explored(app.me, p) && app.game.find_path(&app.selection, p).is_some()
             })
             .ok_or_else(|| "no unexplored square to walk to".into())
     }
@@ -479,12 +486,12 @@ mod tests {
         let clear = Command::ClearOrders {
             units: units.clone(),
         };
-        app.game.apply(HUMAN, clear);
+        app.game.apply(app.me, clear);
         app.check_unit_tasks();
         for &u in &units {
             assert_eq!(app.game.unit_destination(u), Some(to), "sent on");
         }
-        app.game.world_mut().reveal_map(HUMAN);
+        app.game.world_mut().reveal_map(app.me);
         app.check_unit_tasks();
         for &u in &units {
             assert_eq!(app.unit_task(u), None, "the square has been seen");
@@ -518,9 +525,9 @@ mod tests {
     fn by_the_sea() -> Fixture<(App, hecs::Entity, Position)> {
         for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             let (mut app, at) = selected()?;
-            app.game.world_mut().reveal_map(HUMAN);
+            app.game.world_mut().reveal_map(app.me);
             let step = |app: &App, n: i32, side: i32| {
-                let view = PlayerView::new(&app.game, HUMAN);
+                let view = PlayerView::new(&app.game, app.me);
                 view.shift(at, n * dx + side * dy, n * dy + side * dx)
             };
             let content = app.game.content().clone();
@@ -553,7 +560,7 @@ mod tests {
             app.game.world_mut().cheat_set_terrain(island, land);
             let galley = content.rules.units.id_numbered(36 /* galley */);
             let galley = galley.ok_or("no galley")?;
-            let ship = app.game.spawn_unit(HUMAN, berth, galley);
+            let ship = app.game.spawn_unit(app.me, berth, galley);
             still(&mut app);
             let units = app.selection.clone();
             let offer = app.ship_offer(units, Role::Scout, island);
@@ -588,7 +595,7 @@ mod tests {
             .ok_or("an offer")?;
         app.answer_ship(ask, true);
         assert!(app.unit_task(ship).is_some_and(Role::is_transport));
-        let tasks = app.game.player_tasks(HUMAN);
+        let tasks = app.game.player_tasks(app.me);
         for &u in &units {
             let serial = app.game.units().serial_of(u);
             assert_eq!(tasks.roles.role_of(serial), Some(Role::Scout));
@@ -598,7 +605,7 @@ mod tests {
         drop(tasks);
         app.game.scenario_set_moves_left(ship, HalfInt::HALF);
         app.game
-            .apply(HUMAN, Command::ClearOrders { units: vec![ship] });
+            .apply(app.me, Command::ClearOrders { units: vec![ship] });
         assert!(!app.game.unit_is_idle(ship), "a booked ship waits");
         Ok(())
     }
@@ -628,7 +635,7 @@ mod tests {
     fn a_ship_that_reaches_its_post_parks_at_the_start_of_a_turn() -> TestResult {
         let (mut app, ship, _) = by_the_sea()?;
         let berth = app.game.units().unit_position(ship).ok_or("a position")?;
-        let view = PlayerView::new(&app.game, HUMAN);
+        let view = PlayerView::new(&app.game, app.me);
         let post = (-1..=1)
             .flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)))
             .filter_map(|(dx, dy)| view.shift(berth, dx, dy))

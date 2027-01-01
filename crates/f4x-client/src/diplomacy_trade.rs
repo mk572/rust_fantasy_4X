@@ -7,7 +7,7 @@ use f4x_core::diplomacy::{Deal, Proposal, ProposalKind};
 use f4x_core::player::PlayerId;
 use f4x_core::world::serial::Serial;
 
-use crate::view::{App, HUMAN};
+use crate::view::App;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Side {
@@ -176,8 +176,8 @@ impl App {
             Cat::Unit => GoodsKind::Unit,
             Cat::Hero => GoodsKind::Hero,
         };
-        let listed =
-            f4x_core::player::view::PlayerView::new(&self.game, HUMAN).trade_goods(owner, to, kind);
+        let listed = f4x_core::player::view::PlayerView::new(&self.game, self.me)
+            .trade_goods(owner, to, kind);
         let rules = &self.game.content().rules;
         let units = self.game.units();
         let mut out: Vec<(i32, String, Goods)> = Vec::new();
@@ -223,7 +223,7 @@ impl App {
     }
 
     pub(crate) fn lot_choices(&self, lot: UnitLot) -> Vec<(String, Serial)> {
-        let view = f4x_core::player::view::PlayerView::new(&self.game, HUMAN);
+        let view = f4x_core::player::view::PlayerView::new(&self.game, self.me);
         let units = self.game.units();
         view.my_lot_units(lot)
             .into_iter()
@@ -252,9 +252,9 @@ impl App {
 
     pub(crate) fn pick_unit(&mut self, to: PlayerId, unit: Serial) {
         let events = self.game.apply(
-            HUMAN,
+            self.me,
             f4x_core::world::Command::Diplomacy(f4x_core::diplomacy::DiplomacyCommand::PickUnit {
-                player: HUMAN,
+                player: self.me,
                 to,
                 unit,
             }),
@@ -289,7 +289,7 @@ mod tests {
     fn a_counter_turns_the_offer_round() {
         let offer = Proposal {
             from: PlayerId(1),
-            to: HUMAN,
+            to: PlayerId(0),
             kind: ProposalKind::Trade {
                 give: gold(100),
                 get: gold(30),
@@ -371,7 +371,7 @@ mod tests {
             let line = app.text(cat.key());
             assert!(!line.is_empty() && line != cat.key(), "{cat:?}");
         }
-        assert!(app.can_pick(HUMAN, PlayerId(1), Cat::Gold));
+        assert!(app.can_pick(app.me, PlayerId(1), Cat::Gold));
     }
 
     #[test]

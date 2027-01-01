@@ -32,7 +32,7 @@ use crate::battle_ground::{self, Piece};
 use crate::battle_turn::Turn;
 use crate::frame::{Align, Layout};
 use crate::ui::{self, bar, GOLD};
-use crate::view::{App, Screen, HUMAN, QUICKSAVE};
+use crate::view::{App, Screen, QUICKSAVE};
 
 const FALLEN_ROW: f32 = 10.0;
 const FALLEN_SHOWN: usize = 10;
@@ -518,21 +518,21 @@ impl App {
             .map_or_else(Default::default, |id| self.names.unit_term(id.num()))
     }
 
-    fn human_side(battle: &Battle) -> Option<Side> {
+    fn human_side(&self, battle: &Battle) -> Option<Side> {
         [Side::Attacker, Side::Defender]
             .into_iter()
-            .find(|&s| battle.player_of(s) == HUMAN)
+            .find(|&s| battle.player_of(s) == self.me)
     }
 
-    fn seen_unit_at(battle: &Battle, cell: Pos) -> Option<&BattleUnit> {
-        let viewer = Self::human_side(battle);
+    fn seen_unit_at<'b>(&self, battle: &'b Battle, cell: Pos) -> Option<&'b BattleUnit> {
+        let viewer = self.human_side(battle);
         battle
             .unit_at(cell)
             .filter(|u| viewer.is_none_or(|v| battle.seen_by(v, u.id)))
     }
 
     fn battle_sender(&self, command: &Command) -> f4x_core::player::PlayerId {
-        self.game.command_actor(command).unwrap_or(HUMAN)
+        self.game.command_actor(command).unwrap_or(self.me)
     }
 
     pub(crate) fn begin_battle(&mut self, command: Command) {
@@ -549,7 +549,7 @@ impl App {
         let events = self.game.apply(sender, command);
         self.record_combat_results(&events);
         let won = events.iter().find_map(|e| match e {
-            Event::BattleEnded { winner, .. } => Some(*winner == HUMAN),
+            Event::BattleEnded { winner, .. } => Some(*winner == self.me),
             _ => None,
         });
         if let Some(won) = won {
@@ -613,7 +613,7 @@ impl App {
         let Some(pos) = self
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(self.me)
             .first()
             .and_then(|&u| self.game.units().unit_position(u))
         else {
@@ -632,7 +632,7 @@ impl App {
             x: pos.x + 3,
             ..pos
         };
-        for unit in self.game.units().player_units(HUMAN) {
+        for unit in self.game.units().player_units(self.me) {
             self.game.world_mut().cheat_move_unit(unit, to);
         }
         self.game.world_mut().cheat_set_feature(to, Some(feature));
@@ -642,7 +642,7 @@ impl App {
         let Some(pos) = self
             .game
             .units()
-            .player_units(HUMAN)
+            .player_units(self.me)
             .first()
             .and_then(|&u| self.game.units().unit_position(u))
         else {
@@ -662,7 +662,7 @@ impl App {
         if kind == "river-myrror" {
             to.plane = f4x_core::map::Plane::Myrror;
         }
-        for unit in self.game.units().player_units(HUMAN) {
+        for unit in self.game.units().player_units(self.me) {
             self.game.world_mut().cheat_move_unit(unit, to);
         }
         if let Some(land) = land {
@@ -683,7 +683,7 @@ impl App {
             if let Some(t) = self.game.content().terrains.id_numbered(8 /* ocean */) {
                 self.game.world_mut().cheat_set_terrain(to, t);
             }
-            let walkers = self.game.units().player_units(HUMAN);
+            let walkers = self.game.units().player_units(self.me);
             let shore = f4x_core::map::Position { x: to.x - 1, ..to };
             if let Some(t) = self.game.content().terrains.id_numbered(4 /* grassland */) {
                 self.game.world_mut().cheat_set_terrain(shore, t);
@@ -703,10 +703,10 @@ impl App {
             .filter_map(|id| crate::alias::id_of(&rules.units, id))
             .collect();
             for id in ships {
-                self.game.world_mut().spawn_unit(HUMAN, to, id);
+                self.game.world_mut().spawn_unit(self.me, to, id);
             }
             let aboard = f4x_core::world::Command::MoveStack { units: walkers, to };
-            for event in self.game.apply(HUMAN, aboard) {
+            for event in self.game.apply(self.me, aboard) {
                 if let f4x_core::world::Event::Rejected(why) = event {
                     eprintln!("the soldiers cannot go aboard: {why:?}");
                 }
@@ -790,7 +790,7 @@ impl App {
                 for (u, spell) in battle.units.iter_mut().skip(5).zip(curses) {
                     u.lasting_mut().push(f4x_battle::Lasting {
                         spell,
-                        caster: f4x_core::player::PlayerId(0),
+                        caster: self.me,
                         mods: Vec::new(),
                         grants: Vec::new(),
                     });
@@ -891,7 +891,7 @@ impl App {
     }
 
     pub(crate) fn spawn_test_hero(&mut self, at: f4x_core::map::Position) {
-        if let Err(e) = self.game.world_mut().spawn_hero(HUMAN, at, 0) {
+        if let Err(e) = self.game.world_mut().spawn_hero(self.me, at, 0) {
             eprintln!("cannot bring in a hero: {e:?}");
         }
     }
@@ -909,7 +909,7 @@ impl App {
     }
 
     pub fn open_test_battle(&mut self) {
-        let mine = self.game.units().player_units(HUMAN);
+        let mine = self.game.units().player_units(self.me);
         let Some(pos) = mine
             .first()
             .and_then(|&u| self.game.units().unit_position(u))
@@ -1016,7 +1016,7 @@ impl App {
                     }
                 }
                 Event::BattleEnded { winner, .. } => {
-                    let line = self.text(if *winner == HUMAN {
+                    let line = self.text(if *winner == self.me {
                         "battle.victory"
                     } else {
                         "battle.defeat"
@@ -1400,7 +1400,7 @@ impl App {
         }
         ui.ai_timer -= dt;
 
-        let mine = Self::human_side(&battle);
+        let mine = self.human_side(&battle);
         let auto = ui.auto;
         let my_turn = mine == Some(battle.active) && !animating && !auto;
         if !animating
@@ -1529,7 +1529,7 @@ impl App {
             return;
         }
         if input.mouse_pressed(MouseButton::Right) {
-            if let Some(u) = hovered.and_then(|cell| Self::seen_unit_at(battle, cell)) {
+            if let Some(u) = hovered.and_then(|cell| self.seen_unit_at(battle, cell)) {
                 let id = u.id;
                 ui.sheet = self.battle_sheet_over(battle, id);
                 return;
@@ -1586,7 +1586,7 @@ impl App {
                 return;
             }
         }
-        let target = Self::seen_unit_at(battle, cell).map(|u| (u.id, u.side));
+        let target = self.seen_unit_at(battle, cell).map(|u| (u.id, u.side));
         let sel = selected
             .and_then(|i| battle.unit(i))
             .filter(|u| unfinished(u));
@@ -1642,8 +1642,8 @@ impl App {
         }
     }
 
-    fn my_caster(battle: &Battle) -> Option<f4x_battle::battle::BattleCaster> {
-        battle.caster(Self::human_side(battle)?).copied()
+    fn my_caster(&self, battle: &Battle) -> Option<f4x_battle::battle::BattleCaster> {
+        battle.caster(self.human_side(battle)?).copied()
     }
 
     fn pick_spell(&mut self, ui: &mut BattleUi, spell: &f4x_core::battle::spell::BattleSpell) {
@@ -1673,7 +1673,7 @@ impl App {
                 .map_or(cost, |u| u.mana.max(cost)),
             None => self
                 .game
-                .battle_spell_most_mana(HUMAN, spell.spell)
+                .battle_spell_most_mana(self.me, spell.spell)
                 .max(cost),
         };
         let tiles = if spell.target == SpellTarget::Tile {
@@ -1751,7 +1751,9 @@ impl App {
                 .filter(|_| on_grid)
                 .and_then(|cell| match aim.target {
                     SpellTarget::Tile => Some(SpellAim::Tile(cell)),
-                    _ => Self::seen_unit_at(battle, cell).map(|u| SpellAim::Unit(u.id)),
+                    _ => self
+                        .seen_unit_at(battle, cell)
+                        .map(|u| SpellAim::Unit(u.id)),
                 })
         } else {
             None
@@ -1794,7 +1796,7 @@ impl App {
             .spells
             .get(aim.spell)
             .has_hook(f4x_core::spell::special::RECALL);
-        if !recall || !self.game.has_several_circles(HUMAN) {
+        if !recall || !self.game.has_several_circles(self.me) {
             return false;
         }
         let cities: Vec<hecs::Entity> = self
@@ -1822,16 +1824,18 @@ impl App {
     }
 
     fn spell_aim_ok(&self, battle: &Battle, aim: &Aiming, cell: Pos) -> bool {
-        let Some(side) = Self::human_side(battle) else {
+        let Some(side) = self.human_side(battle) else {
             return false;
         };
         match aim.target {
             SpellTarget::Tile => aim.tiles.contains(&cell),
-            target => Self::seen_unit_at(battle, cell).is_some_and(|u| match target {
-                SpellTarget::OwnUnit => u.side == side,
-                SpellTarget::EnemyUnit => u.side != side,
-                _ => true,
-            }),
+            target => self
+                .seen_unit_at(battle, cell)
+                .is_some_and(|u| match target {
+                    SpellTarget::OwnUnit => u.side == side,
+                    SpellTarget::EnemyUnit => u.side != side,
+                    _ => true,
+                }),
         }
     }
 
@@ -1863,7 +1867,7 @@ impl App {
                     castable: s.castable,
                 })
                 .collect(),
-            None => self.game.battle_spells(HUMAN),
+            None => self.game.battle_spells(self.me),
         };
         for c in charges.iter().filter(|c| c.left == 0) {
             let def = self.game.content().rules.spells.get(c.spell);
@@ -1875,7 +1879,7 @@ impl App {
                 castable: false,
             });
         }
-        let caster = Self::my_caster(battle);
+        let caster = self.my_caster(battle);
         let limit = match unit.and_then(|u| battle.unit(u)) {
             Some(u) => u.mana,
             None => caster.map_or(0, |c| c.skill_left.min(c.mana.floor())),
@@ -2225,7 +2229,7 @@ impl App {
             .and_then(|_| self.game.battle().cloned());
         let mut items = self.scenery_pieces(after.as_ref().unwrap_or(battle), rising, turn);
         let mut looks: HashMap<(usize, bool), Visual> = HashMap::new();
-        let viewer = Self::human_side(battle);
+        let viewer = self.human_side(battle);
         let rising_unit = match &ui.playing {
             Some((Anim::Rise { unit, .. }, _)) => Some(*unit),
             _ => None,
@@ -2876,13 +2880,13 @@ impl Page for BattleUi {
                     match line.of {
                         crate::icon_art::InfoOf::Spell(n) => {
                             if let Some(spell) = rules.spells.id_numbered(n) {
-                                app.game.world_mut().cheat_learn_spell(HUMAN, spell);
+                                app.game.world_mut().cheat_learn_spell(app.me, spell);
                             }
                         }
                         crate::icon_art::InfoOf::Retort(n)
                         | crate::icon_art::InfoOf::RetortOfRealm(n) => {
                             if let Some(retort) = rules.retorts.id_numbered(n) {
-                                app.game.world_mut().cheat_set_retort(HUMAN, retort, true);
+                                app.game.world_mut().cheat_set_retort(app.me, retort, true);
                             }
                         }
                         crate::icon_art::InfoOf::Building(_) => {}
@@ -2956,7 +2960,7 @@ mod tests {
 
     fn real_battle() -> Result<(App, Battle), Box<dyn std::error::Error>> {
         let mut app = App::for_test();
-        let attackers = app.game.units().player_units(crate::view::HUMAN);
+        let attackers = app.game.units().player_units(app.me);
         let pos = attackers
             .first()
             .and_then(|&u| app.game.units().unit_position(u))
@@ -2970,7 +2974,7 @@ mod tests {
             .ok_or("barbarian_spearmen is not in the content")?;
         let defenders = vec![app.game.spawn_unit(f4x_core::player::MONSTERS, pos, kind)];
         app.game.apply(
-            HUMAN,
+            app.me,
             Command::BeginBattle {
                 attackers,
                 defenders,

@@ -24,7 +24,7 @@ use macroquad::prelude::*;
 use crate::art::{TILE_H, TILE_W};
 use crate::sell_prompt::{CityPanel, SellPrompt};
 use crate::ui::GOLD;
-use crate::view::{App, Screen, HUMAN};
+use crate::view::{App, Screen};
 use crate::wood_button_art::Wood;
 
 #[derive(Clone, Copy)]
@@ -414,7 +414,7 @@ impl App {
 
     pub fn open_test_city_fx(&mut self, list: &str) {
         use f4x_core::rules::exec::Target;
-        let Some(city) = self.game.economy().cities().first().map(|c| c.0) else {
+        let Some(city) = self.first_own_city().map(|c| c.0) else {
             return;
         };
         let rules = &self.game.content().rules;
@@ -447,12 +447,12 @@ impl App {
         for spell in spells {
             self.game
                 .world_mut()
-                .attach_enchantment(Target::City(city), spell, HUMAN);
+                .attach_enchantment(Target::City(city), spell, self.me);
         }
         if let (Some(spell), false) = (spell_ward, wards.is_empty()) {
             self.game
                 .world_mut()
-                .attach_enchantment(Target::City(city), spell, HUMAN);
+                .attach_enchantment(Target::City(city), spell, self.me);
             for realm in wards {
                 self.game.world_mut().add_spell_ward(city, realm);
             }
@@ -487,7 +487,7 @@ impl App {
             &mut name,
             input,
         ) {
-            let events = self.game.apply(HUMAN, Command::RenameCity { city, name });
+            let events = self.game.apply(self.me, Command::RenameCity { city, name });
             self.note(events);
         } else {
             page.naming = Some(name);
@@ -576,7 +576,7 @@ impl App {
                     match job {
                         0 => {
                             self.game.apply(
-                                HUMAN,
+                                self.me,
                                 Command::SetFarmers {
                                     city,
                                     farmers: farmers.saturating_sub(1),
@@ -585,7 +585,7 @@ impl App {
                         }
                         1 => {
                             self.game.apply(
-                                HUMAN,
+                                self.me,
                                 Command::SetFarmers {
                                     city,
                                     farmers: farmers + 1,
@@ -818,7 +818,7 @@ impl App {
             let rect = lay.rect(first_x, first_y + i * 7.0, 60.0, 7.0);
             let on_row = ui::hit(rect, true, input).hovered();
             hit |= click && on_row;
-            if click && caster == HUMAN && on_row {
+            if click && caster == self.me && on_row {
                 panel.sell = Some(SellPrompt::TurnOff {
                     city,
                     spell,
@@ -852,7 +852,7 @@ impl App {
     }
 
     fn city_data(&self, city: hecs::Entity) -> CityData {
-        if self.game.economy().city_owner(city) == Some(HUMAN) {
+        if self.game.economy().city_owner(city) == Some(self.me) {
             let at = self.city_position(city);
             return CityData {
                 population: self.game.city_population(city).figures,
@@ -867,10 +867,10 @@ impl App {
                     .collect(),
                 race: self.game.city_race(city),
                 fortress: self.game.economy().is_fortress_city(city),
-                summoning_circle: self.game.wizard(HUMAN).and_then(|w| w.summon_at()) == Some(at),
+                summoning_circle: self.game.wizard(self.me).and_then(|w| w.summon_at()) == Some(at),
             };
         }
-        let Some(report) = PlayerView::new(&self.game, HUMAN).city_report(city) else {
+        let Some(report) = PlayerView::new(&self.game, self.me).city_report(city) else {
             return CityData::default();
         };
         CityData {
@@ -1417,7 +1417,7 @@ impl App {
             .economy()
             .cities()
             .into_iter()
-            .find(|(c, ..)| self.game.economy().city_owner(*c) == Some(HUMAN))
+            .find(|(c, ..)| self.game.economy().city_owner(*c) == Some(self.me))
             .map(|(c, _, p)| (c, p))
         else {
             return;
@@ -1433,7 +1433,7 @@ impl App {
             .map(|d| f4x_def::rules::UnitId::new(d.num));
         if let Some(kind) = kind {
             for _ in 0..14 {
-                self.game.world_mut().spawn_unit(HUMAN, at, kind);
+                self.game.world_mut().spawn_unit(self.me, at, kind);
             }
         }
         self.garrison_row = 1;
@@ -1685,7 +1685,7 @@ impl App {
                     .stats
                     .get(&f4x_def::rules::Stat::Figures)
                     .map_or(1, |v| v.floor());
-                let banner = self.banner_index(HUMAN.0);
+                let banner = self.banner_index(self.me.0);
                 self.draw_figures(
                     &crate::frame::Layout::new(),
                     ty,
@@ -1776,7 +1776,7 @@ impl App {
         }
         let gold = self
             .game
-            .player(crate::view::HUMAN)
+            .player(self.me)
             .map_or(f4x_def::half_int::HalfInt::ZERO, |p| p.treasury().gold);
         let price = self.game.economy().buy_cost(city);
         if self.city_wood_button(
@@ -1878,7 +1878,7 @@ mod tests {
         let at = Position { x: at.x + 3, ..at };
         let city = app
             .game
-            .scenario_found_city(HUMAN, at, "Testville", None, 0);
+            .scenario_found_city(app.me, at, "Testville", None, 0);
         app.game.scenario_set_citizens(city, 0);
         assert_eq!(app.city_size_term(city).text, word(&app, 0), "an outpost");
         for (row, &figures) in from.iter().enumerate() {
