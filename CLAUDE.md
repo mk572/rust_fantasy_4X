@@ -16,7 +16,8 @@ A Master of Magic-style 4X game in Rust.
 ## Commands
 
 - **Test what changed**, while working: `python3 scripts/test_changed.py`
-- **Whole suite**, once a change of code or content is final: `python3 scripts/test_all.py`
+- **Everything the change can reach**, once it is final: `python3 scripts/test_changed.py --slow`. It runs the changed
+  crates and those that depend on them; do not run the others
 - **One test or a filter:** `cargo nextest run`
 - **On a changed game**, after adding tests or changing content: `python3 scripts/test_modded.py`
 - **Deep tests** (`scripts/test_deep.sh`), `#[ignore]`d tests and soaks: only when asked

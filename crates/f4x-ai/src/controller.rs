@@ -4,13 +4,15 @@ use crate::Ai;
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::world::Event;
-use f4x_master::{Controller, Game, Master, Pass, PlayerSeat, Seat, Status, Until};
+use f4x_master::{Controller, Game, Master, Pass, Plans, PlayerSeat, Seat, Status, Until};
+use std::borrow::BorrowMut;
 
-pub struct AiController<'a>(pub &'a mut Ai);
+/// Plays a seat with an [`Ai`] of its own or a borrowed one.
+pub struct AiController<A>(pub A);
 
-impl Controller for AiController<'_> {
+impl<A: BorrowMut<Ai>> Controller for AiController<A> {
     fn play(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        let (played, over) = self.0.play_turn_step(seat);
+        let (played, over) = self.0.borrow_mut().play_turn_step(seat);
         events.extend(played);
         if over {
             Status::Done
@@ -28,23 +30,41 @@ impl Controller for AiController<'_> {
         Status::Done
     }
 
-    fn plans(&self) -> Vec<(PlayerId, String)> {
-        self.0
-            .to_text()
-            .ok()
-            .map(|t| (self.0.player, t))
-            .into_iter()
-            .collect()
+    fn plans(&self) -> Plans {
+        Ai::plans_of(std::slice::from_ref(self.0.borrow()))
+    }
+
+    fn recall(&mut self, plans: &Plans) {
+        Ai::recall(plans, std::slice::from_mut(self.0.borrow_mut()));
     }
 
     fn react(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        events.extend(self.0.react(seat));
+        events.extend(self.0.borrow().react(seat));
         Status::Done
     }
 
     fn notice(&mut self, game: &Game, events: &[Event]) {
-        let view = PlayerView::new(game, self.0.player);
-        self.0.notice(&view, events);
+        let ai = self.0.borrow_mut();
+        ai.notice(&PlayerView::new(game, ai.player), events);
+    }
+
+    fn feeling(&self, game: &Game, toward: PlayerId) -> Option<i32> {
+        let ai = self.0.borrow();
+        Some(ai.feeling(&PlayerView::new(game, ai.player), toward))
+    }
+
+    fn set_feeling(&mut self, game: &Game, toward: PlayerId, to: i32) {
+        let ai = self.0.borrow();
+        ai.set_feeling(&PlayerView::new(game, ai.player), toward, to);
+    }
+
+    fn refuses_audience(&self, game: &Game, other: PlayerId) -> bool {
+        let ai = self.0.borrow();
+        ai.refuses_audience(&PlayerView::new(game, ai.player), other)
+    }
+
+    fn answer_resale(&mut self, seat: &mut Seat, events: &mut Vec<Event>) {
+        crate::offer::answer_resale(self.0.borrow(), seat, events);
     }
 }
 
@@ -58,6 +78,15 @@ pub fn computer_players(game: &Game) -> Vec<PlayerId> {
 
 pub fn computer_ais(game: &Game) -> Vec<Ai> {
     computer_players(game).into_iter().map(Ai::new).collect()
+}
+
+/// A seat with a new AI for every computer player, in a new game or a loaded one (whose plans
+/// [`Master::recall`] gives back). The host adds the human's.
+pub fn computer_seats(game: &Game) -> Vec<PlayerSeat<'static>> {
+    computer_ais(game)
+        .into_iter()
+        .map(|ai| PlayerSeat::new(ai.player, Box::new(AiController(ai))))
+        .collect()
 }
 
 pub fn seats<'a>(game: &Game, ais: &'a mut [Ai]) -> Vec<PlayerSeat<'a>> {

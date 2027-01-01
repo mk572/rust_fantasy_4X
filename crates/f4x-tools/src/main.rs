@@ -16,7 +16,6 @@
 mod ability_duel;
 mod battle_speed;
 mod cache;
-mod console_cmd;
 mod contestant;
 mod duel;
 mod estimate;
@@ -61,8 +60,6 @@ const USAGE: &str = "usage:
   f4x-tools start-stats [runs] [content-dir]  neutral cities and fortress distances of whole new games
                                               (seeds 1..=runs, default 100, 3 wizards, standard size)
                                               with our rules and with the original's, as a table
-  f4x-tools console [--seed N] [--load FILE] [--content DIR] [--access readonly|play|full] [--script FILE]
-                                              run the game from text commands (stdin, or the script)
   f4x-tools soak [--seeds A..B] [--turns N] [--players 2..5] [--every N] [--refused-log FILE|--no-refused-log]
                                               AI wizards play whole games and report; --events adds
                                               a line on the random events; the casts per spell
@@ -113,7 +110,6 @@ fn main() -> ExitCode {
         Some("mapgen") => mapgen(&args[1..]),
         Some("mapgen-stats") => mapgen_stats(&args[1..]),
         Some("start-stats") => start_stats(&args[1..]),
-        Some("console") => console_cmd::run(&args[1..]),
         Some("world-methods") => no_more(&args, 1).and_then(|()| world_methods::run()),
         Some("soak") => soak::run(&args[1..]),
         Some("queries") => queries::run(&args[1..]),

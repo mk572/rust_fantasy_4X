@@ -4,7 +4,7 @@
 use crate::gfx::{clear_background, draw_rectangle, get_time, screen_height, screen_width};
 use crate::input::Input;
 use crate::page::Page;
-use f4x_console::{Access, Console, Mode};
+use f4x_console::{Console, Mode, Request};
 use macroquad::prelude::*;
 
 use crate::ui::{GOLD, PANEL};
@@ -26,7 +26,7 @@ pub(crate) struct ConsoleUi {
 impl Default for ConsoleUi {
     fn default() -> Self {
         Self {
-            console: Console::new(HUMAN, Access::Full),
+            console: Console::new(HUMAN),
             input: String::new(),
             lines: vec![
                 "Console. `help` lists the commands; `mode override` allows cheats.".into(),
@@ -60,21 +60,63 @@ impl App {
         let prompt = match self.console.console.session.mode {
             Mode::Override => "override>",
             Mode::Legal => "legal>",
-            Mode::ReadOnly => "readonly>",
         };
         self.console.scroll = 0;
         self.console.lines.push(format!("{prompt} {line}"));
-        let reply = self.console.console.execute(&mut self.game, &line);
+        let reply = self
+            .console
+            .console
+            .execute(&mut self.game, &mut self.master, &line);
         for l in reply.text().lines() {
             self.console.lines.push(l.to_string());
         }
         self.selection.clear();
-        if self.console.console.session.quit {
-            self.console.console.session.quit = false;
-            self.screen = self.console.back;
+        if let Some(request) = reply.request {
+            self.carry_out(request);
         }
         let excess = self.console.lines.len().saturating_sub(MAX_LINES);
         self.console.lines.drain(..excess);
+    }
+}
+
+impl App {
+    fn carry_out(&mut self, request: Request) {
+        match request {
+            Request::EndTurn => {
+                self.end_turn();
+                let news = self.last_news.iter().flat_map(|s| {
+                    std::iter::once(s.title.clone()).chain(s.lines.iter().map(|l| format!("  {l}")))
+                });
+                self.console.lines.extend(news);
+                // What the turn asks is shown over the map, not over the console.
+                if !self.modals.is_empty() || self.game.in_battle() {
+                    self.screen = Screen::Map;
+                }
+            }
+            Request::Load(path) => {
+                let line = match self.load_from(&path) {
+                    Ok(()) => format!("loaded {} (turn {})", path.display(), self.game.round()),
+                    Err(e) => format!("error: {e}"),
+                };
+                self.console.lines.push(line);
+                self.back_to_console();
+            }
+            Request::Play(game) => {
+                self.install_game(*game, &Vec::new());
+                self.back_to_console();
+            }
+            Request::Quit => self.screen = self.console.back,
+        }
+    }
+
+    /// The game may be another one now: the screen the console was opened from belongs to the old.
+    fn back_to_console(&mut self) {
+        self.console.back = Screen::Map;
+        let left = self.console.console.sync(&self.game);
+        self.console.lines.extend(left);
+        if self.modals.is_empty() && !self.game.in_battle() {
+            self.screen = Screen::Console;
+        }
     }
 }
 
@@ -168,10 +210,7 @@ impl Page for ConsolePage {
         for line in &app.console.lines {
             let color = if line.starts_with("error:") {
                 Color::new(1.0, 0.5, 0.45, 1.0)
-            } else if line.starts_with("override>")
-                || line.starts_with("legal>")
-                || line.starts_with("readonly>")
-            {
+            } else if line.starts_with("override>") || line.starts_with("legal>") {
                 GOLD
             } else {
                 WHITE
@@ -222,7 +261,6 @@ impl Page for ConsolePage {
         let (prompt, color) = match app.console.console.session.mode {
             Mode::Override => ("[OVERRIDE]>", Color::new(1.0, 0.4, 0.35, 1.0)),
             Mode::Legal => ("[legal]>", Color::new(0.5, 0.9, 0.5, 1.0)),
-            Mode::ReadOnly => ("[read-only]>", Color::new(0.6, 0.75, 1.0, 1.0)),
         };
         let blink = if (get_time() * 2.0) as i64 % 2 == 0 {
             "_"
@@ -251,6 +289,41 @@ impl Page for ConsolePage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn type_line(app: &mut App, line: &str) {
+        app.console.input = line.into();
+        app.run_console_line();
+    }
+
+    #[test]
+    fn end_plays_the_same_round_as_ending_the_turn_in_the_client() {
+        let (mut typed, mut clicked) = (App::for_test(), App::for_test());
+        typed.toggle_console();
+        type_line(&mut typed, "end");
+        clicked.end_turn();
+        assert!(typed.game.round() > 1, "a round went by");
+        assert_eq!(typed.game.snapshot(), clicked.game.snapshot());
+        assert_eq!(
+            typed.master.plans(),
+            clicked.master.plans(),
+            "the client's own AIs played"
+        );
+    }
+
+    #[test]
+    fn a_new_game_from_the_console_gets_its_own_computer_players() {
+        let mut app = App::for_test();
+        app.toggle_console();
+        let wizards = app.game.wizards().len();
+        let more = wizards + 1;
+        type_line(&mut app, &format!("new 3 players={more}"));
+        assert_eq!(app.game.wizards().len(), more, "{:?}", app.console.lines);
+        let seats = app.master.seats().iter();
+        let seated: Vec<_> = seats.map(|s| s.player()).filter(|&p| p != HUMAN).collect();
+        let expected = f4x_ai::computer_players(&app.game);
+        assert_eq!(seated, expected);
+        assert!(app.screen == Screen::Console, "the console stays open");
+    }
 
     fn rows(line: &str, width: usize) -> Vec<String> {
         wrap_by(line, |t| t.trim_end().chars().count() <= width)

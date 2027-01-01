@@ -166,7 +166,7 @@ Not part of the `e_SCREENS` loop. The "entered" column says what leads to each.
 
 | Screen | What it does | Entered |
 |---|---|---|
-| **Console** (`console_screen.rs`, `f4x-console`) | The text interface to the game: every action as a command, with legal and override modes. See [`console.md`](console.md). | The backquote key in the client (F2 is the Cartographer); the `f4x-tools` binary runs it without the client. |
+| **Console** (`console_screen.rs`, `f4x-console`) | The text interface to the game: every action as a command, with legal and override modes. See [`console.md`](console.md). | The backquote key in the client (F2 is the Cartographer). |
 | **Game over** (`game_over_screen.rs`) | The score, after the end scenes of section 6. | When the core reports the game ended. |
 | **Wizard creation** (`create_screen.rs`) | Only the state of the steps; the steps are the original's, section 3. | At start. |
 

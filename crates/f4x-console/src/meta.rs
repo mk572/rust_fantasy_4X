@@ -6,7 +6,7 @@ use f4x_core::world::setting::EventFrequency;
 
 use crate::args::{resolve, Args};
 use crate::setup::{new_game, parse_retort, NewGame};
-use crate::{commands, find, CommandDef, ConsoleError, Ctx, Kind, Mode};
+use crate::{commands, find, CommandDef, ConsoleError, Ctx, Kind, Mode, Request};
 use f4x_master::Game;
 
 pub const TABLE: &[CommandDef] = &[
@@ -27,8 +27,8 @@ pub const TABLE: &[CommandDef] = &[
     CommandDef {
         name: "mode",
         kind: Kind::Query,
-        usage: "mode [readonly|legal|override]",
-        help: "Show or set the mode. In readonly mode only queries run; legal allows normal play; override also allows cheats, and switching it on is written to the game's override log. A game made with console cheats off refuses it.",
+        usage: "mode [legal|override]",
+        help: "Show or set the mode. Legal allows normal play; override also allows cheats, and switching it on is written to the game's override log. A game made with console cheats off refuses it.",
         run: mode,
     },
     CommandDef {
@@ -84,7 +84,7 @@ pub const TABLE: &[CommandDef] = &[
         name: "quit",
         kind: Kind::Query,
         usage: "quit",
-        help: "Close the console (the front end decides what that means).",
+        help: "Close the console.",
         run: quit,
     },
 ];
@@ -95,9 +95,9 @@ fn help(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         ctx.say(format!("{}  [{}]", def.usage, kind_name(def.kind)));
         ctx.say(def.help.to_string());
         ctx.say(match def.kind {
-            Kind::Query => "A query only reads the game; it runs in either mode.".to_string(),
+            Kind::Query => "A query only reads the game.".to_string(),
             Kind::Legal => {
-                "A legal command plays the game; it needs the mode `legal` (see `mode`)."
+                "A legal command plays the game."
                     .to_string()
             }
             Kind::Override => {
@@ -151,20 +151,8 @@ fn mode(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         ctx.say(format!("mode {}", ctx.session.mode.name()));
         return Ok(());
     };
-    let wanted = Mode::parse(word).ok_or_else(|| {
-        ConsoleError::Usage(format!("mode is readonly, legal or override, not {word:?}"))
-    })?;
-    let needed = match wanted {
-        Mode::ReadOnly => crate::Access::ReadOnly,
-        Mode::Legal => crate::Access::Play,
-        Mode::Override => crate::Access::Full,
-    };
-    if ctx.session.access < needed {
-        return Err(ConsoleError::NotAllowed(format!(
-            "{} mode is not available to this console",
-            wanted.name()
-        )));
-    }
+    let wanted = Mode::parse(word)
+        .ok_or_else(|| ConsoleError::Usage(format!("mode is legal or override, not {word:?}")))?;
     if wanted == Mode::Override && !ctx.game.settings().console_cheats {
         return Err(ConsoleError::NotAllowed(format!(
             "{} mode is off: {}",
@@ -178,7 +166,6 @@ fn mode(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     }
     ctx.session.mode = wanted;
     ctx.say(match wanted {
-        Mode::ReadOnly => "mode readonly: only queries run".to_string(),
         Mode::Legal => "mode legal".to_string(),
         Mode::Override => "mode override: cheats are on, logged in the game, and this game no longer enters the Hall of Fame".to_string(),
     });
@@ -281,41 +268,14 @@ fn named_path(ctx: &Ctx, name: Option<&str>) -> Result<PathBuf, ConsoleError> {
 
 fn save(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let path = save_path(ctx, a)?;
-    f4x_master::save_game(&path, ctx.game, ctx.session.plans.clone())
+    f4x_master::save_game(&path, ctx.game, ctx.master.plans())
         .map_err(|e| ConsoleError::Failed(e.to_string()))?;
     ctx.say(format!("saved to {}", path.display()));
     Ok(())
 }
 
-fn replaces_game(ctx: &Ctx) -> Result<(), ConsoleError> {
-    if ctx.session.access < crate::Access::Full {
-        return Err(ConsoleError::NotAllowed(
-            "this console may not replace the game".into(),
-        ));
-    }
-    Ok(())
-}
-
 fn load(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
-    replaces_game(ctx)?;
-    let path = save_path(ctx, a)?;
-    let content = ctx.game.content().clone();
-    let check = f4x_core::world::save::ContentCheck::Strict;
-    let loaded = f4x_master::load_game(&path, content, check)
-        .map_err(|e| ConsoleError::Failed(e.to_string()))?;
-    let integrity = loaded.integrity;
-    *ctx.game = loaded.game;
-    ctx.game.world_mut().ensure_human(ctx.session.player);
-    ctx.game.set_undo(true);
-    ctx.session.plans = loaded.plans;
-    ctx.say(format!(
-        "loaded {} (turn {})",
-        path.display(),
-        ctx.game.round()
-    ));
-    if integrity != f4x_core::world::save::Integrity::Intact {
-        ctx.say("warning: this save was edited since the game wrote it".to_string());
-    }
+    ctx.request = Some(Request::Load(save_path(ctx, a)?));
     Ok(())
 }
 
@@ -362,7 +322,6 @@ fn record(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
 }
 
 fn replay(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
-    replaces_game(ctx)?;
     let path = replay_path(ctx, a.get(0))?;
     let count = match a.get(1) {
         Some(n) => n
@@ -373,23 +332,20 @@ fn replay(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let text = std::fs::read_to_string(&path).map_err(|e| ConsoleError::Failed(e.to_string()))?;
     let replay =
         f4x_master::Replay::from_text(&text).map_err(|e| ConsoleError::Failed(format!("{e:?}")))?;
-    let (mut game, events) = replay
+    let (game, events) = replay
         .play(ctx.game.shared_content(), count)
         .map_err(|e| ConsoleError::Failed(format!("{e:?}")))?;
-    game.world_mut().ensure_human(ctx.session.player);
-    game.set_undo(true);
-    *ctx.game = game;
     ctx.say(format!(
         "played {} entries from {} (turn {})",
         events.len(),
         path.display(),
-        ctx.game.round()
+        game.round()
     ));
+    ctx.request = Some(Request::Play(Box::new(game)));
     Ok(())
 }
 
 fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
-    replaces_game(ctx)?;
     let (plain, opts) = a.split_options();
     let mut spec = NewGame {
         seed: match plain.first() {
@@ -550,11 +506,7 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let content = ctx.game.content().clone();
     let (world, rng) =
         new_game(&content, &spec).map_err(|e| ConsoleError::Failed(e.to_string()))?;
-    *ctx.game = Game::new(world, rng);
-    ctx.game.set_battle_brain(Some(f4x_ai::battle::brain()));
-    ctx.session.plans.clear();
-    // Undo snapshots the whole game for every command: only a person needs it.
-    ctx.game.set_undo(!spec.all_ai);
+    ctx.request = Some(Request::Play(Box::new(Game::new(world, rng))));
     ctx.session.player = crate::setup::HUMAN;
     ctx.say(format!("new game, seed {}", spec.seed));
     if let Some(each) = spec.settings.basic.crowding() {
@@ -587,6 +539,6 @@ fn parse_choice(
 }
 
 fn quit(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
-    ctx.session.quit = true;
+    ctx.request = Some(Request::Quit);
     Ok(())
 }

@@ -32,7 +32,7 @@ The game may one day run as a server, with each computer player a client of it. 
 - **Types and lint:** nothing hands the AI a `World` or a `Game`; `crates/f4x-ai/clippy.toml` lists `World`,
   `Game`, `Game::apply` and `Seat::game_mut` as disallowed, so `cargo clippy --workspace --all-targets` fails where one
   comes back. The allowances are the test modules (a test builds the world, then hands the AI a `Seat` over it),
-  the host's side (`controller.rs`, `offer::answer_resales`) and the battle AI's sender.
+  the host's side (`controller.rs`) and the battle AI's sender.
 - **Where the view still answers beyond the player's knowledge:** paths over unexplored squares, the positions of
   unseen units, and every event to `notice` (tasks 951 to 953).
 

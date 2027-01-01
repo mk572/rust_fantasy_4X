@@ -278,9 +278,14 @@ mod tests {
         Ok(())
     }
 
+    fn first_rival(app: &App) -> Result<PlayerId, &'static str> {
+        let rivals = f4x_ai::computer_players(&app.game);
+        rivals.first().copied().ok_or("no rival")
+    }
+
     fn trespassed() -> Result<(App, PlayerId), Box<dyn std::error::Error>> {
         let mut app = App::for_test();
-        let rival = app.ais.first().ok_or("no rival")?.player;
+        let rival = first_rival(&app)?;
         app.game.make_contact(rival, HUMAN);
         app.game.start_treaty(rival, HUMAN, Treaty::Pact);
         let (_, city) = *app
@@ -334,7 +339,7 @@ mod tests {
 
     fn called(by_human: bool) -> Result<(App, PlayerId, Proposal), Box<dyn std::error::Error>> {
         let mut app = App::for_test();
-        let rival = app.ais.first().ok_or("no rival")?.player;
+        let rival = first_rival(&app)?;
         let third = (2..u8::MAX)
             .map(PlayerId)
             .find(|&p| app.game.player(p).is_none())
@@ -416,7 +421,7 @@ mod tests {
     #[test]
     fn a_rivals_pact_is_countered_until_the_rounds_of_the_rules_are_used_up() -> TestResult {
         let mut app = App::for_test();
-        let rival = app.ais.first().ok_or("no rival")?.player;
+        let rival = first_rival(&app)?;
         app.game.make_contact(rival, HUMAN);
         app.game.apply(
             rival,
@@ -440,7 +445,7 @@ mod tests {
     fn a_rivals_proposal_is_asked_in_the_middle_of_the_round_and_holds_the_rivals_turn(
     ) -> TestResult {
         let mut app = App::for_test();
-        let rival = app.ais.first().ok_or("no rival")?.player;
+        let rival = first_rival(&app)?;
         let round = app.game.round();
         app.game.make_contact(rival, HUMAN);
         app.game.apply(
@@ -452,11 +457,13 @@ mod tests {
             }),
         );
         let held = f4x_master::Phase::TurnEnd(rival);
-        app.master_state = f4x_master::State { phase: held };
+        app.master = f4x_master::Master::resume(app.seats(), f4x_master::State { phase: held })
+            .checkpoints();
         app.turn_events = Some(Vec::new());
         app.resume_turn();
         assert_eq!(
-            app.master_state.phase, held,
+            app.master.state().phase,
+            held,
             "the turn waits for the answer"
         );
         assert!(app.turn_events.is_some(), "the round goes on later");
@@ -473,7 +480,7 @@ mod tests {
         );
         app.modals.remove(kind::PROPOSAL);
         app.resume_turn();
-        assert_ne!(app.master_state.phase, held, "the turn has ended");
+        assert_ne!(app.master.state().phase, held, "the turn has ended");
         assert!(app.game.round() >= round);
         Ok(())
     }

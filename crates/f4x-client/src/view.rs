@@ -138,7 +138,6 @@ pub struct App {
     pub(crate) greetings_due: Vec<PlayerId>,
     pub(crate) hero_summon_due: Option<(PlayerId, f4x_def::rules::SpellId)>,
     pub(crate) offer_ui: crate::offer_prompt::OfferUi,
-    pub(crate) ais: Vec<f4x_ai::Ai>,
     pub(crate) cache: crate::frame_cache::FrameCache,
     borders: crate::city_border::BorderCache,
     pub(crate) turn_events: Option<Vec<Event>>,
@@ -146,8 +145,9 @@ pub struct App {
     pub(crate) player_dir: std::path::PathBuf,
     #[cfg(test)]
     pub(crate) test_dir: Option<f4x_def::testdir::TestDir>,
-    pub(crate) master_state: f4x_master::State,
-    pub(crate) seating: crate::turn_seats::Seating,
+    /// Runs the turns and holds the computer players.
+    pub(crate) master: f4x_master::Master<'static>,
+    pub(crate) seating: std::rc::Rc<crate::turn_seats::Seating>,
     pub(crate) book_prefs: crate::spellbook::BookPrefs,
     pub(crate) queued_research: Option<f4x_def::rules::SpellId>,
     pub(crate) help: f4x_def::help::Help,
@@ -341,7 +341,6 @@ impl App {
             greetings_due: Vec::new(),
             hero_summon_due: None,
             offer_ui: Default::default(),
-            ais: Vec::new(),
             cache: Default::default(),
             borders: Default::default(),
             turn_events: None,
@@ -349,9 +348,7 @@ impl App {
             player_dir: std::path::PathBuf::from("."),
             #[cfg(test)]
             test_dir: None,
-            master_state: f4x_master::State {
-                phase: f4x_master::Phase::Acting(HUMAN),
-            },
+            master: f4x_master::Master::new(Vec::new()),
             seating: Default::default(),
             book_prefs: Default::default(),
             queued_research: None,
@@ -450,8 +447,7 @@ impl App {
     }
 
     fn start_game(&mut self) {
-        self.ais = self.computer_ais();
-        self.reset_master();
+        self.seat_players(&Vec::new());
         let fortress = self
             .game
             .economy()
@@ -465,30 +461,17 @@ impl App {
     }
 
     pub(crate) fn feeling(&self, with: PlayerId) -> i32 {
-        self.ai_of(with)
-            .feeling(&PlayerView::new(&self.game, with), HUMAN)
-    }
-
-    pub(crate) fn ai_of(&self, player: PlayerId) -> std::borrow::Cow<'_, f4x_ai::Ai> {
-        match self.ais.iter().find(|ai| ai.player == player) {
-            Some(ai) => std::borrow::Cow::Borrowed(ai),
-            None => std::borrow::Cow::Owned(f4x_ai::Ai::new(player)),
-        }
+        self.master.feeling(&self.game, with, HUMAN).unwrap_or(0)
     }
 
     pub(crate) fn answer_proposals(&mut self, player: PlayerId) -> Vec<Event> {
-        match self.ais.iter_mut().find(|ai| ai.player == player) {
-            Some(ai) => ai.react(&mut f4x_master::Seat::new(&mut self.game, player)),
-            None => Vec::new(),
-        }
+        let mut events = Vec::new();
+        self.master.ask(&mut self.game, player, &mut events);
+        events
     }
 
     pub(crate) fn answer_resales(&mut self) -> Vec<Event> {
-        f4x_ai::answer_resales(&mut self.game, &self.ais)
-    }
-
-    fn computer_ais(&self) -> Vec<f4x_ai::Ai> {
-        f4x_ai::computer_ais(&self.game)
+        self.master.answer_resales(&mut self.game)
     }
 
     pub(crate) fn center_on(&mut self, pos: Position) {
@@ -521,9 +504,7 @@ impl App {
     }
 
     pub(crate) fn note(&mut self, events: Vec<Event>) -> bool {
-        for ai in &mut self.ais {
-            ai.notice(&PlayerView::new(&self.game, ai.player), &events);
-        }
+        self.master.tell(&self.game, &events);
         self.note_shown(events)
     }
 
@@ -1232,8 +1213,7 @@ impl App {
     }
 
     pub fn save_to(&mut self, path: &Path) {
-        let plans = f4x_ai::Ai::plans_of(&self.ais);
-        match f4x_master::save_game(path, &self.game, plans) {
+        match f4x_master::save_game(path, &self.game, self.master.plans()) {
             Ok(()) => {
                 let args = Args::new()
                     .count("turn", self.game.round())
@@ -1314,11 +1294,28 @@ impl App {
             }
             Err(e) => return Err(e.to_string()),
         };
-        let (mut game, plans) = (loaded.game, loaded.plans);
+        let (game, plans) = (loaded.game, loaded.plans);
         let (integrity, notes) = (loaded.integrity, loaded.notes);
         if !notes.is_empty() {
             self.issue_dialog = Some(crate::issue_screen::Dialog::notes(&notes, &self.texts));
         }
+        self.install_game(game, &plans);
+        let args = Args::new()
+            .count("turn", self.game.round())
+            .text("path", path.display().to_string());
+        self.log.push(self.text_with("log.loaded", &args));
+        if integrity != f4x_core::world::save::Integrity::Intact {
+            self.log.push(self.text("log.save_edited"));
+        }
+        if self.master.state().phase != f4x_master::Phase::Acting(HUMAN) {
+            self.turn_events = Some(Vec::new());
+            self.resume_turn();
+        }
+        Ok(())
+    }
+
+    /// Goes on with this game in place of the one played, with AIs that recall their plans.
+    pub(crate) fn install_game(&mut self, mut game: f4x_master::Game, plans: &f4x_master::Plans) {
         if let Some(r) = game.wizard(HUMAN).and_then(|w| w.capital_race()) {
             self.race = r;
         }
@@ -1327,9 +1324,7 @@ impl App {
         self.game = crate::revised::Revised::new(game);
         self.game.world_mut().set_names(self.names.bundle());
         self.game.world_mut().ensure_human(HUMAN);
-        self.ais = self.computer_ais();
-        f4x_ai::Ai::recall(&plans, &mut self.ais);
-        self.reset_master();
+        self.seat_players(plans);
         self.close_page(&Screen::Battle);
         self.game_over_seen = false;
         self.end_scenes.clear();
@@ -1347,18 +1342,6 @@ impl App {
         if let Some(pos) = home {
             self.center_on(pos);
         }
-        let args = Args::new()
-            .count("turn", self.game.round())
-            .text("path", path.display().to_string());
-        self.log.push(self.text_with("log.loaded", &args));
-        if integrity != f4x_core::world::save::Integrity::Intact {
-            self.log.push(self.text("log.save_edited"));
-        }
-        if self.master_state.phase != f4x_master::Phase::Acting(HUMAN) {
-            self.turn_events = Some(Vec::new());
-            self.resume_turn();
-        }
-        Ok(())
     }
 
     fn undo_last(&mut self) {
@@ -1381,18 +1364,27 @@ impl App {
         }
     }
 
-    fn reset_master(&mut self) {
-        use f4x_master::{Phase, State};
+    pub(crate) fn seats(&self) -> Vec<f4x_master::PlayerSeat<'static>> {
+        let human = crate::turn_seats::HumanSeat {
+            seating: self.seating.clone(),
+        };
+        let mut seats = vec![f4x_master::PlayerSeat::new(HUMAN, Box::new(human))];
+        seats.extend(f4x_ai::computer_seats(&self.game));
+        seats
+    }
+
+    /// A new master for the game, which goes on where the game is in its round.
+    fn seat_players(&mut self, plans: &f4x_master::Plans) {
+        use f4x_master::{Master, Phase, State};
         self.turn_events = None;
+        self.seating = Default::default();
+        let seats = self.seats();
         let human = State {
             phase: Phase::Acting(HUMAN),
         };
-        let seated = |p: PlayerId| {
-            p == HUMAN
-                || p == f4x_core::player::MONSTERS
-                || self.ais.iter().any(|ai| ai.player == p)
-        };
-        self.master_state = self
+        let seated =
+            |p: PlayerId| p == f4x_core::player::MONSTERS || seats.iter().any(|s| s.player() == p);
+        let state = self
             .game
             .phase()
             .map(|phase| State { phase })
@@ -1402,7 +1394,8 @@ impl App {
                 _ => true,
             })
             .unwrap_or(human);
-        self.seating = Default::default();
+        self.master = Master::resume(seats, state).checkpoints();
+        self.master.recall(plans);
     }
 
     pub(crate) fn end_turn(&mut self) {
@@ -1414,7 +1407,7 @@ impl App {
             self.game
                 .apply(HUMAN, Command::BalanceFarmers { player: HUMAN });
         }
-        self.seating.human_done = true;
+        self.seating.human_done.set(true);
         self.turn_events = Some(Vec::new());
         self.resume_turn();
     }
@@ -1423,7 +1416,7 @@ impl App {
         if self.modals.has(crate::modal::kind::ATTACK) || self.game.in_battle() {
             return;
         }
-        if !self.seating.absent && self.ask_defence() {
+        if !self.seating.absent.get() && self.ask_defence() {
             return;
         }
         let Some(mut events) = self.turn_events.take() else {
@@ -1434,16 +1427,14 @@ impl App {
         let progress = self.run_master();
         events.extend(progress.events);
         let waits = matches!(progress.stopped, f4x_master::Stopped::Waiting(_));
-        let own_turn = self.master_state.phase == f4x_master::Phase::Acting(HUMAN);
+        let own_turn = self.master.state().phase == f4x_master::Phase::Acting(HUMAN);
         let helped = if waits && own_turn {
             self.check_unit_tasks()
         } else {
             Vec::new()
         };
         self.game.set_undo(undo);
-        for ai in &mut self.ais {
-            ai.notice(&PlayerView::new(&self.game, ai.player), &helped);
-        }
+        self.master.tell(&self.game, &helped);
         events.extend(helped);
         if waits && !own_turn {
             self.turn_events = Some(events);
@@ -1464,45 +1455,25 @@ impl App {
     }
 
     fn run_master(&mut self) -> f4x_master::Progress {
-        use crate::turn_seats::HumanSeat;
-        use f4x_master::{Master, PlayerSeat, Until};
-        let seating = std::cell::RefCell::new(std::mem::take(&mut self.seating));
+        let mut events = Vec::new();
         let mut autosave_failed: Option<String> = None;
-        let progress = {
-            let mut seats: Vec<PlayerSeat> = vec![PlayerSeat::new(
-                HUMAN,
-                Box::new(HumanSeat { seating: &seating }),
-            )];
-            for ai in self.ais.iter_mut() {
-                seats.push(PlayerSeat::new(
-                    ai.player,
-                    Box::new(f4x_ai::AiController(ai)),
-                ));
+        let stopped = loop {
+            let progress = self
+                .master
+                .run(&mut self.game, f4x_master::Until::Rounds(2));
+            events.extend(progress.events);
+            if progress.stopped != f4x_master::Stopped::RoundStart {
+                break progress.stopped;
             }
-            let mut master = Master::resume(seats, self.master_state).checkpoints();
-            let mut events = Vec::new();
-            let progress = loop {
-                let progress = master.run(&mut self.game, Until::Rounds(2));
-                events.extend(progress.events);
-                if progress.stopped != f4x_master::Stopped::RoundStart {
-                    break f4x_master::Progress {
-                        events,
-                        stopped: progress.stopped,
-                    };
-                }
-                if let Err(e) = f4x_master::save_game(&self.autosave, &self.game, master.plans()) {
-                    autosave_failed = Some(e.to_string());
-                }
-            };
-            self.master_state = master.state();
-            progress
+            if let Err(e) = f4x_master::save_game(&self.autosave, &self.game, self.master.plans()) {
+                autosave_failed = Some(e.to_string());
+            }
         };
         if let Some(why) = autosave_failed {
             let args = Args::new().text("why", why);
             self.log.push(self.text_with("log.save_failed", &args));
         }
-        self.seating = seating.into_inner();
-        progress
+        f4x_master::Progress { events, stopped }
     }
 
     pub(crate) fn next_defence(&self) -> Option<crate::attack_prompt::PendingAttack> {
@@ -1528,7 +1499,7 @@ impl App {
     }
 
     pub fn end_turns(&mut self, turns: u32) {
-        self.seating.absent = true;
+        self.seating.absent.set(true);
         for _ in 0..turns {
             self.end_turn();
             while self.turn_events.is_some() {
@@ -1536,7 +1507,7 @@ impl App {
             }
         }
         self.modals.remove(crate::modal::kind::CHANCELLOR);
-        self.seating.absent = false;
+        self.seating.absent.set(false);
     }
 
     pub fn select_first_stack(&mut self) {
@@ -3054,14 +3025,7 @@ mod tests {
             !independent.is_empty(),
             "the test game has no independent player"
         );
-        for ai in app
-            .ais
-            .iter_mut()
-            .filter(|ai| independent.contains(&ai.player))
-        {
-            let player = ai.player;
-            ai.play_turn(&mut f4x_master::Seat::new(&mut app.game, player));
-        }
+        app.end_turns(1);
         let path = std::env::temp_dir().join(format!("f4x-plans-{}.save", std::process::id()));
         let content = app.game.content().clone();
         let saved = |app: &mut App| {
@@ -3078,6 +3042,8 @@ mod tests {
             .collect();
         let planned: Vec<PlayerId> = first.iter().map(|(p, _)| *p).collect();
         assert_eq!(planned, computer);
+        let untouched = f4x_master::Master::new(app.seats()).plans();
+        assert_ne!(first, untouched, "the round left no plans");
         app.load_from(&path)?;
         assert_eq!(saved(&mut app)?, first);
         std::fs::remove_file(&path)?;

@@ -12,7 +12,9 @@ What it does:
     read them (the version the saves carry, the mod hooks list).
   * The plan is one `cargo nextest run` with a filter, so everything selected runs in parallel in one pass; when
     everything is to run, it is `test_all.py`.
-  * `--all` is the whole workspace plus the slow tests: run it before a commit.
+  * `--slow` runs every test of the changed crates and of those that depend on them: run it once a change is
+    final. Crates the change cannot reach are left out.
+  * `--all` is the whole workspace.
 The module graph of f4x-core is tightly connected (game, rules, map, unit, wizard, player and city
 are used nearly everywhere), so a change there still selects most of the core tests. The saving is
 mainly the slow tests of f4x-console, and the crates the change cannot reach. The tools under `tools/`
@@ -64,6 +66,20 @@ def crate_graph():
         p["name"]: {d["name"] for d in p["dependencies"] if d["name"] in names}
         for p in meta["packages"]
     }
+
+
+def crate_folders():
+    """{folder of a workspace crate: its name}; a crate may lie inside another's folder."""
+    meta = json.loads(sh(["cargo", "metadata", "--format-version", "1", "--no-deps"]))
+    return {os.path.relpath(os.path.dirname(p["manifest_path"]), ROOT): p["name"] for p in meta["packages"]}
+
+
+def crate_of(folders, file):
+    """The crate a file belongs to, the innermost one, or None."""
+    while file := os.path.dirname(file):
+        if file in folders:
+            return folders[file]
+    return None
 
 
 def dependents(graph, crate):
@@ -121,11 +137,11 @@ def plan(files, run_all, with_slow):
     crates, areas, core_mods = set(), set(), set()
     unmapped = False
     mods = core_modules()
+    folders = crate_folders()
     for f in files:
-        m = re.match(r"crates/([^/]+)/", f)
-        if not m:
+        crate = crate_of(folders, f)
+        if crate is None:
             continue
-        crate = m.group(1)
         crates |= dependents(graph, crate)
         areas.add(crate)
         if f.startswith(CORE_SRC + "/"):
@@ -152,7 +168,7 @@ def plan(files, run_all, with_slow):
         wanted = set(core_mods)
         for m in core_mods:
             wanted |= refs[m]
-        narrowed = bool(core_mods) and not unmapped
+        narrowed = bool(core_mods) and not unmapped and not with_slow
         if narrowed:
             names = "|".join(sorted(re.escape(m) for m in wanted))
             parts.append(f"(package(f4x-core) & kind(lib) & test(/^({names})::/))")
@@ -183,8 +199,8 @@ def main():
         description="Run the tests that the changes since a git ref can break (see the file header).",
     )
     ap.add_argument("--since", default="HEAD", metavar="REF", help="compare with this git ref (default HEAD; the worktree and untracked files count)")
-    ap.add_argument("--all", action="store_true", help="the whole workspace and the slow tests (before a commit)")
-    ap.add_argument("--slow", action="store_true", help="also run the slow tests of the affected crates")
+    ap.add_argument("--all", action="store_true", help="the whole workspace")
+    ap.add_argument("--slow", action="store_true", help="every test of the affected crates, the slow ones too (once a change is final)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan, run nothing")
     args = ap.parse_args()
 

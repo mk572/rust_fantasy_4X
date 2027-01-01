@@ -1106,9 +1106,9 @@ impl SendError {
     }
 }
 
-pub use offer::answer_resales;
-
-pub use controller::{computer_ais, computer_players, play_round, seats, AiController};
+pub use controller::{
+    computer_ais, computer_players, computer_seats, play_round, seats, AiController,
+};
 pub(crate) use memory::Diplomats;
 pub use opinion::{relation_key, relation_level, RELATION_KEYS};
 

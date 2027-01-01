@@ -39,6 +39,8 @@ pub use game::{BattleBrain, Game};
 pub use seat::Seat;
 
 use f4x_core::diplomacy::Proposal;
+use f4x_core::player::offer::Offer;
+use f4x_core::player::view::PlayerView;
 use f4x_core::player::{PlayerId, MONSTERS};
 use f4x_core::world::Event;
 use serde::{Deserialize, Serialize};
@@ -68,7 +70,25 @@ pub trait Controller {
         Vec::new()
     }
 
+    /// Takes up the plans a save held for the player.
+    fn recall(&mut self, _plans: &Plans) {}
+
     fn notice(&mut self, _game: &Game, _events: &[Event]) {}
+
+    /// How the player feels about another. `None` where nobody keeps count, as for a human.
+    fn feeling(&self, _game: &Game, _toward: PlayerId) -> Option<i32> {
+        None
+    }
+
+    /// For tests and staged screens.
+    fn set_feeling(&mut self, _game: &Game, _toward: PlayerId, _to: i32) {}
+
+    fn refuses_audience(&self, _game: &Game, _other: PlayerId) -> bool {
+        false
+    }
+
+    /// Buys or turns down an item another player put on sale.
+    fn answer_resale(&mut self, _seat: &mut Seat, _events: &mut Vec<Event>) {}
 }
 
 pub struct Pass;
@@ -211,6 +231,56 @@ impl<'a> Master<'a> {
             .collect()
     }
 
+    pub fn recall(&mut self, plans: &Plans) {
+        for seat in &mut self.seats {
+            seat.controller.recall(plans);
+        }
+    }
+
+    pub fn feeling(&self, game: &Game, of: PlayerId, toward: PlayerId) -> Option<i32> {
+        let seat = self.seat_of(of)?;
+        self.seats[seat].controller.feeling(game, toward)
+    }
+
+    /// For tests and staged screens.
+    pub fn set_feeling(&mut self, game: &Game, of: PlayerId, toward: PlayerId, to: i32) {
+        if let Some(seat) = self.seat_of(of) {
+            self.seats[seat].controller.set_feeling(game, toward, to);
+        }
+    }
+
+    pub fn refuses_audience(&self, game: &Game, of: PlayerId, other: PlayerId) -> bool {
+        self.seat_of(of)
+            .is_some_and(|seat| self.seats[seat].controller.refuses_audience(game, other))
+    }
+
+    /// An item one player turns down goes on to the next, so the players are asked in turn.
+    pub fn answer_resales(&mut self, game: &mut Game) -> Vec<Event> {
+        let mut events = Vec::new();
+        for _ in 0..game.player_ids().len() {
+            let waiting: Vec<(PlayerId, usize)> = game
+                .player_ids()
+                .into_iter()
+                .filter_map(|p| Some((p, self.seat_of(p)?)))
+                .filter(|&(p, _)| {
+                    PlayerView::new(game, p)
+                        .offers()
+                        .iter()
+                        .any(|o| matches!(o, Offer::Resale { .. }))
+                })
+                .collect();
+            if waiting.is_empty() {
+                break;
+            }
+            for (player, seat) in waiting {
+                self.seats[seat]
+                    .controller
+                    .answer_resale(&mut Seat::new(game, player), &mut events);
+            }
+        }
+        events
+    }
+
     pub fn state(&self) -> State {
         self.state
     }
@@ -247,7 +317,8 @@ impl<'a> Master<'a> {
             .map_or(Phase::RoundEnd, Phase::TurnStart)
     }
 
-    fn ask(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
+    /// Has a player answer what waits for them on another's turn: a proposal or an attack.
+    pub fn ask(&mut self, game: &mut Game, player: PlayerId, events: &mut Vec<Event>) -> Status {
         let seat = self.seat_of(player);
         seat.map_or(Status::Done, |seat| {
             self.seats[seat]

@@ -5,10 +5,10 @@ use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_core::world::World;
 use f4x_def::content::Content;
 use f4x_def::testdir::TestResult;
-use f4x_master::Game;
+use f4x_master::{Game, Master, Pass, PlayerSeat, Until};
 
 use crate::setup::{NewGame, HUMAN};
-use crate::{commands, Access, Console, ConsoleError, Kind, Mode};
+use crate::{commands, Console, ConsoleError, Kind, Mode, Request};
 
 fn new_game(
     content: &std::sync::Arc<Content>,
@@ -42,15 +42,101 @@ fn wizards(w: &World) -> usize {
         .count()
 }
 
-fn console() -> Console {
-    console_for(Access::Full)
+/// A console with the smallest front end: a master, and every request carried out.
+struct Front {
+    console: Console,
+    /// Seated at the first line, as the tests make their games first.
+    master: Option<Master<'static>>,
 }
 
-fn console_for(access: Access) -> Console {
-    let mut c = Console::new(HUMAN, access);
-    c.session.saves_dir =
+fn seated(game: &Game) -> Master<'static> {
+    let mut seats = vec![PlayerSeat::new(HUMAN, Box::new(Pass))];
+    seats.extend(f4x_ai::computer_seats(game));
+    Master::new(seats)
+}
+
+impl std::ops::Deref for Front {
+    type Target = Console;
+    fn deref(&self) -> &Console {
+        &self.console
+    }
+}
+
+impl std::ops::DerefMut for Front {
+    fn deref_mut(&mut self) -> &mut Console {
+        &mut self.console
+    }
+}
+
+impl Front {
+    fn execute(&mut self, game: &mut Game, line: &str) -> crate::Reply {
+        let master = self.master.get_or_insert_with(|| seated(game));
+        let mut reply = self.console.execute(game, master, line);
+        if let Some(request) = reply.request.take() {
+            if let Err(e) = self.carry_out(game, request, &mut reply) {
+                reply.ok = false;
+                reply.error = Some(ConsoleError::Failed(e));
+            }
+        }
+        reply
+    }
+
+    fn carry_out(
+        &mut self,
+        game: &mut Game,
+        request: Request,
+        reply: &mut crate::Reply,
+    ) -> Result<(), String> {
+        let events = match request {
+            Request::EndTurn => {
+                let master = self.master.get_or_insert_with(|| seated(game));
+                master.run(game, Until::Rounds(1)).events
+            }
+            Request::Load(path) => {
+                let check = f4x_core::world::save::ContentCheck::Strict;
+                let loaded = f4x_master::load_game(&path, game.content().clone(), check)
+                    .map_err(|e| e.to_string())?;
+                self.play(game, loaded.game, reply);
+                Vec::new()
+            }
+            Request::Play(new) => {
+                self.play(game, *new, reply);
+                Vec::new()
+            }
+            Request::Quit => Vec::new(),
+        };
+        for e in &events {
+            reply.lines.push(crate::describe::event(game, e));
+        }
+        reply.events.extend(events);
+        Ok(())
+    }
+
+    fn play(&mut self, game: &mut Game, new: Game, reply: &mut crate::Reply) {
+        *game = new;
+        game.world_mut().ensure_human(HUMAN);
+        game.set_undo(true);
+        game.set_battle_brain(Some(f4x_ai::battle::brain()));
+        self.master = None;
+        reply.lines.extend(self.console.sync(game));
+    }
+}
+
+fn race_ais(game: &Game) -> Vec<f4x_ai::Ai> {
+    f4x_ai::computer_ais(game)
+        .into_iter()
+        .filter(|ai| game.race_of_player(ai.player).is_some())
+        .collect()
+}
+
+fn console() -> Front {
+    let mut console = Console::new(HUMAN);
+    console.session.saves_dir =
         std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/saves"));
-    c
+    Front {
+        console,
+        master: None,
+    }
 }
 
 fn err(r: &crate::Reply) -> &ConsoleError {
@@ -106,24 +192,6 @@ fn queries_describe_the_new_game() {
         cities.text()
     );
     assert!(c.execute(&mut w, "city 99").error.is_some());
-}
-
-#[test]
-fn access_limits_what_a_front_end_can_ever_do() {
-    let mut w = game();
-    let mut spectator = console_for(Access::ReadOnly);
-    assert!(spectator.execute(&mut w, "status").ok);
-    assert!(!spectator.execute(&mut w, "end").ok);
-    assert_eq!(w.round(), 1);
-    let mut player = console_for(Access::Play);
-    assert!(player.execute(&mut w, "end").ok);
-    assert_eq!(w.round(), 2);
-    assert!(
-        !player.execute(&mut w, "new 5").ok,
-        "a player may not replace the game"
-    );
-    assert!(!player.execute(&mut w, "load quick").ok);
-    assert_eq!(player.complete("sp"), ["spells"]);
 }
 
 #[test]
@@ -310,29 +378,25 @@ fn a_finished_game_makes_the_console_refuse_play() {
 }
 
 #[test]
-fn read_only_mode_runs_queries_and_nothing_else() {
-    let (mut w, mut c) = (game(), console());
-    assert!(c.execute(&mut w, "mode readonly").ok);
-    assert_eq!(c.session.mode, Mode::ReadOnly);
-    assert!(c.execute(&mut w, "status").ok);
-    assert!(c.execute(&mut w, "cities").ok);
-    for line in ["end", "tax 1", "save", "new 3"] {
-        let r = c.execute(&mut w, line);
-        assert!(
-            matches!(err(&r), ConsoleError::NotAllowed(_)),
-            "{line}: {r:?}"
-        );
-    }
+fn the_end_command_asks_for_the_turn_and_changes_nothing_itself() {
+    let mut w = game();
+    let (mut c, mut master) = (Console::new(HUMAN), seated(&w));
+    let r = c.execute(&mut w, &mut master, "end");
+    assert!(matches!(r.request, Some(Request::EndTurn)), "{r:?}");
     assert_eq!(w.round(), 1);
-    assert!(c.execute(&mut w, "mode legal").ok);
-    assert!(c.execute(&mut w, "end").ok);
-    assert_eq!(w.round(), 2);
-    let mut spectator = console_for(Access::ReadOnly);
-    assert_eq!(spectator.session.mode, Mode::ReadOnly);
-    assert!(!spectator.execute(&mut w, "mode legal").ok);
-    let mut player = console_for(Access::Play);
-    assert!(player.execute(&mut w, "mode readonly").ok);
-    assert!(player.execute(&mut w, "mode legal").ok);
+}
+
+#[test]
+fn diplomacy_shows_the_feeling_of_the_players_at_the_table() {
+    let mut w = game();
+    let other = meet_all(&mut w)[0];
+    let mut master = seated(&w);
+    let before = master.feeling(&w, other, HUMAN).expect("an AI plays it");
+    master.set_feeling(&w, other, HUMAN, before + 20);
+    let now = master.feeling(&w, other, HUMAN).expect("an AI plays it");
+    assert_ne!(now, before);
+    let r = Console::new(HUMAN).execute(&mut w, &mut master, "diplomacy");
+    assert!(r.text().contains(&format!("({now})")), "{}", r.text());
 }
 
 #[test]
@@ -916,7 +980,7 @@ fn neutral_cities_play_by_the_ordinary_rules() {
         .iter()
         .map(|id| w.player(*id).expect("the player exists").treasury().gold)
         .collect();
-    let mut races = crate::legal::race_ais(&w);
+    let mut races = race_ais(&w);
     for _ in 0..40 {
         f4x_ai::play_round(&mut w, &mut races);
     }
@@ -2781,11 +2845,6 @@ fn the_talk_commands_are_legal_ones_and_diplomacy_a_query() {
     ] {
         assert_eq!(kind(name), Kind::Legal, "{name}");
     }
-    let (mut w, _) = (game(), console());
-    let mut read_only = console_for(Access::ReadOnly);
-    meet_all(&mut w);
-    assert!(read_only.execute(&mut w, "diplomacy").ok);
-    assert!(!read_only.execute(&mut w, "propose 1 pact").ok);
 }
 
 #[test]
@@ -2936,8 +2995,7 @@ fn blegal_lists_what_the_game_allows_and_the_listed_orders_work() {
     let r = cast(&mut w, &format!("bmove {mine} {first}"));
     assert!(r.ok, "{} / {}", first, r.text());
     assert!(cast(&mut w, "bend").ok);
-    let mut play = console_for(Access::Play);
-    let refused = play.execute(&mut w, "blegal");
+    let refused = console().execute(&mut w, "blegal");
     assert!(!refused.ok, "{}", refused.text());
 }
 
@@ -3386,7 +3444,7 @@ fn a_neutral_city_whose_garrison_is_gone_trains_a_new_one() {
         }
         assert!(w.units().units_at(pos).is_empty());
     }
-    let mut races = crate::legal::race_ais(&w);
+    let mut races = race_ais(&w);
     for _ in 0..80 {
         f4x_ai::play_round(&mut w, &mut races);
     }
@@ -3748,7 +3806,7 @@ fn trade_and_research_pacts_are_offered_and_shown_when_in_force() {
 
 #[test]
 fn every_mode_is_read_back_from_its_own_name() {
-    let modes = [Mode::ReadOnly, Mode::Legal, Mode::Override];
+    let modes = [Mode::Legal, Mode::Override];
     for mode in modes {
         assert_eq!(Mode::parse(mode.name()), Some(mode), "{mode:?}");
     }
@@ -3763,6 +3821,7 @@ fn a_reply_prints_its_lines_and_then_its_error_on_a_line_of_its_own() {
         lines: lines.iter().map(|l| l.to_string()).collect(),
         events: Vec::new(),
         error: Some(ConsoleError::Failed("the reason".into())),
+        request: None,
     };
     let text = failed(&["one", "two"]).text();
     let printed: Vec<_> = text.lines().collect();
@@ -3778,6 +3837,7 @@ fn a_reply_prints_its_lines_and_then_its_error_on_a_line_of_its_own() {
         lines: vec!["a".into(), "b".into()],
         events: Vec::new(),
         error: None,
+        request: None,
     };
     assert_eq!(quiet.text(), "a\nb");
 }

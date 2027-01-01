@@ -288,8 +288,7 @@ impl App {
             return;
         };
         self.game.world_mut().make_contact(HUMAN, with);
-        self.ai_of(with)
-            .set_feeling(&PlayerView::new(&self.game, with), HUMAN, relation);
+        self.master.set_feeling(&self.game, with, HUMAN, relation);
         self.game.world_mut().drain_diplomacy_events();
         let Some(mut ui) = self.start_talk(with) else {
             return;
@@ -319,8 +318,7 @@ impl App {
     }
 
     fn audience_refused(&self, with: PlayerId) -> bool {
-        self.ai_of(with)
-            .refuses_audience(&PlayerView::new(&self.game, with), HUMAN)
+        self.master.refuses_audience(&self.game, with, HUMAN)
     }
 
     pub(crate) fn diplo_name(&self, p: PlayerId) -> String {

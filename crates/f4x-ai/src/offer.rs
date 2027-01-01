@@ -238,56 +238,27 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
 }
 
-#[allow(clippy::disallowed_types)]
-pub fn answer_resales(game: &mut f4x_master::Game, ais: &[Ai]) -> Vec<Event> {
-    let mut events = Vec::new();
-    for _ in 0..game.player_ids().len() {
-        let waiting: Vec<_> = game
-            .player_ids()
-            .into_iter()
-            .filter(|&p| ais.iter().any(|ai| ai.player == p))
-            .filter(|&p| {
-                PlayerView::new(game, p)
-                    .offers()
-                    .iter()
-                    .any(|o| matches!(o, Offer::Resale { .. }))
-            })
-            .collect();
-        if waiting.is_empty() {
-            break;
+pub(crate) fn answer_resale(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
+    let player = game.player();
+    let view = game.view();
+    let resale = view.offers().iter().enumerate().find_map(|(i, o)| match o {
+        Offer::Resale { item, price, .. } => Some((i, item.clone(), *price)),
+        _ => None,
+    });
+    let Some((index, item, price)) = resale else {
+        return;
+    };
+    let command = if item_wanted(&view, &item, price, view.treasury().gold) {
+        Command::AcceptOffer {
+            player,
+            index,
+            name: None,
+            at: None,
         }
-        for player in waiting {
-            let Some(ai) = ais.iter().find(|ai| ai.player == player) else {
-                continue;
-            };
-            let (index, price, item, gold) = {
-                let view = PlayerView::new(game, player);
-                let Some(index) = view
-                    .offers()
-                    .iter()
-                    .position(|o| matches!(o, Offer::Resale { .. }))
-                else {
-                    continue;
-                };
-                let Offer::Resale { item, price, .. } = view.offers()[index].clone() else {
-                    continue;
-                };
-                (index, price, item, view.treasury().gold)
-            };
-            let command = if item_wanted(&PlayerView::new(game, player), &item, price, gold) {
-                Command::AcceptOffer {
-                    player,
-                    index,
-                    name: None,
-                    at: None,
-                }
-            } else {
-                Command::RejectOffer { player, index }
-            };
-            ai.order(&mut Seat::new(game, player), command, &mut events);
-        }
-    }
-    events
+    } else {
+        Command::RejectOffer { player, index }
+    };
+    ai.order(game, command, events);
 }
 
 #[cfg(test)]
@@ -482,7 +453,8 @@ mod tests {
                 player: seller,
                 from: Spot::Vault(0),
             });
-            events.extend(answer_resales(w, &crate::computer_ais(w)));
+            let mut master = f4x_master::Master::new(crate::computer_seats(w));
+            events.extend(master.answer_resales(w));
             Ok(events)
         };
         set_gold(&mut w, P1, 5000)?;

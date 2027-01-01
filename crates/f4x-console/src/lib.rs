@@ -28,7 +28,7 @@ use f4x_core::world::{Command, Event, Rejection};
 use std::path::PathBuf;
 
 use args::Args;
-use f4x_master::Game;
+use f4x_master::{Game, Master};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
@@ -39,7 +39,6 @@ pub enum Kind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Mode {
-    ReadOnly,
     Legal,
     Override,
 }
@@ -47,7 +46,6 @@ pub enum Mode {
 impl Mode {
     pub fn name(self) -> &'static str {
         match self {
-            Mode::ReadOnly => "readonly",
             Mode::Legal => "legal",
             Mode::Override => "override",
         }
@@ -55,7 +53,6 @@ impl Mode {
 
     pub fn parse(word: &str) -> Option<Mode> {
         match word {
-            "readonly" | "read-only" => Some(Mode::ReadOnly),
             "legal" => Some(Mode::Legal),
             "override" => Some(Mode::Override),
             _ => None,
@@ -63,11 +60,24 @@ impl Mode {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Access {
-    ReadOnly,
-    Play,
-    Full,
+/// What a command asks of the front end, which shows the turn and holds the game.
+pub enum Request {
+    EndTurn,
+    Load(PathBuf),
+    /// Go on with this game, its players seated anew.
+    Play(Box<Game>),
+    Quit,
+}
+
+impl std::fmt::Debug for Request {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Request::EndTurn => write!(f, "EndTurn"),
+            Request::Load(path) => write!(f, "Load({path:?})"),
+            Request::Play(_) => write!(f, "Play"),
+            Request::Quit => write!(f, "Quit"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,12 +109,13 @@ impl std::fmt::Display for ConsoleError {
 
 impl std::error::Error for ConsoleError {}
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug)]
 pub struct Reply {
     pub ok: bool,
     pub lines: Vec<String>,
     pub events: Vec<Event>,
     pub error: Option<ConsoleError>,
+    pub request: Option<Request>,
 }
 
 impl Reply {
@@ -123,6 +134,8 @@ impl Reply {
 pub struct Ctx<'a> {
     pub game: &'a mut Game,
     pub session: &'a mut Session,
+    pub master: &'a mut Master<'static>,
+    pub request: Option<Request>,
     pub out: Vec<String>,
     pub events: Vec<Event>,
     pub bypassed: bool,
@@ -143,10 +156,7 @@ pub struct Session {
     pub player: PlayerId,
     pub home: PlayerId,
     pub mode: Mode,
-    pub access: Access,
-    pub quit: bool,
     pub saves_dir: PathBuf,
-    pub plans: f4x_master::Plans,
 }
 
 pub struct Console {
@@ -173,20 +183,13 @@ pub fn find(name: &str) -> Option<&'static CommandDef> {
 }
 
 impl Console {
-    pub fn new(player: PlayerId, access: Access) -> Self {
+    pub fn new(player: PlayerId) -> Self {
         Self {
             session: Session {
                 player,
                 home: player,
-                mode: if access == Access::ReadOnly {
-                    Mode::ReadOnly
-                } else {
-                    Mode::Legal
-                },
-                access,
-                quit: false,
+                mode: Mode::Legal,
                 saves_dir: PathBuf::from("saves"),
-                plans: Vec::new(),
             },
             history: Vec::new(),
         }
@@ -203,17 +206,7 @@ impl Console {
     fn permitted(&self, kind: Kind) -> Result<(), ConsoleError> {
         let s = &self.session;
         match kind {
-            Kind::Query => Ok(()),
-            Kind::Legal if s.access < Access::Play => {
-                Err(ConsoleError::NotAllowed("this console is read-only".into()))
-            }
-            Kind::Legal if s.mode == Mode::ReadOnly => Err(ConsoleError::NotAllowed(
-                "read-only mode: switch with `mode legal` to change the game".into(),
-            )),
-            Kind::Legal => Ok(()),
-            Kind::Override if s.access < Access::Full => Err(ConsoleError::NotAllowed(
-                "override commands are not available to this console".into(),
-            )),
+            Kind::Query | Kind::Legal => Ok(()),
             Kind::Override if s.mode != Mode::Override => Err(ConsoleError::NotAllowed(
                 "override command: switch on override mode first (`mode override`)".into(),
             )),
@@ -225,8 +218,9 @@ impl Console {
         self.session.sync(game)
     }
 
-    pub fn execute(&mut self, game: &mut Game, line: &str) -> Reply {
-        let result = self.run(game, line);
+    pub fn execute(&mut self, game: &mut Game, master: &mut Master<'static>, line: &str) -> Reply {
+        let mut request = None;
+        let result = self.run(game, master, line, &mut request);
         let (ok, lines, events, error) = match result {
             Ok((lines, events)) => (true, lines, events, None),
             Err((lines, events, e)) => (false, lines, events, Some(e)),
@@ -239,6 +233,7 @@ impl Console {
             lines,
             events,
             error,
+            request,
         }
     }
 
@@ -246,7 +241,9 @@ impl Console {
     fn run(
         &mut self,
         game: &mut Game,
+        master: &mut Master<'static>,
         line: &str,
+        request: &mut Option<Request>,
     ) -> Result<(Vec<String>, Vec<Event>), (Vec<String>, Vec<Event>, ConsoleError)> {
         let fail = |e| (Vec::new(), Vec::new(), e);
         let words = args::tokenize(line).map_err(fail)?;
@@ -262,19 +259,20 @@ impl Console {
         let mut ctx = Ctx {
             game,
             session: &mut self.session,
+            master,
+            request: None,
             out: left,
             events: Vec::new(),
             bypassed: false,
         };
         let result = (def.run)(&mut ctx, &Args { words: rest });
         let (mut out, mut events, bypassed) = (ctx.out, ctx.events, ctx.bypassed);
-        // So may the command itself (`load`, `new`, `replay`).
-        out.extend(self.session.sync(game));
+        *request = ctx.request.filter(|_| result.is_ok());
         for event in game.check_end() {
             out.push(describe::event(game, &event));
             events.push(event);
         }
-        if result.is_ok() && out.is_empty() && def.kind != Kind::Query {
+        if result.is_ok() && out.is_empty() && request.is_none() && def.kind != Kind::Query {
             out.push("ok".into());
         }
         match result {

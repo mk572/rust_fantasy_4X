@@ -135,13 +135,11 @@ fn diplomacy(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
             ctx.say(format!("{} {name}: not met", w.0));
             continue;
         }
-        // The console's rivals do not play, so a wizard shows the feeling it starts with.
-        let rel =
-            f4x_ai::Ai::new(w).feeling(&f4x_core::player::view::PlayerView::new(ctx.game, w), me);
+        let feeling = ctx.master.feeling(ctx.game, w, me);
+        let feeling = feeling.map_or(String::new(), |f| format!("{} ({f}), ", relation_word(f)));
         ctx.say(format!(
-            "{} {name}: {} ({rel}), {}",
+            "{} {name}: {feeling}{}",
             w.0,
-            relation_word(rel),
             treaty_word(ctx.game.treaty(me, w))
         ));
         for (held, pact) in [

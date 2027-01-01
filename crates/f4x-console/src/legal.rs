@@ -7,7 +7,7 @@ use f4x_core::map::{Plane, Position};
 use f4x_core::world::{Command, Rejection};
 
 use crate::args::{city_by_serial, parse_pos, parse_target, parse_units, resolve, Args};
-use crate::{CommandDef, ConsoleError, Ctx, Kind};
+use crate::{CommandDef, ConsoleError, Ctx, Kind, Request};
 
 macro_rules! legal {
     ($name:literal, $usage:literal, $help:literal, $run:ident) => {
@@ -117,24 +117,16 @@ impl Ctx<'_> {
     }
 }
 
-pub(crate) fn race_ais(game: &f4x_master::Game) -> Vec<f4x_ai::Ai> {
-    f4x_ai::computer_ais(game)
-        .into_iter()
-        .filter(|ai| game.race_of_player(ai.player).is_some())
-        .collect()
-}
-
 fn end(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
-    // The console plays one wizard: the other wizards pass, each race player gets an AI made for the round.
     if ctx.game.game_over().is_some() {
         return Err(ConsoleError::Refused(format!("{:?}", Rejection::GameOver)));
     }
-    let events = f4x_ai::play_round(ctx.game, &mut race_ais(ctx.game));
-    for e in &events {
-        let text = crate::describe::event(ctx.game, e);
-        ctx.say(text);
+    if ctx.game.in_battle() {
+        return Err(ConsoleError::Refused(
+            "a battle is on: fight it first".into(),
+        ));
     }
-    ctx.events.extend(events);
+    ctx.request = Some(Request::EndTurn);
     Ok(())
 }
 
@@ -691,13 +683,12 @@ fn sell_item(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     };
     let player = ctx.session.player;
     ctx.apply(Command::SellItem { player, from })?;
-    let ais = f4x_ai::computer_ais(ctx.game);
-    let events = f4x_ai::answer_resales(ctx.game, &ais);
-    for e in &events {
-        let text = crate::describe::event(ctx.game, e);
-        ctx.say(text);
+    let answers = ctx.master.answer_resales(ctx.game);
+    ctx.master.tell(ctx.game, &answers);
+    for e in &answers {
+        ctx.say(crate::describe::event(ctx.game, e));
     }
-    ctx.events.extend(events);
+    ctx.events.extend(answers);
     Ok(())
 }
 

@@ -1,7 +1,7 @@
 # The console
 
-`crates/f4x-console/`. Front ends: the client (backquote key) and `f4x-tools console` (headless). The whole
-game can be played from text; every client action has a command.
+`crates/f4x-console/`, opened in the client with the backquote key. The whole game can be played from text;
+every client action has a command.
 
 | Kind | Meaning |
 |---|---|
@@ -11,22 +11,16 @@ game can be played from text; every client action has a command.
 
 `help` lists all commands with their kind; `help <command>` describes one.
 
-## 1. Modes and access
+## 1. Modes
 
-**Mode** (typed): `readonly`, `legal` (default) or `override`. Going down is always allowed. **Access** is set
-when the console is made and cannot be raised: `ReadOnly` (queries; spectators), `Play` (queries and legal
-commands, cannot replace the game; AI or remote players), `Full` (everything, also `new`, `load`, `replay`).
-In legal mode queries show only what the player can see.
+`legal` (default) or `override`, which also allows cheats. In legal mode queries show only what the player can
+see.
 
 ## 2. Use
 
-In the client, backquote opens it (Esc closes); Up and Down walk history, Tab completes; a battle started from
-a line can be fought by text. Headless:
-
-```
-cargo run -p f4x-tools -- console [--seed N] [--load FILE] [--content DIR] [--access readonly|play|full] [--script FILE]
-printf 'status\nproduce 1 barracks\nend\nunits\n' | cargo run -q -p f4x-tools -- console --seed 3
-```
+Backquote opens it (Esc closes); Up and Down walk history, Tab completes; a battle started from a line can be
+fought by text. `end` ends the turn as the client does, with its computer players; what the turn asks is then
+shown over the map. It does not ask about unpaid upkeep first.
 
 ## 3. Naming things
 
@@ -64,7 +58,7 @@ Units and cities by creation number (stable across saves and undo).
 
 ### Override commands
 
-`mode override` (Full access only; refused when the game's setting `console_cheats` is off, and a console in
+`mode override` (refused when the game's setting `console_cheats` is off, and a console in
 it drops back when it gets such a game). Cheats are not player commands: not recorded in replays or undo.
 
 | Area | Commands |
@@ -78,11 +72,10 @@ it drops back when it gets such a game). Cheats are not player commands: not rec
 Ownership checks are off and queries see everything. The game is **marked cheated** for good (saved in the
 override log), and its score is not entered in the Hall of Fame.
 
-## 5. For other front ends
+## 5. In the code
 
-`Console::new(player, access)`; `console.execute(&mut game, line) -> Reply` (lines, events, typed error);
-`commands()` and `complete()` for tool lists. The console holds no game state. To add a command, write a
-handler and add it to the `TABLE` of `query.rs`, `legal.rs` or `meta.rs`; give every new `Command` of the game a
-text equivalent.
-
-`end` also plays the neutral players and monsters, not rival wizards.
+`Console::new(player)`; `console.execute(&mut game, &mut master, line) -> Reply` (lines, events, typed error and
+perhaps a `Request`). The console holds no game state. It asks the master what it needs of the computer players
+(plans for a save, answers to a resale, feelings); what the client shows or replaces (the turn, loading, another
+game, closing) is a `Request` the client carries out (`console_screen.rs`). To add a command, write a handler and add it to a `TABLE`; give every
+new `Command` of the game a text equivalent.

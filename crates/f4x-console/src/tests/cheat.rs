@@ -159,16 +159,11 @@ fn a_game_that_entered_the_cheat_mode_is_marked_for_good_and_stays_so_in_a_save(
 }
 
 #[test]
-fn a_player_console_cannot_enter_the_override_mode() {
-    let (mut w, _) = (game(), ());
-    let mut player = console_for(Access::Play);
-    assert!(!player.execute(&mut w, "mode override").ok);
-    assert!(!player.execute(&mut w, "give gold 1").ok);
-    assert!(!w.cheated());
-    assert!(!player.complete("sp").contains(&"spawn"));
-    let mut full = console();
-    full.execute(&mut w, "mode override");
-    assert!(full.complete("sp").contains(&"spawn"));
+fn cheats_are_completed_only_in_the_override_mode() {
+    let (mut w, mut c) = (game(), console());
+    assert!(!c.complete("sp").contains(&"spawn"));
+    c.execute(&mut w, "mode override");
+    assert!(c.complete("sp").contains(&"spawn"));
 }
 
 #[test]
@@ -320,7 +315,7 @@ fn square(plane: Plane, x: u32) -> Position {
     Position { plane, x, y: 2 }
 }
 
-fn set_terrain(w: &mut Game, c: &mut Console, at: Position, wanted: impl Fn(TerrainClass) -> bool) {
+fn set_terrain(w: &mut Game, c: &mut Front, at: Position, wanted: impl Fn(TerrainClass) -> bool) {
     let terrain = w
         .content()
         .terrains
@@ -503,7 +498,7 @@ fn a_tower_replaces_what_stands_on_both_planes() {
     assert_eq!(w.economy().lairs().len(), lairs);
 }
 
-fn tower_and_stack(w: &mut Game, c: &mut Console) -> String {
+fn tower_and_stack(w: &mut Game, c: &mut Front) -> String {
     c.execute(w, "mode override");
     let (at, beside) = (square(Plane::Arcanus, 2), square(Plane::Arcanus, 3));
     for p in [at, beside, at.on_other_plane()] {

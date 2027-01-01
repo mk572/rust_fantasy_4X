@@ -4,21 +4,23 @@
 
 use f4x_core::world::Event;
 use f4x_master::{Controller, Seat, Status};
-use std::cell::RefCell;
+use std::cell::Cell;
+use std::rc::Rc;
 
+/// What the app tells the human's seat at the master.
 #[derive(Default)]
 pub(crate) struct Seating {
-    pub human_done: bool,
-    pub absent: bool,
+    pub human_done: Cell<bool>,
+    pub absent: Cell<bool>,
 }
 
-pub(crate) struct HumanSeat<'a> {
-    pub seating: &'a RefCell<Seating>,
+pub(crate) struct HumanSeat {
+    pub seating: Rc<Seating>,
 }
 
-impl Controller for HumanSeat<'_> {
+impl Controller for HumanSeat {
     fn play(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
-        if std::mem::take(&mut self.seating.borrow_mut().human_done) {
+        if self.seating.human_done.take() {
             Status::Done
         } else {
             Status::Waiting
@@ -26,7 +28,7 @@ impl Controller for HumanSeat<'_> {
     }
 
     fn fight(&mut self, seat: &mut Seat, events: &mut Vec<Event>) -> Status {
-        if self.seating.borrow().absent {
+        if self.seating.absent.get() {
             events.extend(f4x_ai::battle::play_side(seat));
             Status::Done
         } else {
@@ -35,7 +37,7 @@ impl Controller for HumanSeat<'_> {
     }
 
     fn react(&mut self, _: &mut Seat, _: &mut Vec<Event>) -> Status {
-        if self.seating.borrow().absent {
+        if self.seating.absent.get() {
             Status::Done
         } else {
             Status::Waiting
