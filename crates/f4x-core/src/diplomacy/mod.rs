@@ -16,6 +16,29 @@ use crate::wizard::objective::Personality;
 use crate::world::rng::GameRng;
 use crate::world::{Event, World};
 
+/// The words for how one player feels about another, from worst to best.
+pub const RELATION_KEYS: &[&str] = &[
+    "relation.hate",
+    "relation.troubled",
+    "relation.tense",
+    "relation.restless",
+    "relation.unease",
+    "relation.neutral",
+    "relation.relaxed",
+    "relation.calm",
+    "relation.peaceful",
+    "relation.friendly",
+    "relation.harmony",
+];
+
+pub fn relation_level(relation: i32) -> usize {
+    ((100 + relation.clamp(-100, 100)) / 20) as usize
+}
+
+pub fn relation_key(relation: i32) -> &'static str {
+    RELATION_KEYS[relation_level(relation)]
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Treaty {
     #[default]

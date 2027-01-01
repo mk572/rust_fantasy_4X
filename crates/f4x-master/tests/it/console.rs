@@ -1,3 +1,5 @@
+//! The console's commands, on whole games.
+
 use f4x_def::rules::Ability;
 
 use f4x_core::player::PlayerId;
@@ -7,14 +9,14 @@ use f4x_def::content::Content;
 use f4x_def::testdir::TestResult;
 use f4x_master::{Game, Master, Pass, PlayerSeat, Until};
 
-use crate::setup::{NewGame, HUMAN};
-use crate::{commands, Console, ConsoleError, Kind, Mode, Request};
+use f4x_master::console::{commands, Console, ConsoleError, Kind, Mode, Request};
+use f4x_newgame::setup::{NewGame, HUMAN};
 
 fn new_game(
     content: &std::sync::Arc<Content>,
     spec: &NewGame,
 ) -> Result<Game, f4x_newgame::error::NewGameError> {
-    let mut game = Game::from(crate::setup::new_game(content, spec)?);
+    let mut game = Game::from(f4x_newgame::setup::new_game(content, spec)?);
     game.set_battle_brain(Some(f4x_ai::battle::brain()));
     game.set_undo(!spec.all_ai);
     Ok(game)
@@ -69,7 +71,7 @@ impl std::ops::DerefMut for Front {
 }
 
 impl Front {
-    fn execute(&mut self, game: &mut Game, line: &str) -> crate::Reply {
+    fn execute(&mut self, game: &mut Game, line: &str) -> f4x_master::console::Reply {
         let master = self.master.get_or_insert_with(|| seated(game));
         let mut reply = self.console.execute(game, master, line);
         if let Some(request) = reply.request.take() {
@@ -85,7 +87,7 @@ impl Front {
         &mut self,
         game: &mut Game,
         request: Request,
-        reply: &mut crate::Reply,
+        reply: &mut f4x_master::console::Reply,
     ) -> Result<(), String> {
         let events = match request {
             Request::EndTurn => {
@@ -106,13 +108,15 @@ impl Front {
             Request::Quit => Vec::new(),
         };
         for e in &events {
-            reply.lines.push(crate::describe::event(game, e));
+            reply
+                .lines
+                .push(f4x_master::console::describe::event(game, e));
         }
         reply.events.extend(events);
         Ok(())
     }
 
-    fn play(&mut self, game: &mut Game, new: Game, reply: &mut crate::Reply) {
+    fn play(&mut self, game: &mut Game, new: Game, reply: &mut f4x_master::console::Reply) {
         *game = new;
         game.world_mut().ensure_human(HUMAN);
         game.set_undo(true);
@@ -139,7 +143,7 @@ fn console() -> Front {
     }
 }
 
-fn err(r: &crate::Reply) -> &ConsoleError {
+fn err(r: &f4x_master::console::Reply) -> &ConsoleError {
     r.error.as_ref().expect("an error")
 }
 
@@ -745,12 +749,12 @@ fn a_global_enchantment_is_a_target_by_wizard_and_spell() -> TestResult {
         .global_instance(PlayerId(1), awareness)
         .expect("the spell is held");
     assert_eq!(
-        crate::args::parse_target(&w, "global:1:awareness")?,
+        f4x_master::console::args::parse_target(&w, "global:1:awareness")?,
         Target::Spell(held)
     );
-    assert!(crate::args::parse_target(&w, "global:1").is_err());
-    assert!(crate::args::parse_target(&w, "global:1:no_such_spell").is_err());
-    assert!(crate::args::parse_target(&w, "global:2:awareness").is_err());
+    assert!(f4x_master::console::args::parse_target(&w, "global:1").is_err());
+    assert!(f4x_master::console::args::parse_target(&w, "global:1:no_such_spell").is_err());
+    assert!(f4x_master::console::args::parse_target(&w, "global:2:awareness").is_err());
     Ok(())
 }
 
@@ -1761,7 +1765,7 @@ fn arm_human(w: &mut Game, spells: &[u16]) {
         .extend(ids);
 }
 
-fn cast(w: &mut Game, line: &str) -> crate::Reply {
+fn cast(w: &mut Game, line: &str) -> f4x_master::console::Reply {
     let mut c = console();
     c.execute(w, line)
 }
@@ -2831,7 +2835,11 @@ fn gifts_move_gold_and_spells() {
 
 #[test]
 fn the_talk_commands_are_legal_ones_and_diplomacy_a_query() {
-    let kind = |name: &str| crate::find(name).expect("the command exists").kind;
+    let kind = |name: &str| {
+        f4x_master::console::find(name)
+            .expect("the command exists")
+            .kind
+    };
     assert_eq!(kind("diplomacy"), Kind::Query);
     for name in [
         "propose",
@@ -3816,7 +3824,7 @@ fn every_mode_is_read_back_from_its_own_name() {
 
 #[test]
 fn a_reply_prints_its_lines_and_then_its_error_on_a_line_of_its_own() {
-    let failed = |lines: &[&str]| crate::Reply {
+    let failed = |lines: &[&str]| f4x_master::console::Reply {
         ok: false,
         lines: lines.iter().map(|l| l.to_string()).collect(),
         events: Vec::new(),
@@ -3832,7 +3840,7 @@ fn a_reply_prints_its_lines_and_then_its_error_on_a_line_of_its_own() {
     assert!(!text.starts_with('\n'), "{text:?}");
     assert_eq!(text.lines().count(), 1, "{text:?}");
     assert!(text.contains("the reason"), "{text:?}");
-    let quiet = crate::Reply {
+    let quiet = f4x_master::console::Reply {
         ok: true,
         lines: vec!["a".into(), "b".into()],
         events: Vec::new(),

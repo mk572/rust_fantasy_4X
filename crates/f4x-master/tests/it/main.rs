@@ -2,6 +2,7 @@
 
 mod arithmetic;
 mod attack;
+mod console;
 mod determinism;
 mod diplomacy;
 mod drift;

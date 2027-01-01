@@ -990,7 +990,9 @@ fn trace_turn(
     }
     for (c, city, _) in world.economy().cities() {
         let prod = world.economy().city_production(c);
-        let item = prod.item.map(|i| f4x_console::describe::item(world, i));
+        let item = prod
+            .item
+            .map(|i| f4x_master::console::describe::item(world, i));
         let eco = world.economy().city_economy(c);
         println!(
             "  [t{}] {} (p{}): {:?} {}/{} eco {:?}",
@@ -1004,7 +1006,11 @@ fn trace_turn(
         );
     }
     for e in turns.iter().flat_map(|(_, events)| events).chain(rest) {
-        println!("  [t{}] {}", round, f4x_console::describe::event(world, e));
+        println!(
+            "  [t{}] {}",
+            round,
+            f4x_master::console::describe::event(world, e)
+        );
     }
 }
 

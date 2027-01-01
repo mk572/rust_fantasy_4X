@@ -5,9 +5,9 @@ use f4x_core::player::PlayerId;
 
 use f4x_core::world::Command;
 
-use crate::args::{city_by_serial, parse_player, parse_pos, parse_units, resolve, Args};
-use crate::describe;
-use crate::{CommandDef, ConsoleError, Ctx, Kind};
+use crate::console::args::{city_by_serial, parse_player, parse_pos, parse_units, resolve, Args};
+use crate::console::describe;
+use crate::console::{CommandDef, ConsoleError, Ctx, Kind};
 
 macro_rules! cheat {
     ($name:literal, $usage:literal, $help:literal, $run:ident) => {
@@ -81,7 +81,7 @@ fn spell_of(ctx: &Ctx, name: &str) -> Result<f4x_core::rules::SpellId, ConsoleEr
 }
 
 fn retort_of(ctx: &Ctx, name: &str) -> Result<f4x_core::wizard::magic::Retort, ConsoleError> {
-    crate::setup::parse_retort(&ctx.game.content().rules, name)
+    f4x_newgame::setup::parse_retort(&ctx.game.content().rules, name)
         .ok_or_else(|| ConsoleError::NoSuch(format!("retort {name:?}")))
 }
 
@@ -158,8 +158,10 @@ fn remove(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
 fn set(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     match a.need(0, "books")? {
         "books" => {
-            let realm =
-                crate::args::resolve_realm(&ctx.game.content().rules.realms, a.need(1, "realm")?)?;
+            let realm = crate::console::args::resolve_realm(
+                &ctx.game.content().rules.realms,
+                a.need(1, "realm")?,
+            )?;
             let books = u8::try_from(a.int(2, "books")?)
                 .map_err(|_| ConsoleError::Parse("books are 0 to 255".into()))?;
             let id = player_arg(ctx, a, 3)?;
@@ -693,7 +695,10 @@ fn hire(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         None => player_arg(ctx, a, usize::MAX)?,
     };
     let at = match square {
-        Some(s) => Some(crate::args::parse_pos(s, f4x_core::map::Plane::Arcanus)?),
+        Some(s) => Some(crate::console::args::parse_pos(
+            s,
+            f4x_core::map::Plane::Arcanus,
+        )?),
         None => None,
     };
     let unit = ctx

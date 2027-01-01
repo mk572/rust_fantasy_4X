@@ -7,7 +7,7 @@ use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
-use f4x_ai::relation_key;
+use f4x_core::diplomacy::relation_key;
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;
 use macroquad::prelude::*;

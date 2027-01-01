@@ -1,34 +1,20 @@
 //! The text console (`docs/console.md`): every action of the game as a line of text, as query,
 //! legal or override (cheat) commands.
 
-// `docs/rust_coding_rules.md`, "Safe coding". Tests may.
-#![cfg_attr(
-    not(test),
-    warn(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::panic,
-        clippy::unreachable,
-        clippy::let_underscore_must_use,
-        clippy::unused_result_ok
-    )
-)]
-
 pub mod args;
 mod cheat;
 pub mod describe;
 mod legal;
 mod meta;
 mod query;
-pub mod setup;
 pub mod talk;
 
 use f4x_core::player::PlayerId;
 use f4x_core::world::{Command, Event, Rejection};
 use std::path::PathBuf;
 
+use crate::{Game, Master};
 use args::Args;
-use f4x_master::{Game, Master};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
@@ -396,6 +382,3 @@ impl Ctx<'_> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

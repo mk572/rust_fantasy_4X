@@ -9,7 +9,7 @@ use f4x_core::world::World;
 use f4x_def::rules::ids::Id;
 use f4x_def::rules::{Def, Registry};
 
-use crate::ConsoleError;
+use crate::console::ConsoleError;
 
 pub fn tokenize(line: &str) -> Result<Vec<String>, ConsoleError> {
     let mut words = Vec::new();

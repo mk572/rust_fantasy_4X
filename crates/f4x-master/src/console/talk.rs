@@ -4,8 +4,8 @@ use f4x_core::diplomacy::{Deal, DiplomacyCommand, DiplomacyError, Goods, Proposa
 use f4x_core::player::PlayerId;
 use f4x_core::world::Command;
 
-use crate::args::{parse_player, resolve, Args};
-use crate::{CommandDef, ConsoleError, Ctx, Kind};
+use crate::console::args::{parse_player, resolve, Args};
+use crate::console::{CommandDef, ConsoleError, Ctx, Kind};
 
 pub const TABLE: &[CommandDef] = &[
     CommandDef {
@@ -74,7 +74,7 @@ pub const TABLE: &[CommandDef] = &[
 ];
 
 pub fn relation_word(relation: i32) -> &'static str {
-    let key = f4x_ai::relation_key(relation);
+    let key = f4x_core::diplomacy::relation_key(relation);
     key.strip_prefix("relation.").unwrap_or(key)
 }
 
@@ -183,8 +183,8 @@ fn diplomacy(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         .filter(|p| p.from == me || p.to == me)
         .map(|p| {
             let (from, to) = (
-                crate::describe::player(ctx.game, p.from),
-                crate::describe::player(ctx.game, p.to),
+                crate::console::describe::player(ctx.game, p.from),
+                crate::console::describe::player(ctx.game, p.to),
             );
             let call = if ctx.game.is_call_to_arms(*p) {
                 " (a call to arms: answering no ends the alliance)"
@@ -193,7 +193,7 @@ fn diplomacy(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
             };
             format!(
                 "waiting: {from} to {to}: {}{call}",
-                crate::describe::proposal(ctx.game, p.kind)
+                crate::console::describe::proposal(ctx.game, p.kind)
             )
         })
         .collect();
@@ -201,7 +201,7 @@ fn diplomacy(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         ctx.say(line);
     }
     for intruder in ctx.game.trespass_choices(me) {
-        let name = crate::describe::player(ctx.game, intruder);
+        let name = crate::console::describe::player(ctx.game, intruder);
         ctx.say(format!(
             "{name}'s units are near your cities after the last warning: breaktreaty, declarewar or overlook"
         ));

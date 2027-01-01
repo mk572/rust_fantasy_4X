@@ -22,6 +22,7 @@
     )
 )]
 
+pub mod console;
 mod game;
 mod seat;
 

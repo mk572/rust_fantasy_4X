@@ -332,7 +332,6 @@ version = "0.2.0"
 dependencies = [
  "f4x-ai",
  "f4x-battle",
- "f4x-console",
  "f4x-core",
  "f4x-def",
  "f4x-extract",
@@ -347,19 +346,6 @@ dependencies = [
  "ron",
  "serde",
  "strum",
-]
-
-[[package]]
-name = "f4x-console"
-version = "0.2.0"
-dependencies = [
- "f4x-ai",
- "f4x-battle",
- "f4x-core",
- "f4x-def",
- "f4x-master",
- "f4x-newgame",
- "hecs",
 ]
 
 [[package]]
@@ -416,6 +402,7 @@ dependencies = [
 name = "f4x-master"
 version = "0.2.0"
 dependencies = [
+ "f4x-ai",
  "f4x-battle",
  "f4x-core",
  "f4x-def",
@@ -459,7 +446,6 @@ version = "0.2.0"
 dependencies = [
  "f4x-ai",
  "f4x-battle",
- "f4x-console",
  "f4x-core",
  "f4x-def",
  "f4x-master",

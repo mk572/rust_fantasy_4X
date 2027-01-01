@@ -6,8 +6,8 @@ use f4x_core::map::{Plane, Position};
 
 use f4x_core::world::{Command, Rejection};
 
-use crate::args::{city_by_serial, parse_pos, parse_target, parse_units, resolve, Args};
-use crate::{CommandDef, ConsoleError, Ctx, Kind, Request};
+use crate::console::args::{city_by_serial, parse_pos, parse_target, parse_units, resolve, Args};
+use crate::console::{CommandDef, ConsoleError, Ctx, Kind, Request};
 
 macro_rules! legal {
     ($name:literal, $usage:literal, $help:literal, $run:ident) => {
@@ -155,7 +155,10 @@ fn auto(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         .hostile_at(at, me)
         .filter(|d| !d.is_empty())
         .ok_or_else(|| {
-            ConsoleError::NoSuch(format!("hostile units at {}", crate::describe::pos(at)))
+            ConsoleError::NoSuch(format!(
+                "hostile units at {}",
+                crate::console::describe::pos(at)
+            ))
         })?;
     ctx.apply(Command::AutoResolve {
         mana_budget: None,
@@ -420,7 +423,7 @@ fn resign(ctx: &mut Ctx, _: &Args) -> Result<(), ConsoleError> {
 }
 
 fn turnoff(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
-    let spell = crate::args::resolve(
+    let spell = crate::console::args::resolve(
         &ctx.game.content().rules.spells,
         a.need(0, "spell")?,
         |d| &d.id,
@@ -531,7 +534,10 @@ fn cast_words(
             let (n, circle) = match n.split_once('@') {
                 Some((n, at)) => (
                     n,
-                    Some(crate::args::parse_pos(at, f4x_core::map::Plane::Arcanus)?),
+                    Some(crate::console::args::parse_pos(
+                        at,
+                        f4x_core::map::Plane::Arcanus,
+                    )?),
                 ),
                 None => (n, None),
             };
@@ -626,7 +632,7 @@ fn circle_option(
     options
         .iter()
         .find(|(k, _)| *k == "at")
-        .map(|(_, v)| crate::args::parse_pos(v, f4x_core::map::Plane::Arcanus))
+        .map(|(_, v)| crate::console::args::parse_pos(v, f4x_core::map::Plane::Arcanus))
         .transpose()
 }
 
@@ -651,8 +657,8 @@ fn reject(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
 }
 
 fn equip(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
-    let from = crate::args::parse_item_spot(ctx.game, a.need(0, "from")?)?;
-    let to = crate::args::parse_item_spot(ctx.game, a.need(1, "to")?)?;
+    let from = crate::console::args::parse_item_spot(ctx.game, a.need(0, "from")?)?;
+    let to = crate::console::args::parse_item_spot(ctx.game, a.need(1, "to")?)?;
     let pay = a.get(2) == Some("pay");
     let player = ctx.session.player;
     ctx.apply(Command::MoveItem {
@@ -665,7 +671,7 @@ fn equip(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
 
 fn scrap(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     use f4x_core::item::armory::{ItemSpot, Spot};
-    let from = match crate::args::parse_item_spot(ctx.game, a.need(0, "place")?)? {
+    let from = match crate::console::args::parse_item_spot(ctx.game, a.need(0, "place")?)? {
         ItemSpot::Vault(i) => Spot::Vault(i),
         ItemSpot::Hero(..) => {
             return Err(ConsoleError::Parse("only the vault can be scrapped".into()))
@@ -677,7 +683,7 @@ fn scrap(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
 
 fn sell_item(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     use f4x_core::item::armory::{ItemSpot, Spot};
-    let from = match crate::args::parse_item_spot(ctx.game, a.need(0, "place")?)? {
+    let from = match crate::console::args::parse_item_spot(ctx.game, a.need(0, "place")?)? {
         ItemSpot::Vault(i) => Spot::Vault(i),
         ItemSpot::Hero(..) => return Err(ConsoleError::Parse("only the vault can be sold".into())),
     };
@@ -686,7 +692,7 @@ fn sell_item(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let answers = ctx.master.answer_resales(ctx.game);
     ctx.master.tell(ctx.game, &answers);
     for e in &answers {
-        ctx.say(crate::describe::event(ctx.game, e));
+        ctx.say(crate::console::describe::event(ctx.game, e));
     }
     ctx.events.extend(answers);
     Ok(())

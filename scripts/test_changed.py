@@ -17,7 +17,7 @@ What it does:
   * `--all` is the whole workspace.
 The module graph of f4x-core is tightly connected (game, rules, map, unit, wizard, player and city
 are used nearly everywhere), so a change there still selects most of the core tests. The saving is
-mainly the slow tests of f4x-console, and the crates the change cannot reach. The tools under `tools/`
+mainly the slow tests of the console (`f4x-master`), and the crates the change cannot reach. The tools under `tools/`
 are workspaces of their own and are not run.
 """
 
@@ -31,16 +31,15 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE_SRC = "crates/f4x-core/src"
 
-# Slow tests, by crate: (test name, the areas whose change makes it run). An area is a f4x-core
+# Slow tests, by crate: (test name with its modules, the areas whose change makes it run). An area is a f4x-core
 # module name, or a crate name for a change in that crate's own files.
 SLOW = {
-    "f4x-console": [
-        ("a_neutral_city_whose_garrison_is_gone_trains_a_new_one", {"city", "feature", "unit", "f4x-ai"}),
-        ("neutral_cities_keep_their_garrisons_for_sixty_turns", {"city", "feature", "unit", "f4x-ai"}),
-        ("neutral_cities_play_by_the_ordinary_rules", {"city", "feature", "unit", "f4x-ai"}),
-        ("the_legal_casts_are_the_casts_the_game_accepts", {"spell", "wizard", "battle"}),
-        ("rivals_without_ready_made_wizards_draw_a_name_from_their_list", {"wizard", "player"}),
-        ("more_city_damage_means_more_lost_citizens_and_buildings", {"spell", "city"}),
+    "f4x-master": [
+        ("console::a_neutral_city_whose_garrison_is_gone_trains_a_new_one", {"city", "feature", "unit", "f4x-ai"}),
+        ("console::neutral_cities_play_by_the_ordinary_rules", {"city", "feature", "unit", "f4x-ai"}),
+        ("console::the_legal_casts_are_the_casts_the_game_accepts", {"spell", "wizard", "battle"}),
+        ("console::rivals_without_ready_made_wizards_draw_a_name_from_their_list", {"wizard", "player"}),
+        ("console::more_city_damage_means_more_lost_citizens_and_buildings", {"spell", "city"}),
     ],
 }
 

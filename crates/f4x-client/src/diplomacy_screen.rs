@@ -10,7 +10,7 @@ use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
 use crate::ui;
-use f4x_ai::relation_level;
+use f4x_core::diplomacy::relation_level;
 use f4x_core::diplomacy::{Deal, Goods, Proposal, ProposalKind, Stage, Treaty};
 use f4x_core::player::view::PlayerView;
 use f4x_core::player::PlayerId;

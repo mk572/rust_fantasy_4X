@@ -4,10 +4,10 @@ use std::path::PathBuf;
 
 use f4x_core::world::setting::EventFrequency;
 
-use crate::args::{resolve, Args};
-use crate::setup::{new_game, parse_retort, NewGame};
-use crate::{commands, find, CommandDef, ConsoleError, Ctx, Kind, Mode, Request};
-use f4x_master::Game;
+use crate::console::args::{resolve, Args};
+use crate::console::{commands, find, CommandDef, ConsoleError, Ctx, Kind, Mode, Request};
+use crate::Game;
+use f4x_newgame::setup::{new_game, parse_retort, NewGame};
 
 pub const TABLE: &[CommandDef] = &[
     CommandDef {
@@ -157,7 +157,7 @@ fn mode(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         return Err(ConsoleError::NotAllowed(format!(
             "{} mode is off: {}",
             wanted.name(),
-            crate::NO_CHEATS
+            crate::console::NO_CHEATS
         )));
     }
     if wanted == Mode::Override && ctx.session.mode != Mode::Override {
@@ -268,7 +268,7 @@ fn named_path(ctx: &Ctx, name: Option<&str>) -> Result<PathBuf, ConsoleError> {
 
 fn save(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let path = save_path(ctx, a)?;
-    f4x_master::save_game(&path, ctx.game, ctx.master.plans())
+    crate::save_game(&path, ctx.game, ctx.master.plans())
         .map_err(|e| ConsoleError::Failed(e.to_string()))?;
     ctx.say(format!("saved to {}", path.display()));
     Ok(())
@@ -331,7 +331,7 @@ fn replay(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     };
     let text = std::fs::read_to_string(&path).map_err(|e| ConsoleError::Failed(e.to_string()))?;
     let replay =
-        f4x_master::Replay::from_text(&text).map_err(|e| ConsoleError::Failed(format!("{e:?}")))?;
+        crate::Replay::from_text(&text).map_err(|e| ConsoleError::Failed(format!("{e:?}")))?;
     let (game, events) = replay
         .play(ctx.game.shared_content(), count)
         .map_err(|e| ConsoleError::Failed(format!("{e:?}")))?;
@@ -507,7 +507,7 @@ fn new(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let (world, rng) =
         new_game(&content, &spec).map_err(|e| ConsoleError::Failed(e.to_string()))?;
     ctx.request = Some(Request::Play(Box::new(Game::new(world, rng))));
-    ctx.session.player = crate::setup::HUMAN;
+    ctx.session.player = f4x_newgame::setup::HUMAN;
     ctx.say(format!("new game, seed {}", spec.seed));
     if let Some(each) = spec.settings.basic.crowding() {
         ctx.say(format!(

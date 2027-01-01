@@ -1110,7 +1110,6 @@ pub use controller::{
     computer_ais, computer_players, computer_seats, play_round, seats, AiController,
 };
 pub(crate) use memory::Diplomats;
-pub use opinion::{relation_key, relation_level, RELATION_KEYS};
 
 #[cfg(test)]
 mod memory_tests {

@@ -29,8 +29,7 @@ crates/f4x-core/     the world: what is in it and what can be done; no I/O but s
 crates/f4x-newgame/  once per game: map, sites, neutral cities, wizards
 crates/f4x-lang/     the game's words
 crates/f4x-ai/       AI players: see a player's view, answer with Commands; content/ is their own settings
-crates/f4x-master/   the game: owns the world, advances time, saves, undo, replays
-crates/f4x-console/  every action as a line of text
+crates/f4x-master/   the game: owns the world, advances time, saves, undo, replays; the text console
 crates/f4x-client/   rendering, input, UI (macroquad)
 crates/f4x-setup/    extracts the player's copy of the original into the data folder
 crates/f4x-tools/    validator, map preview, soak runner
@@ -42,8 +41,8 @@ tools/f4x-learn/     battle AI training, a workspace of its own
 Local only (gitignored): `assets-local/`, `content-local/`, `reference/`. The ReMoM clone is `~/projects/ReMoM`.
 
 Dependencies point one way: `client -> master -> core -> battle -> def`; `newgame` uses only core's public
-API. Core never depends on anything above it, tests included: a test needing turns, replays or undo lives in
-`f4x-master`.
+API, and `master` uses it for the console's `new`. Core never depends on anything above it, tests included: a
+test needing turns, replays or undo lives in `f4x-master`.
 
 `f4x-core`'s `World` applies one operation at a time (a command, a turn start, a round end). It holds
 the number of the round and knows no turn order or game end. `f4x-master`'s `Game` moves the round on and owns those, plus open reactions, random numbers, saves,

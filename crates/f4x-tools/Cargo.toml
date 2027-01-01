@@ -13,7 +13,6 @@ f4x-master.workspace = true
 f4x-def.workspace = true
 serde.workspace = true
 ron.workspace = true
-f4x-console.workspace = true
 f4x-ai.workspace = true
 
 [features]

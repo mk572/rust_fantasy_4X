@@ -1,6 +1,6 @@
 # The console
 
-`crates/f4x-console/`, opened in the client with the backquote key. The whole game can be played from text;
+`crates/f4x-master/src/console/`, opened in the client with the backquote key. The whole game can be played from text;
 every client action has a command.
 
 | Kind | Meaning |

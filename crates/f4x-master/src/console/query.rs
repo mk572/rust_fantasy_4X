@@ -5,9 +5,9 @@ use f4x_core::map::{Plane, Position};
 use f4x_core::feature::entity::LairInfo;
 use f4x_def::rules::{Stat, UnitId};
 
-use crate::args::{city_by_serial, parse_pos, unit_by_serial, Args};
-use crate::describe;
-use crate::{CommandDef, ConsoleError, Ctx, Kind};
+use crate::console::args::{city_by_serial, parse_pos, unit_by_serial, Args};
+use crate::console::describe;
+use crate::console::{CommandDef, ConsoleError, Ctx, Kind};
 
 pub const TABLE: &[CommandDef] = &[
     CommandDef {
@@ -903,7 +903,7 @@ fn blegal(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
                     SpellAim::None => "none".to_string(),
                     SpellAim::Unit(u) => format!("unit:{u}"),
                     SpellAim::UnitTo(u, at) => {
-                        format!("unit:{u}@{}", crate::args::format_pos(*at))
+                        format!("unit:{u}@{}", crate::console::args::format_pos(*at))
                     }
                     SpellAim::Tile(c) => format!("tile:{},{}", c.0, c.1),
                 })
@@ -934,7 +934,7 @@ fn blegal(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
                     SpellAim::None => "none".to_string(),
                     SpellAim::Unit(u) => format!("unit:{u}"),
                     SpellAim::UnitTo(u, at) => {
-                        format!("unit:{u}@{}", crate::args::format_pos(*at))
+                        format!("unit:{u}@{}", crate::console::args::format_pos(*at))
                     }
                     SpellAim::Tile(c) => format!("tile:{},{}", c.0, c.1),
                 })
@@ -1108,7 +1108,7 @@ fn city_lines(b: &f4x_battle::battle::Battle) -> Vec<String> {
 
 fn score(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
     let who = match a.get(0) {
-        Some(p) => crate::args::parse_player(p)?,
+        Some(p) => crate::console::args::parse_player(p)?,
         None => ctx.session.player,
     };
     let s = ctx.game.score(who);

@@ -25,7 +25,7 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ["cargo", "test", "--workspace", "--lib", "--bins", "--tests", "--no-run"]
 # The crates whose programs run longest: they start first, so that none of them ends the run alone.
-LONGEST = ["f4x-ai", "f4x-core", "f4x-client", "f4x-master", "f4x-def", "f4x-newgame", "f4x-console"]
+LONGEST = ["f4x-ai", "f4x-core", "f4x-client", "f4x-master", "f4x-def", "f4x-newgame"]
 
 
 class Program(NamedTuple):

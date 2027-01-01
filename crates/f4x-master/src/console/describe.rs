@@ -721,7 +721,7 @@ fn diplomacy(world: &World, d: &f4x_core::diplomacy::DiplomacyEvent) -> String {
             "{} and {}: {}",
             player(world, *a),
             player(world, *b),
-            crate::talk::treaty_word(*treaty)
+            crate::console::talk::treaty_word(*treaty)
         ),
         D::WarDeclared { attacker, defender } => format!(
             "{} declares war on {}",
@@ -735,7 +735,7 @@ fn diplomacy(world: &World, d: &f4x_core::diplomacy::DiplomacyEvent) -> String {
         } => format!(
             "{} breaks the {} with {}",
             player(world, *breaker),
-            crate::talk::treaty_word(*treaty),
+            crate::console::talk::treaty_word(*treaty),
             player(world, *victim)
         ),
         D::ProposalMade(p) => format!(
