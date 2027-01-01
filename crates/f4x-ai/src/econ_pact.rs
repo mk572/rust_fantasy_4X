@@ -19,13 +19,16 @@ fn lacking(view: &PlayerView, me: PlayerId, other: PlayerId) -> Option<ProposalK
 
 pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: PlayerId) -> bool {
     let cool = game.levers().diplomacy_b.pact_cool;
-    let due = ai.memory.get().due(other, Did::Pacts, game.round(), cool);
+    let due = ai
+        .memory
+        .get()
+        .due(other, Did::Pacts, game.view().round(), cool);
     let Some(kind) = lacking(&game.view(), ai.player, other).filter(|_| due) else {
         return false;
     };
     let made = propose(ai, game, events, other, kind);
     if made {
-        ai.memory.put().did(other, Did::Pacts, game.round());
+        ai.memory.put().did(other, Did::Pacts, game.view().round());
     }
     made
 }

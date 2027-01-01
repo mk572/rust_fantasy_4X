@@ -77,7 +77,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
 }
 
 fn keep_posts(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
-    let turn = game.round();
+    let turn = game.view().round();
     let keep = game.levers().engineers.bridge_keep_turns;
     let stale: Vec<Serial> = {
         let tasks = ai.tasks(game);

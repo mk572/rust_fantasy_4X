@@ -14,11 +14,9 @@ pub(crate) fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
             (ProposalKind::Trade { .. }, _) => {
                 crate::trade::respond(&game.view(), &ai.minds(), ai.player, proposal)
             }
-            (_, Some(deal)) => {
-                crate::bargain::respond(&game.view(), &ai.minds(), proposal, deal, game.round())
-            }
+            (_, Some(deal)) => crate::bargain::respond(&game.view(), &ai.minds(), proposal, deal),
             (ProposalKind::WarOn(third), _) if game.view().is_call_to_arms(proposal) => {
-                crate::war_call::respond(&game.view(), &ai.minds(), proposal, third, game.round())
+                crate::war_call::respond(&game.view(), &ai.minds(), proposal, third)
             }
             (kind, None) => {
                 match crate::diplo_b_talk::rate(game, proposal.from, ai.player, kind, &ai.minds()) {

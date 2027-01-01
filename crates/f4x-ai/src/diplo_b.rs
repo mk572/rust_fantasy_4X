@@ -17,13 +17,8 @@ pub(crate) struct Regard {
     pub strategic: i32,
 }
 
-pub(crate) fn weariness(
-    view: &PlayerView,
-    me: PlayerId,
-    other: PlayerId,
-    memory: &Memory,
-    round: u32,
-) -> i32 {
+pub(crate) fn weariness(view: &PlayerView, me: PlayerId, other: PlayerId, memory: &Memory) -> i32 {
+    let round = view.round();
     let k = view.levers().diplomacy_b;
     let Some(age) = view.war_age(me, other) else {
         return 0;
@@ -41,8 +36,8 @@ pub(crate) fn regard(
     other: PlayerId,
     scene: &Scene,
     memory: &Memory,
-    round: u32,
 ) -> Regard {
+    let round = view.round();
     let k = view.levers().diplomacy_b;
     let opinion = memory.opinion(view, me, other);
     let friendship = opinion.hidden + opinion.friendship;
@@ -102,16 +97,10 @@ fn nearest(view: &PlayerView, scene: &Scene, _me: PlayerId, other: PlayerId) -> 
         .min()
 }
 
-pub(crate) fn peace_wish(
-    view: &PlayerView,
-    me: PlayerId,
-    other: PlayerId,
-    memory: &Memory,
-    round: u32,
-) -> i32 {
+pub(crate) fn peace_wish(view: &PlayerView, me: PlayerId, other: PlayerId, memory: &Memory) -> i32 {
     let k = view.levers().diplomacy_b;
     let scene = Scene::of(view, me);
-    let r = regard(view, me, other, &scene, memory, round);
+    let r = regard(view, me, other, &scene, memory);
     let (m, t) = (scene.power(me).score().max(1), scene.power(other).score());
     let gap = (t - m) * k.gap / t.max(m);
     let fear = if t >= m {
@@ -129,7 +118,7 @@ pub(crate) fn peace_wish(
         Some(age) if age < k.young_age => k.young,
         _ => 0,
     };
-    weariness(view, me, other, memory, round)
+    weariness(view, me, other, memory)
         + gap
         + fear
         + r.friendship * k.friend_pct / 100
@@ -138,14 +127,15 @@ pub(crate) fn peace_wish(
         - young
 }
 
-pub(crate) fn offer_due(ai: &Ai, view: &PlayerView, other: PlayerId, round: u32) -> bool {
+pub(crate) fn offer_due(ai: &Ai, view: &PlayerView, other: PlayerId) -> bool {
+    let round = view.round();
     let k = view.levers().diplomacy_b;
     let memory = ai.memory.get();
     known::treaty(view, ai.player, other) == Treaty::War
         && memory
             .with(other)
             .is_none_or(|d| d.offered == 0 || round >= d.offered + k.cool)
-        && peace_wish(view, ai.player, other, &memory, round) >= k.offer
+        && peace_wish(view, ai.player, other, &memory) >= k.offer
 }
 
 #[cfg(test)]
@@ -236,7 +226,7 @@ mod tests {
 
     fn told(w: &Game, events: &[Event]) -> Memory {
         let mut m = Memory::default();
-        m.notice(P0, &PlayerView::new(w, P0), w.round(), events);
+        m.notice(P0, &PlayerView::new(w, P0), events);
         m
     }
 
@@ -244,19 +234,19 @@ mod tests {
     fn weariness_rises_with_losses_falls_with_wins_and_is_never_below_zero() {
         let w = war(8, 8, 110);
         let m = told(&w, &[battle_lost(), battle_lost(), city_lost()]);
-        let lost = weariness(&PlayerView::new(&w, P0), P0, P1, &m, w.round());
+        let lost = weariness(&PlayerView::new(&w, P0), P0, P1, &m);
         assert!(lost > 0, "losses wear it down");
         let m = told(
             &w,
             &[battle_lost(), battle_won(), battle_won(), city_taken()],
         );
         assert_eq!(
-            weariness(&PlayerView::new(&w, P0), P0, P1, &m, w.round()),
+            weariness(&PlayerView::new(&w, P0), P0, P1, &m),
             0,
             "wins bring it down to 0 and no lower"
         );
         let m = told(&w, &[city_lost(), city_taken(), battle_lost()]);
-        let after_wins = weariness(&PlayerView::new(&w, P0), P0, P1, &m, w.round());
+        let after_wins = weariness(&PlayerView::new(&w, P0), P0, P1, &m);
         assert!(after_wins < lost, "a city and a battle won ease it");
     }
 
@@ -264,19 +254,19 @@ mod tests {
     fn a_quiet_war_wears_down_and_a_clash_starts_the_count_again() {
         let mut w = war(8, 8, 110);
         let empty = Memory::default();
-        let w10 = weariness(&PlayerView::new(&w, P0), P0, P1, &empty, w.round());
+        let w10 = weariness(&PlayerView::new(&w, P0), P0, P1, &empty);
         w.set_round(160);
-        let w60 = weariness(&PlayerView::new(&w, P0), P0, P1, &empty, w.round());
+        let w60 = weariness(&PlayerView::new(&w, P0), P0, P1, &empty);
         assert!(w60 > w10, "{w10} then {w60}");
         let m = told(&w, &[battle_lost()]);
         assert!(
-            weariness(&PlayerView::new(&w, P0), P0, P1, &m, w.round()) < w60,
+            weariness(&PlayerView::new(&w, P0), P0, P1, &m) < w60,
             "a clash starts the count again"
         );
         let peace = told(&w, &[city_lost()]);
         w.declare_peace(P0, P1);
         assert_eq!(
-            weariness(&PlayerView::new(&w, P0), P0, P1, &peace, w.round()),
+            weariness(&PlayerView::new(&w, P0), P0, P1, &peace),
             0,
             "no war, no weariness"
         );
@@ -287,7 +277,7 @@ mod tests {
         }));
         w.set_round(175);
         assert!(
-            weariness(&PlayerView::new(&w, P0), P0, P1, &peace, w.round()) < w10,
+            weariness(&PlayerView::new(&w, P0), P0, P1, &peace) < w10,
             "the new war starts at nothing, not at the old city lost"
         );
     }
@@ -297,8 +287,8 @@ mod tests {
         let w = war(1, 30, 140);
         let m0 = told(&w, &[battle_lost(), city_lost()]);
         let m1 = Memory::default();
-        let loser = peace_wish(&PlayerView::new(&w, P0), P0, P1, &m0, w.round());
-        let winner = peace_wish(&PlayerView::new(&w, P1), P1, P0, &m1, w.round());
+        let loser = peace_wish(&PlayerView::new(&w, P0), P0, P1, &m0);
+        let winner = peace_wish(&PlayerView::new(&w, P1), P1, P0, &m1);
         assert!(loser > winner, "loser {loser}, winner {winner}");
         assert!(winner < 0, "the winner does not want it: {winner}");
     }
@@ -314,7 +304,6 @@ mod tests {
             P1,
             &scene0,
             &Memory::default(),
-            w.round(),
         );
         let strong = regard(
             &PlayerView::new(&w, P1),
@@ -322,25 +311,12 @@ mod tests {
             P0,
             &scene1,
             &Memory::default(),
-            w.round(),
         );
         assert!(weak.fear > 0, "near and strong: {weak:?}");
         assert_eq!(strong.fear, 0, "a weak neighbour is no fear: {strong:?}");
         let even = war(30, 30, 140);
-        let calm = peace_wish(
-            &PlayerView::new(&even, P0),
-            P0,
-            P1,
-            &Memory::default(),
-            w.round(),
-        );
-        let afraid = peace_wish(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            &Memory::default(),
-            w.round(),
-        );
+        let calm = peace_wish(&PlayerView::new(&even, P0), P0, P1, &Memory::default());
+        let afraid = peace_wish(&PlayerView::new(&w, P0), P0, P1, &Memory::default());
         assert!(afraid > calm, "afraid {afraid}, calm {calm}");
     }
 
@@ -350,42 +326,24 @@ mod tests {
         let mut w = war(10, 10, 110);
         let ai = Ai::new(P0);
         let mut turn = 110;
-        while peace_wish(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            &ai.memory.get(),
-            w.round(),
-        ) < k.offer
-        {
-            assert!(!offer_due(
-                &ai,
-                &PlayerView::new(&w, ai.player),
-                P1,
-                w.round()
-            ));
+        while peace_wish(&PlayerView::new(&w, P0), P0, P1, &ai.memory.get()) < k.offer {
+            assert!(!offer_due(&ai, &PlayerView::new(&w, ai.player), P1));
             turn += 5;
             w.set_round(turn);
             assert!(turn < 2000, "a quiet war reaches the mark in the end");
         }
-        assert!(offer_due(
-            &ai,
-            &PlayerView::new(&w, ai.player),
-            P1,
-            w.round()
-        ));
+        assert!(offer_due(&ai, &PlayerView::new(&w, ai.player), P1));
         let mut events = Vec::new();
         crate::diplo_b_talk::approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(ai.memory.get().with(P1).map(|d| d.offered), Some(turn));
         w.set_round(turn + 1);
         assert!(
-            !offer_due(&ai, &PlayerView::new(&w, ai.player), P1, w.round()),
+            !offer_due(&ai, &PlayerView::new(&w, ai.player), P1),
             "cool-down"
         );
         w.set_round(turn + k.cool);
         assert!(
-            offer_due(&ai, &PlayerView::new(&w, ai.player), P1, w.round())
-                || w.treaty(P0, P1) != Treaty::War
+            offer_due(&ai, &PlayerView::new(&w, ai.player), P1) || w.treaty(P0, P1) != Treaty::War
         );
     }
 
@@ -405,7 +363,6 @@ mod tests {
                 judge,
                 Deal::Peace,
                 &ai.minds(),
-                w.round(),
             ) <= 0
         };
         assert!(accepts(&w, P0, P1, &m), "the loser says yes");
@@ -433,7 +390,6 @@ mod tests {
         m.notice(
             P0,
             &PlayerView::new(&w, P0),
-            w.round(),
             &[
                 razed(),
                 Event::Diplomacy(DiplomacyEvent::WarDeclared {
@@ -454,12 +410,7 @@ mod tests {
         assert!(m.ruthlessness(P1, 110 + 40 * k.ruth_half, k.ruth_half) <= 1);
         let stranger = game(COAST_CITY, 8 /* high_men */);
         let mut m = Memory::default();
-        m.notice(
-            P0,
-            &PlayerView::new(&stranger, P0),
-            stranger.round(),
-            &[razed()],
-        );
+        m.notice(P0, &PlayerView::new(&stranger, P0), &[razed()]);
         assert_eq!(m.ruthlessness(P1, stranger.round(), k.ruth_half), 0);
     }
 
@@ -467,17 +418,10 @@ mod tests {
     fn a_ruthless_neighbour_is_feared_more() {
         let w = war(10, 10, 140);
         let scene = Scene::new(&PlayerView::new(&w, P0));
-        let calm = regard(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            &scene,
-            &Memory::default(),
-            w.round(),
-        );
+        let calm = regard(&PlayerView::new(&w, P0), P0, P1, &scene, &Memory::default());
         let mut m = Memory::default();
-        m.notice(P0, &PlayerView::new(&w, P0), w.round(), &[razed(), razed()]);
-        let ruthless = regard(&PlayerView::new(&w, P0), P0, P1, &scene, &m, w.round());
+        m.notice(P0, &PlayerView::new(&w, P0), &[razed(), razed()]);
+        let ruthless = regard(&PlayerView::new(&w, P0), P0, P1, &scene, &m);
         assert!(ruthless.fear > calm.fear, "{ruthless:?} against {calm:?}");
     }
 
@@ -499,7 +443,6 @@ mod tests {
         let mut p0 = Ai::new(P0);
         p0.notice(
             &PlayerView::new(&c, P0),
-            c.round(),
             &[battle_lost(), city_lost(), city_lost(), battle_lost()],
         );
         assert!(asked_for_peace(&mut c, P1, &p0), "the loser on B says yes");
@@ -512,18 +455,9 @@ mod tests {
         let mut ai = Ai::new(P0);
         ai.notice(
             &PlayerView::new(&w, P0),
-            w.round(),
             &[battle_lost(), city_lost(), city_lost(), battle_lost()],
         );
-        assert!(
-            peace_wish(
-                &PlayerView::new(&w, P0),
-                P0,
-                P1,
-                &ai.memory.get(),
-                w.round()
-            ) >= k.offer
-        );
+        assert!(peace_wish(&PlayerView::new(&w, P0), P0, P1, &ai.memory.get()) >= k.offer);
         let mut events = Vec::new();
         crate::diplo_b_talk::approach(&ai, &mut Seat::new(&mut w, P0), &mut events);
         assert_eq!(
@@ -537,7 +471,7 @@ mod tests {
     fn the_detail_note_names_the_system_the_enemy_and_what_was_seen() {
         let w = war(8, 8, 110);
         let mut ai = Ai::new(P0);
-        let first = ai.diplomacy_note(&PlayerView::new(&w, P0), w.round());
+        let first = ai.diplomacy_note(&PlayerView::new(&w, P0));
         assert!(
             first.starts_with("diplomacy B, enemy -, weary [], seen [], regard ["),
             "{first}"
@@ -548,9 +482,9 @@ mod tests {
                 && first.contains("strategic"),
             "the regard names the three values: {first}"
         );
-        ai.notice(&PlayerView::new(&w, P0), w.round(), &[razed()]);
+        ai.notice(&PlayerView::new(&w, P0), &[razed()]);
         ai.memory.put().enemy = Some((P1, 100));
-        let note = ai.diplomacy_note(&PlayerView::new(&w, P0), w.round());
+        let note = ai.diplomacy_note(&PlayerView::new(&w, P0));
         assert!(
             note.starts_with("diplomacy B, enemy p1 since 100"),
             "{note}"

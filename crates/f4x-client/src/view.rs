@@ -522,11 +522,7 @@ impl App {
 
     pub(crate) fn note(&mut self, events: Vec<Event>) -> bool {
         for ai in &mut self.ais {
-            ai.notice(
-                &PlayerView::new(&self.game, ai.player),
-                self.game.round(),
-                &events,
-            );
+            ai.notice(&PlayerView::new(&self.game, ai.player), &events);
         }
         self.note_shown(events)
     }
@@ -1446,11 +1442,7 @@ impl App {
         };
         self.game.set_undo(undo);
         for ai in &mut self.ais {
-            ai.notice(
-                &PlayerView::new(&self.game, ai.player),
-                self.game.round(),
-                &helped,
-            );
+            ai.notice(&PlayerView::new(&self.game, ai.player), &helped);
         }
         events.extend(helped);
         if waits && !own_turn {

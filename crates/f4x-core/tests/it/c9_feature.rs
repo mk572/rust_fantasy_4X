@@ -1554,7 +1554,7 @@ fn an_astrologers_nodes_make_more_power_as_the_turns_pass() {
         let spirit = create_at(&mut s.w, s.p, node.pos, UnitId::new(154 /* magic_spirit */));
         meld(&mut s.w, vec![spirit]);
         let mine = |w: &World| w.economy().node_at(node.pos).expect("the node");
-        s.w.scenario_reckon_tally(1);
+        s.w.scenario_reckon_tally();
         let plain = s.w.node_power(&mine(&s.w));
         assert!(
             s.w.cheat_set_retort(s.p, Retort::new(num), true),
@@ -1564,7 +1564,7 @@ fn an_astrologers_nodes_make_more_power_as_the_turns_pass() {
         let first = s.w.node_power(&mine(&s.w));
         assert!(first >= plain, "{}", s.name);
         for round in [1, step, step + 1, 3 * step, 3 * step + 1] {
-            s.w.scenario_reckon_tally(round);
+            s.w.set_round(round);
             let steps = i32::try_from((round - 1) / step).expect("a few steps");
             assert_eq!(
                 s.w.node_power(&mine(&s.w)),

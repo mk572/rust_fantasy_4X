@@ -35,12 +35,11 @@ pub(crate) struct WarPlan {
 pub(crate) fn strength_wanted(
     view: &PlayerView,
     memory: &HashMap<Position, (f32, u32)>,
-    turn: u32,
     target: Position,
 ) -> f32 {
-    let force = crate::phase::attack_force(view, turn);
+    let force = crate::phase::attack_force(view);
     let margin = view.levers().attack.march_margin;
-    crate::military::expected_defence(view, memory, turn, target) * force + margin
+    crate::military::expected_defence(view, memory, target) * force + margin
 }
 
 pub(crate) fn units_for(view: &PlayerView, strength: f32) -> usize {
@@ -96,7 +95,6 @@ pub(crate) fn next_score(
 pub(crate) fn towns(
     view: &PlayerView,
     memory: &HashMap<Position, (f32, u32)>,
-    turn: u32,
     capital: Position,
     skip: &[Position],
     focus: Option<PlayerId>,
@@ -140,7 +138,7 @@ pub(crate) fn towns(
             buildings: report.buildings.len(),
             rival,
             war: at_war.contains(&owner),
-            defence: crate::military::expected_defence(view, memory, turn, pos),
+            defence: crate::military::expected_defence(view, memory, pos),
             from_us: mine.iter().filter_map(|&m| distance(view, m, pos)).min(),
             on_foot,
         });
@@ -337,7 +335,7 @@ mod tests {
         );
         let view = PlayerView::new(&w, P0);
         let origin = at(COAST_CITY.0, COAST_CITY.1);
-        let list = towns(&view, &HashMap::new(), w.round(), origin, &[], None);
+        let list = towns(&view, &HashMap::new(), origin, &[], None);
         assert_eq!(list.len(), 1, "{list:?}");
         assert_eq!(list[0].pos, at(ENEMY_CITY.0, ENEMY_CITY.1));
         assert!(!list[0].on_foot);
@@ -360,14 +358,14 @@ mod tests {
         spawn(&mut w, P0, at(COAST_CITY.0, COAST_CITY.1), 104, 2);
         let view = PlayerView::new(&w, P0);
         let origin = at(COAST_CITY.0, COAST_CITY.1);
-        let list = towns(&view, &HashMap::new(), w.round(), origin, &[], None);
+        let list = towns(&view, &HashMap::new(), origin, &[], None);
         let mut plan = WarPlan::default();
         revise(&mut plan, &view, &list, origin);
         assert_eq!(plan.recon, vec![at(ENEMY_CITY.0, ENEMY_CITY.1)]);
         drop(view);
         w.reveal_map(P0);
         let view = PlayerView::new(&w, P0);
-        let list = towns(&view, &HashMap::new(), w.round(), origin, &[], None);
+        let list = towns(&view, &HashMap::new(), origin, &[], None);
         revise(&mut plan, &view, &list, origin);
         assert!(plan.recon.is_empty(), "{:?}", plan.recon);
         Ok(())
@@ -413,8 +411,8 @@ mod tests {
         let weak = HashMap::from([(target, (average * 0.1, 2))]);
         let strong = HashMap::from([(target, (average * 30.0, 2))]);
         let (a, b) = (
-            strength_wanted(&view, &weak, 2, target),
-            strength_wanted(&view, &strong, 2, target),
+            strength_wanted(&view, &weak, target),
+            strength_wanted(&view, &strong, target),
         );
         assert!(b > a);
         assert_eq!(

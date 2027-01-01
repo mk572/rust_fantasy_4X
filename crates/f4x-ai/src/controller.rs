@@ -44,7 +44,7 @@ impl Controller for AiController<'_> {
 
     fn notice(&mut self, game: &Game, events: &[Event]) {
         let view = PlayerView::new(game, self.0.player);
-        self.0.notice(&view, game.round(), events);
+        self.0.notice(&view, events);
     }
 }
 

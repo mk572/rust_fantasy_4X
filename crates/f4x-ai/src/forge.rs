@@ -9,8 +9,9 @@ use f4x_def::rules::{BuildingId, UnitId};
 
 use crate::phase::{phase, Phase};
 
-pub(crate) fn active(view: &PlayerView, round: u32) -> bool {
-    round >= view.levers().forge.forge_turn && phase(view, round) != Phase::Build
+pub(crate) fn active(view: &PlayerView) -> bool {
+    let round = view.round();
+    round >= view.levers().forge.forge_turn && phase(view) != Phase::Build
 }
 
 fn forge_count(levers: &ForgeLevers, cities: usize, rich: bool) -> usize {
@@ -23,8 +24,8 @@ fn forge_count(levers: &ForgeLevers, cities: usize, rich: bool) -> usize {
     }
 }
 
-pub(crate) fn forges(view: &PlayerView, round: u32) -> Vec<hecs::Entity> {
-    if !active(view, round) {
+pub(crate) fn forges(view: &PlayerView) -> Vec<hecs::Entity> {
+    if !active(view) {
         return Vec::new();
     }
     let mut cities: Vec<(u32, hecs::Entity)> = view
@@ -137,7 +138,7 @@ mod tests {
     #[test]
     fn a_young_game_has_no_forge_cities() -> TestResult {
         let w = game(COAST_CITY, 8 /* high_men */);
-        assert!(forges(&PlayerView::new(&w, P0), w.round()).is_empty());
+        assert!(forges(&PlayerView::new(&w, P0)).is_empty());
         Ok(())
     }
 

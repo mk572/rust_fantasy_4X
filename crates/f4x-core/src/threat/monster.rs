@@ -74,9 +74,9 @@ impl World {
         &mut self,
         zones: &[LairInfo],
         each: f4x_def::rules::WizardClock,
-        round: u32,
         rng: &mut GameRng,
     ) -> Vec<Event> {
+        let round = self.turn_progress();
         if round < self.monster_first_turn() {
             return Vec::new();
         }
@@ -120,13 +120,14 @@ impl World {
             let lair = near[rng.roll(near.len() as u32) as usize - 1];
             if let Some(realm) = self.guard_realm_of(&lair.guards) {
                 let party = Party::OfLair { ai_land: false };
-                events.extend(self.send_monsters(lair.pos, lair.site, realm, round, party, rng));
+                events.extend(self.send_monsters(lair.pos, lair.site, realm, party, rng));
             }
         }
         events
     }
 
-    pub(super) fn make_monsters(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
+    pub(super) fn make_monsters(&mut self, rng: &mut GameRng) -> Vec<Event> {
+        let round = self.turn_progress();
         let d = u32::from(self.difficulty());
         let spared = self.content.rules.config.threat.spared_realms.clone();
         let zones: Vec<_> = self
@@ -141,7 +142,7 @@ impl World {
             .collect();
         let clocks = self.content.rules.config.threat.clocks.clone();
         if let Some(each) = clocks.monster_clock_each {
-            return self.monsters_of_each(&zones, each, round, rng);
+            return self.monsters_of_each(&zones, each, rng);
         }
         if zones.is_empty() || zones.len() as u32 <= clocks.monster_lairs_over {
             return Vec::new();
@@ -198,7 +199,6 @@ impl World {
             zone.pos,
             zone.site,
             realm,
-            round,
             Party::OfLair {
                 ai_land: ai_here && !human_here,
             },
@@ -212,10 +212,10 @@ impl World {
         pos: Position,
         site: f4x_def::map::FeatureId,
         realm: Realm,
-        round: u32,
         party: Party,
         rng: &mut GameRng,
     ) -> Vec<Event> {
+        let round = self.turn_progress();
         let Some(exile_square) = self.adjacent_free_square(pos) else {
             return Vec::new();
         };
@@ -290,9 +290,9 @@ impl World {
     }
 
     /// The nodes a wizard friend of the wild does not hold stir.
-    pub(super) fn node_raids(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
+    pub(super) fn node_raids(&mut self, rng: &mut GameRng) -> Vec<Event> {
         if let Some(party) = self.content.rules.config.threat.clocks.node_party {
-            return self.node_parties(party, round, rng);
+            return self.node_parties(party, rng);
         }
         let friends: Vec<_> = self
             .wizards()
@@ -317,7 +317,7 @@ impl World {
                 continue;
             };
             let party = Party::OfLair { ai_land: false };
-            events.extend(self.send_monsters(node.pos, site, node.realm, round, party, rng));
+            events.extend(self.send_monsters(node.pos, site, node.realm, party, rng));
         }
         events
     }
@@ -326,7 +326,6 @@ impl World {
     fn node_parties(
         &mut self,
         party: f4x_def::rules::defs::NodeParty,
-        round: u32,
         rng: &mut GameRng,
     ) -> Vec<Event> {
         let mut events = Vec::new();
@@ -352,8 +351,7 @@ impl World {
                 };
                 if near {
                     let party = Party::OfNode(party);
-                    events
-                        .extend(self.send_monsters(node.pos, site, node.realm, round, party, rng));
+                    events.extend(self.send_monsters(node.pos, site, node.realm, party, rng));
                 }
             }
         }

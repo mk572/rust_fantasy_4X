@@ -284,9 +284,10 @@ fn road_work_goes_on_the_same_after_a_save() -> Result<(), Box<dyn std::error::E
             c.name
         );
         let mut rng = c.w.rng.clone();
+        back.set_round(2);
         for round in 0..30 {
             c.w.start_player_turn(c.p, 2);
-            back.start_player_turn(c.p, 2, &mut rng);
+            back.start_player_turn(c.p, &mut rng);
             assert_eq!(text(&back), text(&c.w), "{}: turn {round}", c.name);
         }
     }
@@ -674,9 +675,10 @@ fn a_mineral_stays_on_whatever_change_terrain_makes_of_its_square(
         let mut back = Snapshot::from_text(&saved)?.restore(content())?;
         assert_eq!(text(&back), saved, "{name}");
         let mut rng = w.rng.clone();
+        back.set_round(2);
         for round in 0..30 {
             w.start_player_turn(p, 2);
-            back.start_player_turn(p, 2, &mut rng);
+            back.start_player_turn(p, &mut rng);
             w.end_round();
             back.end_round(&mut rng);
             assert_eq!(text(&back), text(&w), "{name}: round {round}");

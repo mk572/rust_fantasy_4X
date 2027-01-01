@@ -94,7 +94,7 @@ Phases (core operations, orchestrated by `f4x-master`): `start_round`, `start_pl
 
 `f4x-master` should be authoritative for:
 
-- the round counter and current lifecycle phase;
+- moving the round on (the number itself is the world's, 10.6) and the current lifecycle phase;
 - the ordered set of player controllers/seats participating in the game;
 - which player is currently active;
 - whether a player is eligible to take a turn, including elimination or other inactive states;
@@ -112,7 +112,7 @@ Elimination during a round must be handled explicitly. An eliminated player who 
 
 ## 7. Relationship to the existing turn pipeline
 
-Before task 477 one pipeline in core mixed player-specific work with world-wide periodic work, so it could not be called once per player without multiplying global events and durations. Now `f4x-core` keeps the rules as focused operations, one for each boundary, and `f4x-master` owns the round counter, the phase transitions, the order of play and the calls to the player controllers. [game-flow.md](game-flow.md) section 4 lists what each operation does.
+Before task 477 one pipeline in core mixed player-specific work with world-wide periodic work, so it could not be called once per player without multiplying global events and durations. Now `f4x-core` keeps the rules as focused operations, one for each boundary, and `f4x-master` moves the round on and owns the phase transitions, the order of play and the calls to the player controllers. [game-flow.md](game-flow.md) section 4 lists what each operation does.
 
 For each operation added to a turn, decide and record:
 
@@ -127,7 +127,7 @@ For each operation added to a turn, decide and record:
 Decisions: the economy of a player runs per player (at that player's turn end); the world-wide
 work runs once per round; the order of players is fixed (the wizards, the human first), and the
 players without a wizard (independent race players, then the monsters) act after them, each in a
-turn of its own (10.11), before round-end work. Since task 822 the round counter is the game's and the
+turn of its own (10.11), before round-end work. Since task 822 the
 composition of all four phases for tests and tools is `Game::play_round` (section 10).
 
 | Turn end (`end_player_turn`) | Turn start (`start_player_turn`) |
@@ -144,7 +144,7 @@ composition of all four phases for tests and tools is `Game::play_round` (sectio
 |---|---|---|---|
 | `close_raze_windows` | player | `end_player_turn(p)` | only cities `p` took (marker is per taker) |
 | `reopen_sales` | player | `start_player_turn(p)` | `p`'s cities only |
-| `turn += 1` | round | `start_round` | the round counter |
+| `turn += 1` | round | `World::advance_round` | the game calls it before `start_round` |
 | `process_stasis` | player | `start_player_turn(p)` | `p`'s units, before the moves refill |
 | moves refill, `Standby::Done` cleared | player | `start_player_turn(p)` | Time Stop: units of others get 0 |
 | `TurnStarted` event | round | `start_round` | once per round |
@@ -220,11 +220,11 @@ This document defines the lifecycle and design constraints, not a demand to rewr
 
 ## 10. Splitting the game from the world (task 822)
 
-**Built (task 822):** `f4x_master::Game` owns the world; the master drives it, and the AI, the console, the client and the tools hold it. It reads like a world, and a command goes through `Game::apply`; setup and cheats use `Game::world_mut` and `Game::world_and_rng`. Undo and the replay log are the game's (`game/undo.rs`, `game/replay.rs`). So is the turn order (`game/step.rs`): the lifecycle commands and `EndTurn` are gone, the game makes the steps (`Game::start_round` and the others, `Game::play_round`) through `World::advance`, `turn_players` is master's, and the replay log holds commands and steps. A command in the log carries its sender. The round counter, the phase and the end of the game are the game's (`GameState`, `game/end.rs`); the plans are the controllers'; the save file has the parts of 10.8, and older saves are converted (`convert.rs`, game version 0.0.8). Every player has a turn of its own (10.11). The world operations that need the round take it as an argument (`start_round`, `start_player_turn`, `score`, `cheat_offer`), and everyone outside the world asks `Game::round`. The random numbers are the game's too (10.10). Every command has a sender (`Game::apply(player, command)`, 10.4). The rivals' offers, requests and wars towards the human are made at the end of their own turns, and a played turn does not end while a proposal made in it, or in answer to one, waits: the master asks the controller of whoever it waits for (`Controller::react`, phase `TurnEnd`). On another player's turn the game takes a reaction only, and an attack on the human waits for its answer (10.4); a war on whoever casts a spell on you waits for task 785.
+**Built (task 822):** `f4x_master::Game` owns the world; the master drives it, and the AI, the console, the client and the tools hold it. It reads like a world, and a command goes through `Game::apply`; setup and cheats use `Game::world_mut` and `Game::world_and_rng`. Undo and the replay log are the game's (`game/undo.rs`, `game/replay.rs`). So is the turn order (`game/step.rs`): the lifecycle commands and `EndTurn` are gone, the game makes the steps (`Game::start_round` and the others, `Game::play_round`) through `World::advance`, `turn_players` is master's, and the replay log holds commands and steps. A command in the log carries its sender. The phase and the end of the game are the game's (`GameState`, `game/end.rs`); the plans are the controllers'; the save file has the parts of 10.8, and older saves are converted (`convert.rs`, game version 0.0.8). Every player has a turn of its own (10.11). The round is in the world (10.6). The random numbers are the game's too (10.10). Every command has a sender (`Game::apply(player, command)`, 10.4). The rivals' offers, requests and wars towards the human are made at the end of their own turns, and a played turn does not end while a proposal made in it, or in answer to one, waits: the master asks the controller of whoever it waits for (`Controller::react`, phase `TurnEnd`). On another player's turn the game takes a reaction only, and an attack on the human waits for its answer (10.4); a war on whoever casts a spell on you waits for task 785.
 
 The **world** (`f4x-core`'s `World`, named `Game` until 26 November 2026) says what is in the world and what can be done in it. The **game** (`Game` in `f4x-master`) owns a `World` and advances time.
 
-**Decided (26 November 2026):** the game owns the round counter and hands it to the world operations that need it. The world keeps no copy. This replaces "the core keeps `World.turn`" in section 7.1.
+**Decided (1 January 2027):** the world holds the round and the game moves it on (10.6). This replaces the decision of 26 November 2026, by which the game held it and handed it to the world operations: several copies and hundreds of arguments had come of it.
 
 ### 10.1 Inventory
 
@@ -239,20 +239,22 @@ Made before the split: where each item of the `World` of that time went.
 | `undo_on`, `undo_stack` | game | beside the replay log (10.9) |
 | `recording` | game | replays move to the game (10.9) |
 | `override_log` | world | the caller writes the round into the line (10.6) |
-| `turn` | game | decided |
+| `turn` | world | since 1 January 2027 (10.6) |
 | `flow` | game | becomes typed state of the game (round, phase, active seat); the opaque text goes |
 | `plans` | the controllers | the game never reads them; the save holds them beside the game (10.5) |
 | `game_over` | game | the world keeps the facts, the game decides (10.7) |
 | `turn_players()` | game | the order of the turns, which `Master` follows |
-| `start_round`, `start_player_turn`, `end_player_turn`, `end_round` (`turn.rs`) | split | the order and the counter to the game; each step stays a world operation |
+| `start_round`, `start_player_turn`, `end_player_turn`, `end_round` (`turn.rs`) | split | the order to the game, which also moves the round on; each step stays a world operation |
 | `end_turn` (`Command::EndTurn`) | game | becomes `Game::play_round` |
 | `Command::StartRound`, `StartPlayerTurn`, `EndPlayerTurn`, `EndRound` | leave the command set | |
 | `endgame.rs`: `finish`, `win_by_mastery`, `check_conquest` | split | the facts in the world, the check and the verdict in the game (10.7) |
-| `endgame.rs`: `living_wizards`, `banished_wizards`, `score`, `aftermath` | world | `score` takes the round; it reads the Spell of Mastery from the world |
+| `endgame.rs`: `living_wizards`, `banished_wizards`, `score`, `aftermath` | world | `score` reads the Spell of Mastery from the world |
 
 Users of the moving state outside core: `f4x-ai` reads the round in most of its modules (directly and through `PlayerView::turn` and `game_over`) and its tests set it; the client reads `turn`, `game_over` and `flow`; the console reads `turn` and `game_over` and its tests send `EndTurn`; `f4x-tools` (soak, metrics, contestants) reads `turn`, `game_over` and sets `plans`. `f4x-learn` is stale.
 
 ### 10.2 Readers of the round inside the world
+
+As found before the split; all of them ask `World::round` now (10.6).
 
 | Reader | Runs | How it can get the round |
 |---|---|---|
@@ -321,7 +323,7 @@ The game does not take a sender's word that something is a reaction. An event th
 | `Game` (game state, saved) | `Master` (runs the game, rebuilt at runtime) |
 |---|---|
 | the world | the controllers: the code that plays each seat |
-| round, phase (with the player whose turn it is) | round-start checkpoints |
+| phase (with the player whose turn it is) | round-start checkpoints |
 | the players, in the order of their turns | saving: asks each controller for its plans |
 | game over | loading: gives each controller its plans back |
 | open reactions (10.4) | |
@@ -330,17 +332,18 @@ The game does not take a sender's word that something is a reaction. An event th
 - `Master` drives a `&mut Game`: it asks the active seat's controller to play, and another seat's controller when a reaction waits for it. The `Game` does not own the controllers: they borrow the front end's state, cannot be saved, and need to change the game to send commands.
 - The save holds two parts side by side: the `Game`, and one block of plans per computer player. The `Game` does not know that AIs exist; a human or remote player has no block. The unit tasks of a computer player are not in its plans: they are in its army ledger, part of the world, which it changes with a command for each change (task 830, `ecs-structure.md` 3.12). The walks of those tasks are commands too (`Command::WalkTasks`, `Command::CheckTasks`, carried out by core's movement helper), so a replay has them.
 
-### 10.6 Who knows the round (decided 26 November 2026)
+### 10.6 Who knows the round (decided 1 January 2027)
 
-No command takes a round.
-
-- **A command is applied with the round:** the `Game` hands `World::apply` the current round (the changes of the unit tasks are dated with it, task 830, 28 November 2026).
-- **At a round or turn start** (and in queries) the world operation takes the round as an argument.
-- **War age:** the world stores the age of each war instead of the round it began, and `start_round` adds one, the moment the round advances, so the values stay as they are today. The saved diplomacy field changes, and with it its pinned digest.
+- **The world holds it**, once, and saves it. `World::round` is the only way to read it. The AI, which may not see the
+  world, asks `PlayerView::round`, which passes that on.
+- **The game moves it on:** `World::advance_round`, called in `game/step.rs` alone, just before `start_round`.
+- **Nothing that can reach the world or a view takes the round as an argument.** What cannot (the army ledger's tasks,
+  the AI's memory, a table by turns, a date) takes a number. So do two cheats that act as if it were another round
+  (`cheat_event`, `cheat_offer`).
+- **Rules that count from a later turn** (an option's `turns_later`) ask `World::turn_progress`.
+- **War age:** the world stores the age of each war instead of the round it began, and `start_round` adds one.
 - **Game over:** the `Game` stamps the winning turn.
-- **Cheat log:** the caller, which has the `Game`, writes "turn N:" into the line it records.
-- **Client, console and tools** ask `game.round()`.
-- **AI:** reads `game.round()` where it has the game and hands the round to the functions that need it; it stores none (changed 27 November 2026 from a noted copy, which could go stale). `PlayerView::turn` is gone, and `PlayerView::new` stays as it is.
+- **Cheat log:** the caller writes "turn N:" into the line it records.
 
 ### 10.7 Game over (decided 26 November 2026)
 
@@ -355,8 +358,8 @@ No command takes a round.
 | Part | Holds |
 |---|---|
 | header | the save and game version |
-| game | seed and draws, round, phase (with the player whose turn it is), the players in the order of their turns, game over, open reactions, waiting attacks |
-| world | everything else; it still loads on its own, for core's tests |
+| game | seed and draws, phase (with the player whose turn it is), the players in the order of their turns, game over, open reactions, waiting attacks |
+| world | everything else, the round too; it still loads on its own, for core's tests |
 | plans | one block per computer player |
 
 - **Saves of another layout are refused.** The converter for saves from before 0.0.8 was removed on 25 December 2026; the oldest game version a save may have is `OLDEST_COMPATIBLE_VERSION`.

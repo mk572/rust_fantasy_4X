@@ -433,7 +433,7 @@ fn an_item_offered_is_held_until_it_is_turned_down_and_then_is_gone() {
     let (_, mut w) = worlds().remove(0);
     let p = wizards(&w)[0];
     w.treasury_mut(p).expect("a treasury").gold += 50_000;
-    let round = w.round;
+    let round = w.round();
     w.cheat_offer(p, OfferKind::Item, round)
         .expect("an item is offered");
     let offered = |w: &World| w.items().count_held(|h| h == HeldBy::Offered(p));

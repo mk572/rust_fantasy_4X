@@ -288,11 +288,12 @@ pub(crate) fn gift_gold(
     let me = ai.player;
     let k = game.levers().diplomacy_b;
     let gold = game.view().treasury().gold.floor();
-    if !ai
-        .memory
-        .get()
-        .due(to, crate::memory::Did::Gift, game.round(), k.gift_cool)
-        || gold < game.levers().diplomacy.gift_least_gold
+    if !ai.memory.get().due(
+        to,
+        crate::memory::Did::Gift,
+        game.view().round(),
+        k.gift_cool,
+    ) || gold < game.levers().diplomacy.gift_least_gold
     {
         return false;
     }
@@ -310,7 +311,7 @@ pub(crate) fn gift_gold(
     if given {
         ai.memory
             .put()
-            .did(to, crate::memory::Did::Gift, game.round());
+            .did(to, crate::memory::Did::Gift, game.view().round());
         remark(ai, game, events, to, why);
     }
     given

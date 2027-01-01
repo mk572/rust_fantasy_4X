@@ -496,7 +496,7 @@ correctly on the replayed position and did nothing in the game).
   the cause in one go: `will_give`'s last-defender check, which saw no one in another's city.
 - **When the live AI and the frozen reference take different arguments, a small trait in `contestant.rs` bridges
   them, not the macro.** The `contestant!` macro is the same for both crates, so a call whose arguments differ (the
-  AI's `notice` takes its view and the round, the reference's the game) cannot sit in it. `Reads` has one impl per
+  AI's `notice` takes its view, the reference's the game) cannot sit in it. `Reads` has one impl per
   crate, and the macro calls `Reads::notice`. Likewise an interface taken away from the AI (task 906: `Seat`'s
   `Deref`) is given back to the reference in its own copy (`src/seat.rs`), not left open in the master for it.
 - **A refusal of the AI tests' deep run is best looked at in the game, at its round.** The shared played games

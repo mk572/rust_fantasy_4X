@@ -100,7 +100,7 @@ fn the_factors_ease_a_treaty_a_little_and_a_broken_one_is_remembered() -> TestRe
         player: P1,
         with: P0,
     }));
-    ai.notice(&PlayerView::new(&w, P0), w.round(), &events);
+    ai.notice(&PlayerView::new(&w, P0), &events);
     assert_eq!(
         affinity(&PlayerView::new(&w, P0), &ai.minds(), P0, P1),
         before - levers().diplomacy.broken_memory
@@ -147,7 +147,6 @@ fn neutral_races_take_part_too() -> TestResult {
         &scene,
         &ai.memory.get(),
         reach,
-        w.round(),
     )
     .enemy;
     assert!(value >= levers().diplomacy_b.declare, "{value}");

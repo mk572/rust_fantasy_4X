@@ -38,10 +38,10 @@ struct Armed {
 }
 
 impl World {
-    pub(crate) fn process_events(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
+    pub(crate) fn process_events(&mut self, rng: &mut GameRng) -> Vec<Event> {
         let mut out = Vec::new();
         let armed = if self.settings.events.random_events {
-            self.determine_event(round, rng)
+            self.determine_event(rng)
         } else {
             None
         };
@@ -68,7 +68,8 @@ impl World {
         Ok(out)
     }
 
-    fn determine_event(&mut self, round: u32, rng: &mut GameRng) -> Option<Armed> {
+    fn determine_event(&mut self, rng: &mut GameRng) -> Option<Armed> {
+        let round = self.turn_progress();
         let pressure = self.events.pressure(
             round,
             self.settings.events.pressure_percent,
@@ -76,9 +77,7 @@ impl World {
             self.settings.events.start_turn,
         );
         let rules = self.content.rules.config.events.clone();
-        if self.turn_progress(round) < rules.first_turn
-            || !fires(pressure, rng.roll(rules.pressure_die))
-        {
+        if round < rules.first_turn || !fires(pressure, rng.roll(rules.pressure_die)) {
             return None;
         }
         for _ in 0..rules.draw_tries {
@@ -452,11 +451,7 @@ impl World {
             }
             EventKind::Donation => {
                 let rules = self.content.rules.config.events.clone();
-                let gold = donation(
-                    &rules,
-                    rng.roll(rules.donation_die),
-                    self.tally().round.max(1),
-                );
+                let gold = donation(&rules, rng.roll(rules.donation_die), self.round().max(1));
                 if let Some(t) = self.treasury_mut(victim) {
                     t.gold += gold;
                 }

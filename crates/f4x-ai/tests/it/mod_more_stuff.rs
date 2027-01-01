@@ -851,8 +851,8 @@ fn the_wheel_of_fortune_changes_some_new_units_and_not_others() -> TestResult {
     let (mut changed, mut plain) = (0, 0);
     for _ in 0..60 {
         world.treasury_mut(player).ok_or("a treasury")?.gold += 1000;
-        world.apply(Command::SetProduction { city, item: unit }, 1, &mut rng);
-        world.apply(Command::BuyProduction { city }, 1, &mut rng);
+        world.apply(Command::SetProduction { city, item: unit }, &mut rng);
+        world.apply(Command::BuyProduction { city }, &mut rng);
         let before = world.units().units_at(at);
         world.end_player_turn(player, &mut rng);
         for new in world.units().units_at(at) {
@@ -907,8 +907,8 @@ fn a_gift_of_levels_raises_a_new_unit_or_sends_it_back_to_the_first() -> TestRes
         world.scenario_add_global(player, SpellId::new(wheel));
         let mut rng = f4x_core::world::rng::GameRng::new(1);
         world.treasury_mut(player).ok_or("a treasury")?.gold += 1000;
-        world.apply(Command::SetProduction { city, item: unit }, 1, &mut rng);
-        world.apply(Command::BuyProduction { city }, 1, &mut rng);
+        world.apply(Command::SetProduction { city, item: unit }, &mut rng);
+        world.apply(Command::BuyProduction { city }, &mut rng);
         let before = world.units().units_at(at);
         world.end_player_turn(player, &mut rng);
         let new = (world.units().units_at(at).into_iter())

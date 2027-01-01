@@ -128,7 +128,7 @@ reconsidered every turn.
 
 ## 7. Saving
 
-`Game::save_file` holds the game's state (seed and draws, round, order, place in the round, open reactions,
+`Game::save_file` holds the game's state (seed and draws, order, place in the round, open reactions,
 end), the world `Snapshot` (settings, map, exploration, players, wizards, heroes, units, cities, features,
 items, spells, diplomacy, events, threats, battle) and the AIs' plans. Not content, events or undo.
 

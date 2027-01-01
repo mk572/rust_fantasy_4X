@@ -25,7 +25,7 @@ pub struct Held {
 }
 
 pub fn sync(ai: &mut Ai, game: &mut Seat) -> Vec<Held> {
-    let bases = bases(&game.view(), game.round());
+    let bases = bases(&game.view());
     ai.write(game).set_bases(
         bases
             .iter()
@@ -42,10 +42,7 @@ pub fn sync(ai: &mut Ai, game: &mut Seat) -> Vec<Held> {
         .collect()
 }
 
-fn bases(
-    view: &PlayerView,
-    round: u32,
-) -> Vec<(hecs::Entity, Class, Serial, Role, Option<Position>)> {
+fn bases(view: &PlayerView) -> Vec<(hecs::Entity, Class, Serial, Role, Option<Position>)> {
     let mut out = Vec::new();
     let mut posts: std::collections::HashSet<hecs::Entity> = std::collections::HashSet::new();
     {
@@ -67,7 +64,7 @@ fn bases(
             }
         }
         for (at, soldiers) in by_city.into_values() {
-            posts.extend(crate::garrison::post(view, at, &soldiers, round));
+            posts.extend(crate::garrison::post(view, at, &soldiers));
         }
     }
     for unit in view.my_units() {
@@ -433,7 +430,7 @@ mod tests {
         .expect("the ship can sail home");
         let view = PlayerView::new(&w, P0);
         assert!(view.unit_has_order(ship), "still on its way");
-        let role = (bases(&view, 1).into_iter())
+        let role = (bases(&view).into_iter())
             .find(|b| b.0 == ship)
             .map(|b| (b.3, b.4));
         assert_eq!(role, Some((Role::MoveTo, view.unit_destination(ship))));

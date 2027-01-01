@@ -122,9 +122,9 @@ pub(crate) fn average_strength(view: &PlayerView) -> f32 {
 pub(crate) fn expected_defence(
     view: &PlayerView,
     memory: &HashMap<Position, (f32, u32)>,
-    turn: u32,
     at: Position,
 ) -> f32 {
+    let turn = view.round();
     let levers = view.levers();
     let in_city = levers.shared.city_defence_factor;
     if let Some(report) = view.city_at(at).and_then(|c| view.city_report(c)) {

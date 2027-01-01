@@ -126,7 +126,7 @@ pub(crate) struct Dropped {
 
 impl Ai {
     pub(crate) fn drop_stale_plans(&mut self, game: &mut Seat, levers: &PlanningLevers) -> Dropped {
-        let turn = game.round();
+        let turn = game.view().round();
         let mut out = Dropped::default();
         let mut clock = std::mem::take(&mut self.clock);
         if turn.saturating_sub(clock.forgiven) >= forgive_turns(levers) {
@@ -214,7 +214,7 @@ impl Ai {
         role: crate::roles::Role,
         kind: PlanKind,
     ) -> Vec<(crate::Serial, Option<Position>)> {
-        let now = game.round();
+        let now = game.view().round();
         self.tasks(game)
             .roles
             .plans(role)

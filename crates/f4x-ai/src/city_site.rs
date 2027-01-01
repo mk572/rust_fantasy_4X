@@ -36,7 +36,8 @@ impl SiteBook {
         self.built == Some(turn)
     }
 
-    pub fn refreshed(&mut self, view: &PlayerView, round: u32) -> &[Site] {
+    pub fn refreshed(&mut self, view: &PlayerView) -> &[Site] {
+        let round = view.round();
         let cities = view.my_cities().len() + view.known_cities().len();
         let explored = view.explored_squares();
         let stale = match self.built {

@@ -1,8 +1,9 @@
-// f4x save, version 7, game 0.2.0, checksum f35071bad0c1c33e
+// f4x save, version 8, game 0.2.0, checksum 65cc23147b91073e
 (
-    version: 7,
+    version: 8,
     game_version: "0.2.0",
     next_serial: 531,
+    round: 1,
     settings: (
         basic: (difficulty: 2, opponents: 1, land_percent: 30, magic_strength: 1, map_width: 60, map_height: 40, towers: None, neutral_cities: None, diagonal_extra_cost: false, original_map_generator: true, counts: (squares: 2400, towers: 6, neutral_cities: 15, nodes: (16, 14), strong_sites: 25, weak_sites: 32, squares_per_wizard: 900)),
         wizards: (starting_gold: (human: 75, ai: 150), starting_mana: (human: 0, ai: 0), picks: (human: 11, ai: 11), max_books_per_realm: 11, max_books_total: 12, outlanders: (human: 0, ai: 0)),
@@ -36,7 +37,6 @@
         monster_clocks: {},
     ),
     tally: Some((
-        round: 0,
         cities: [],
         players: [],
     )),

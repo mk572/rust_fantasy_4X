@@ -135,7 +135,7 @@ pub(crate) fn lock_target(view: &PlayerView, spell: SpellId) -> Option<Target> {
         .map(|(.., u)| Target::Unit(u))
 }
 
-pub(crate) fn seal_pays(view: &PlayerView, round: u32) -> bool {
+pub(crate) fn seal_pays(view: &PlayerView) -> bool {
     let Some(home) = view.fortress().map(|f| f.plane) else {
         return false;
     };
@@ -146,7 +146,7 @@ pub(crate) fn seal_pays(view: &PlayerView, round: u32) -> bool {
         .map(|(_, owner, p)| (owner, p.plane))
         .collect();
     let shelter =
-        crate::phase::phase(view, round) != Phase::Win || crate::phase::goal(view) == Goal::Mastery;
+        crate::phase::phase(view) != Phase::Win || crate::phase::goal(view) == Goal::Mastery;
     let war = view.foes_at_war().into_iter().any(|r| {
         let here = rivals.iter().any(|&(o, p)| o == r && p == home);
         let there = rivals.iter().any(|&(o, p)| o == r && p != home);
@@ -156,7 +156,7 @@ pub(crate) fn seal_pays(view: &PlayerView, round: u32) -> bool {
     war || (alone && shelter)
 }
 
-pub(crate) fn seal_wanted(view: &PlayerView, campaign: Option<Position>, round: u32) -> bool {
+pub(crate) fn seal_wanted(view: &PlayerView, campaign: Option<Position>) -> bool {
     let Some(home) = view.fortress().map(|f| f.plane) else {
         return false;
     };
@@ -165,7 +165,7 @@ pub(crate) fn seal_wanted(view: &PlayerView, campaign: Option<Position>, round: 
             .my_units()
             .into_iter()
             .all(|u| view.own_position(u).is_none_or(|p| p.plane == home));
-    at_home && campaign.is_none_or(|c| c.plane == home) && seal_pays(view, round)
+    at_home && campaign.is_none_or(|c| c.plane == home) && seal_pays(view)
 }
 
 #[cfg(test)]
@@ -304,22 +304,20 @@ mod tests {
             plane: Plane::Myrror,
             ..at(ENEMY_CITY.0, ENEMY_CITY.1)
         };
-        let early = 1;
         let late = f4x_ai::setting::of(shipped()).strategy.planning.late_turn;
         let view = PlayerView::new(&w, P0);
-        assert!(!seal_wanted(&view, None, early), "a neighbour at peace");
+        assert!(!seal_wanted(&view, None), "a neighbour at peace");
         war(&mut w);
         let view = PlayerView::new(&w, P0);
-        assert!(seal_wanted(&view, None, early));
-        assert!(
-            !seal_wanted(&view, Some(far), early),
-            "the army is bound across"
-        );
-        assert!(!seal_pays(&view, late), "in the last phase it attacks");
+        assert!(seal_wanted(&view, None));
+        assert!(!seal_wanted(&view, Some(far)), "the army is bound across");
         spawn(&mut w, P0, far, 104 /* high_men_spearmen */, 1);
         let view = PlayerView::new(&w, P0);
-        assert!(!seal_wanted(&view, None, early), "a unit would be cut off");
-        assert!(seal_pays(&view, early), "a seal that stands is kept");
+        assert!(!seal_wanted(&view, None), "a unit would be cut off");
+        assert!(seal_pays(&view), "a seal that stands is kept");
+        w.set_round(late);
+        let view = PlayerView::new(&w, P0);
+        assert!(!seal_pays(&view), "in the last phase it attacks");
         Ok(())
     }
 }

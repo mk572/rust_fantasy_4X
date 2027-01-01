@@ -177,7 +177,7 @@ impl World {
                 sheet.modifiers.push(f4x_def::rules::stats::Modifier::new(
                     Stat::CasterMana,
                     ModOp::Add,
-                    (self.round.get() / turns.max(1)) as i32,
+                    (self.round() / turns.max(1)) as i32,
                     f4x_def::rules::Source::Spell(spell),
                 ));
             }

@@ -56,13 +56,12 @@ fn act(
     if game.view().has_lair(pos) {
         return;
     }
-    let (neighbours, zones, mine, turn) = {
+    let (neighbours, zones, mine) = {
         let view = game.view();
         (
             crate::military::neighbours(&view, pos),
             view.vacant_zones(),
             stack_strength(&view, &crate::view::party(&view, &units)),
-            game.round(),
         )
     };
     if let Some(&zone) = neighbours.iter().find(|n| zones.contains(n)) {
@@ -110,8 +109,7 @@ fn act(
                 continue;
             }
             if mine
-                < expected_defence(&view, &HashMap::new(), turn, city)
-                    * view.levers().attack.monster_edge
+                < expected_defence(&view, &HashMap::new(), city) * view.levers().attack.monster_edge
             {
                 continue;
             }

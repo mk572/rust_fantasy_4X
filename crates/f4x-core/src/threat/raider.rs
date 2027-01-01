@@ -24,7 +24,8 @@ pub(super) fn raider_level(threat: &f4x_def::rules::ThreatRules, round: u32) -> 
 }
 
 impl World {
-    pub(super) fn make_raiders(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
+    pub(super) fn make_raiders(&mut self, rng: &mut GameRng) -> Vec<Event> {
+        let round = self.turn_progress();
         let d = u32::from(self.difficulty());
         if !self.settings.world.sea_raids
             && !self
@@ -49,7 +50,7 @@ impl World {
             return Vec::new();
         }
         if self.sea_raid_comes(rng) {
-            if let Some(events) = self.make_sea_raid(round, rng) {
+            if let Some(events) = self.make_sea_raid(rng) {
                 return events;
             }
         }

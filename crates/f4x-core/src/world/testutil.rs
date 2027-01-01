@@ -112,7 +112,6 @@ fn load_fresh(
 pub struct Table {
     pub world: World,
     pub rng: GameRng,
-    pub round: u32,
     pub battle: Option<crate::battle::world::ActiveBattle>,
 }
 
@@ -121,7 +120,6 @@ impl Table {
         Self {
             world,
             rng,
-            round: crate::world::FIRST_ROUND,
             battle: None,
         }
     }
@@ -167,7 +165,7 @@ impl Table {
         );
         let mut events = self
             .world
-            .apply_in(&mut self.battle, command, self.round, &mut self.rng);
+            .apply_in(&mut self.battle, command, &mut self.rng);
         if fights && !events.iter().any(|e| matches!(e, Event::Rejected(_))) {
             events.extend(self.play_out());
         }
@@ -286,11 +284,13 @@ impl Table {
     }
 
     pub fn start_round(&mut self, round: u32) -> Vec<Event> {
-        self.world.start_round(round, &mut self.rng)
+        self.world.set_round(round);
+        self.world.start_round(&mut self.rng)
     }
 
     pub fn start_player_turn(&mut self, player: PlayerId, round: u32) -> Vec<Event> {
-        self.world.start_player_turn(player, round, &mut self.rng)
+        self.world.set_round(round);
+        self.world.start_player_turn(player, &mut self.rng)
     }
 
     pub fn end_player_turn(&mut self, player: PlayerId) -> Vec<Event> {

@@ -24,14 +24,14 @@ pub(crate) fn open_nodes(ai: &Ai, view: &PlayerView) -> Vec<Position> {
     nodes
 }
 
-pub(crate) fn spirit_wanted(ai: &Ai, view: &PlayerView, round: u32) -> bool {
+pub(crate) fn spirit_wanted(ai: &Ai, view: &PlayerView) -> bool {
     if view.my_units().into_iter().any(|u| is_melder(view, u)) {
         return false;
     }
     if !open_nodes(ai, view).is_empty() {
         return true;
     }
-    if crate::phase::phase(view, round) == crate::phase::Phase::Build
+    if crate::phase::phase(view) == crate::phase::Phase::Build
         && crate::scout::search_scouts(ai, view).is_empty()
     {
         return true;

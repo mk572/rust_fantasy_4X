@@ -113,8 +113,9 @@ fn buildings(w: &World, city: hecs::Entity) -> usize {
 }
 
 fn start_round(w: &mut Table, round: u32) -> Vec<Event> {
+    w.set_round(round);
     let (world, rng) = w.world_and_rng();
-    world.advance(|world| world.start_round(round, rng))
+    world.advance(|world| world.start_round(rng))
 }
 
 fn pass_until(w: &mut Table, most: u32, mut done: impl FnMut(&Table) -> bool) -> Vec<EventNotice> {

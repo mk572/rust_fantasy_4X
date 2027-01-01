@@ -17,8 +17,9 @@ use f4x_def::testdir::{deep, sample};
 use std::collections::BTreeSet;
 
 fn start_round(w: &mut Table, round: u32) -> Vec<Event> {
+    w.set_round(round);
     let (world, rng) = w.world_and_rng();
-    world.advance(|world| world.start_round(round, rng))
+    world.advance(|world| world.start_round(rng))
 }
 
 fn quiet(raiders: bool, monsters: bool) -> Vec<(String, Table)> {

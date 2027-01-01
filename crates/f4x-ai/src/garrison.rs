@@ -34,8 +34,8 @@ fn phase_factor(view: &PlayerView, phase: crate::phase::Phase) -> f32 {
     }
 }
 
-pub fn wanted_strength(view: &PlayerView, at: Position, round: u32) -> f32 {
-    let usual = wanted_share(view, at, round) * typical_strength(view);
+pub fn wanted_strength(view: &PlayerView, at: Position) -> f32 {
+    let usual = wanted_share(view, at) * typical_strength(view);
     usual.max(neighbour_guard(view, at))
 }
 
@@ -92,14 +92,14 @@ fn held_by_less(view: &PlayerView, at: Position, wanted: f32) -> bool {
     crate::view::fighting_strength(view, &home) < wanted
 }
 
-pub fn wanted_share(view: &PlayerView, at: Position, round: u32) -> f32 {
+pub fn wanted_share(view: &PlayerView, at: Position) -> f32 {
     let wanted = garrison_wanted(view, at);
     let base = base_garrison(view, at);
     if wanted != base {
-        let cut = view.levers().planning.late_garrison_cut * crate::phase::boldness(view, round);
+        let cut = view.levers().planning.late_garrison_cut * crate::phase::boldness(view);
         return wanted as f32 - cut * wanted.saturating_sub(base) as f32;
     }
-    let share = wanted as f32 * phase_factor(view, crate::phase::phase(view, round));
+    let share = wanted as f32 * phase_factor(view, crate::phase::phase(view));
     if share > 1.0 {
         share.floor()
     } else {
@@ -107,13 +107,8 @@ pub fn wanted_share(view: &PlayerView, at: Position, round: u32) -> f32 {
     }
 }
 
-pub fn post(
-    view: &PlayerView,
-    at: Position,
-    soldiers: &[hecs::Entity],
-    round: u32,
-) -> Vec<hecs::Entity> {
-    let wanted = wanted_strength(view, at, round);
+pub fn post(view: &PlayerView, at: Position, soldiers: &[hecs::Entity]) -> Vec<hecs::Entity> {
+    let wanted = wanted_strength(view, at);
     let hero = |u: hecs::Entity| {
         view.unit_def(u)
             .is_some_and(|d| d.kind == f4x_def::rules::UnitKind::Hero)
@@ -155,7 +150,7 @@ pub fn post(
 pub fn thin_out(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let dismissed: Vec<hecs::Entity> = {
         let view = game.view();
-        if crate::phase::phase(&view, game.round()) != crate::phase::Phase::Win {
+        if crate::phase::phase(&view) != crate::phase::Phase::Win {
             return;
         }
         let mut out = Vec::new();
@@ -280,7 +275,7 @@ mod tests {
         let paladin = spawn(&mut w, P0, inland, 113 /* high_men_paladins */, 1)[0];
         w.set_round(250);
         let all: Vec<hecs::Entity> = spearmen.iter().copied().chain([paladin]).collect();
-        let kept = |w: &Game| post(&PlayerView::new(w, P0), inland, &all, w.round());
+        let kept = |w: &Game| post(&PlayerView::new(w, P0), inland, &all);
         let rebels = |w: &World| -> Result<u32, Box<dyn std::error::Error>> {
             let view = PlayerView::new(w, P0);
             let city = view.city_at(inland).ok_or("no city")?;
@@ -311,20 +306,14 @@ mod tests {
         w.set_round(1);
         let building = {
             let view = PlayerView::new(&w, P0);
-            assert_eq!(
-                crate::phase::phase(&view, w.round()),
-                crate::phase::Phase::Build
-            );
-            wanted_strength(&view, inland, w.round())
+            assert_eq!(crate::phase::phase(&view), crate::phase::Phase::Build);
+            wanted_strength(&view, inland)
         };
         w.set_round(250);
         let settled = {
             let view = PlayerView::new(&w, P0);
-            assert_eq!(
-                crate::phase::phase(&view, w.round()),
-                crate::phase::Phase::Secure
-            );
-            wanted_strength(&view, inland, w.round())
+            assert_eq!(crate::phase::phase(&view), crate::phase::Phase::Secure);
+            wanted_strength(&view, inland)
         };
         assert!(building < settled, "{building} against {settled}");
         Ok(())
@@ -344,7 +333,7 @@ mod tests {
             w.set_round(21);
             let view = PlayerView::new(&w, P0);
             assert!(
-                wanted_strength(&view, home, 21) >= neighbour_guard(&view, home),
+                wanted_strength(&view, home) >= neighbour_guard(&view, home),
                 "soldiers the city needs do not leave it"
             );
             held_by_less(&view, home, strongest_neighbour(&view, home))

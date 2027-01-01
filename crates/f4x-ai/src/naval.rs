@@ -169,7 +169,6 @@ fn choose_tower_plan(ai: &Ai, view: &PlayerView, coastal: &[Position]) -> Option
 fn landing_plan(
     ai: &Ai,
     view: &PlayerView,
-    round: u32,
     coastal: &[Position],
     wanted: impl Fn(f4x_core::player::PlayerId) -> bool,
 ) -> Option<Plan> {
@@ -181,8 +180,7 @@ fn landing_plan(
         .filter(|t| !ai.naval_bad.contains(t) && !taken.contains(t))
         .collect();
     targets.sort_by(|a, b| {
-        let held =
-            |t: &Position| crate::military::expected_defence(view, &ai.city_memory, round, *t);
+        let held = |t: &Position| crate::military::expected_defence(view, &ai.city_memory, *t);
         held(a)
             .rank_cmp(&held(b))
             .then((a.plane as u8, a.y, a.x).cmp(&(b.plane as u8, b.y, b.x)))
@@ -227,18 +225,15 @@ fn coastal_cities(ai: &Ai, view: &PlayerView) -> Vec<Position> {
         .collect()
 }
 
-fn choose_plan(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
+fn choose_plan(ai: &Ai, view: &PlayerView) -> Option<Plan> {
     let coastal = coastal_cities(ai, view);
-    landing_plan(ai, view, round, &coastal, |_| true)
-        .or_else(|| choose_tower_plan(ai, view, &coastal))
+    landing_plan(ai, view, &coastal, |_| true).or_else(|| choose_tower_plan(ai, view, &coastal))
 }
 
 /// One more landing, only on a player at war.
-pub(crate) fn next_landing(ai: &Ai, view: &PlayerView, round: u32) -> Option<Plan> {
+pub(crate) fn next_landing(ai: &Ai, view: &PlayerView) -> Option<Plan> {
     let at_war = view.foes_at_war();
-    landing_plan(ai, view, round, &coastal_cities(ai, view), |o| {
-        at_war.contains(&o)
-    })
+    landing_plan(ai, view, &coastal_cities(ai, view), |o| at_war.contains(&o))
 }
 
 pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
@@ -261,7 +256,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             }
         }
         if ai.naval.is_none() && ai.campaign.is_none() {
-            ai.naval = choose_plan(ai, &view, game.round());
+            ai.naval = choose_plan(ai, &view);
         }
     }
     sea_scout(ai, game);
@@ -320,7 +315,7 @@ pub(crate) fn declare_war_on_city(
                 )
                 .is_ok()
             {
-                ai.memory.put().enemy = Some((owner, game.round()));
+                ai.memory.put().enemy = Some((owner, game.view().round()));
             }
             true
         }
@@ -490,7 +485,7 @@ mod tests {
         let mut ai = Ai::new(P0);
         ai.unreachable.push(enemy());
         let view = PlayerView::new(&w, P0);
-        let plan = choose_plan(&ai, &view, w.round()).ok_or("a plan")?;
+        let plan = choose_plan(&ai, &view).ok_or("a plan")?;
         assert_eq!(plan.target, enemy());
         assert_eq!(plan.port, port());
         assert_eq!(view.terrain_class(plan.sea), Some(TerrainClass::Ocean));
@@ -503,20 +498,17 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         w.reveal_map(P0);
         let mut ai = Ai::new(P0);
-        assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0), w.round()), None);
+        assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0)), None);
         ai.unreachable.push(enemy());
         ai.naval_bad.push(enemy());
-        assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0), w.round()), None);
+        assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0)), None);
         ai.naval_bad = vec![port()];
-        assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0), w.round()), None);
+        assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0)), None);
         let mut inland = game(INLAND_CITY, 8 /* high_men */);
         inland.reveal_map(P0);
         let mut ai = Ai::new(P0);
         ai.unreachable.push(enemy());
-        assert_eq!(
-            choose_plan(&ai, &PlayerView::new(&inland, P0), w.round()),
-            None
-        );
+        assert_eq!(choose_plan(&ai, &PlayerView::new(&inland, P0)), None);
     }
 
     #[test]
@@ -526,15 +518,14 @@ mod tests {
         spawn_tower(&mut w, tower, true)?;
         w.explore(P0, tower, HalfInt::from_raw(5));
         let ai = Ai::new(P0);
-        let plan =
-            choose_plan(&ai, &PlayerView::new(&w, P0), w.round()).ok_or("a plan for the tower")?;
+        let plan = choose_plan(&ai, &PlayerView::new(&w, P0)).ok_or("a plan for the tower")?;
         assert_eq!(plan.target, tower);
         assert_eq!(plan.port, port());
         for plane in f4x_core::map::Plane::all() {
             w.explore(P0, Position { plane, ..tower }, HalfInt::from_raw(5));
         }
         w.reveal_map(P0);
-        assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0), w.round()), None);
+        assert_eq!(choose_plan(&ai, &PlayerView::new(&w, P0)), None);
         Ok(())
     }
 

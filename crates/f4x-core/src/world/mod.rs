@@ -61,7 +61,8 @@ pub struct World {
     pub(crate) fog: map::fog::Fog,
     pub(crate) vision: std::cell::RefCell<map::vision::VisionCache>,
     pub(crate) net_gold_memo: std::cell::Cell<NetGoldMemo>,
-    pub(crate) round: std::cell::Cell<u32>,
+    /// Which round it is; the game moves it on (`advance_round`).
+    round: u32,
     pub(crate) tile_watch: Vec<map::Position>,
     pub(crate) occupancy: unit::occupancy::Occupancy,
     pub(crate) city_index: city::index::CityIndex,
@@ -189,7 +190,7 @@ impl World {
             fog: map::fog::Fog::default(),
             vision: Default::default(),
             net_gold_memo: Default::default(),
-            round: Default::default(),
+            round: FIRST_ROUND,
             tile_watch: Vec::new(),
             occupancy: Default::default(),
             city_index: Default::default(),
@@ -464,18 +465,31 @@ impl World {
         ids
     }
 
-    pub fn apply(&mut self, command: Command, round: u32, rng: &mut GameRng) -> Vec<Event> {
-        self.execute(&mut None, command, round, rng)
+    /// Which round it is. Nothing else says so: what can reach the world asks here.
+    pub fn round(&self) -> u32 {
+        self.round
+    }
+
+    /// The next round begins. Only the game does this, before [`World::start_round`].
+    pub fn advance_round(&mut self) {
+        self.round += 1;
+    }
+
+    pub(crate) fn put_round(&mut self, round: u32) {
+        self.round = round;
+    }
+
+    pub fn apply(&mut self, command: Command, rng: &mut GameRng) -> Vec<Event> {
+        self.execute(&mut None, command, rng)
     }
 
     pub fn apply_in(
         &mut self,
         battle: &mut Option<battle::world::ActiveBattle>,
         command: Command,
-        round: u32,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        self.execute(battle, command, round, rng)
+        self.execute(battle, command, rng)
     }
 
     pub fn explored_total(&self) -> usize {
@@ -493,10 +507,8 @@ impl World {
         &mut self,
         battle: &mut Option<battle::world::ActiveBattle>,
         cmd: Command,
-        round: u32,
         rng: &mut GameRng,
     ) -> Vec<Event> {
-        self.round.set(round);
         if self
             .command_actor(&cmd)
             .is_some_and(|p| self.player_entity(p).is_none())
@@ -520,7 +532,7 @@ impl World {
             ))];
         }
         if matches!(cmd, Command::Task { .. }) {
-            return self.execute_command(cmd, round, rng);
+            return self.execute_command(cmd, rng);
         }
         let vision = map::vision::VisionEffect::of(&cmd);
         self.vision_before(vision);
@@ -528,7 +540,7 @@ impl World {
         let mut events = if cmd.is_fight() {
             self.execute_fight(battle, cmd, rng)
         } else {
-            self.execute_command(cmd, round, rng)
+            self.execute_command(cmd, rng)
         };
         self.settle(vision, &mut events, paused);
         events
@@ -638,12 +650,8 @@ impl World {
         );
     }
 
-    pub(crate) fn execute_command(
-        &mut self,
-        cmd: Command,
-        round: u32,
-        rng: &mut GameRng,
-    ) -> Vec<Event> {
+    pub(crate) fn execute_command(&mut self, cmd: Command, rng: &mut GameRng) -> Vec<Event> {
+        let round = self.round();
         match cmd {
             Command::CreateUnit { owner, pos, unit } => {
                 let unit = self.spawn_unit(owner, pos, unit);
@@ -715,12 +723,12 @@ impl World {
                 player: _,
                 units,
                 door,
-            } => self.walk_tasks(&units, door, round, rng),
+            } => self.walk_tasks(&units, door, rng),
             Command::CheckTasks {
                 player,
                 check,
                 door,
-            } => self.check_tasks(player, &check, door, round, rng),
+            } => self.check_tasks(player, &check, door, rng),
             Command::ClearOrders { units } => {
                 for u in units {
                     unit::ledger::end_order(&self.ecs, u);
@@ -734,7 +742,7 @@ impl World {
             | Command::Battle(_) => Vec::new(),
             Command::Anyway(inner) => {
                 self.confirmed = true;
-                let events = self.execute_command(*inner, round, rng);
+                let events = self.execute_command(*inner, rng);
                 self.confirmed = false;
                 events
             }

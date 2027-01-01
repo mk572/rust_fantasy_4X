@@ -96,7 +96,7 @@ fn stands(view: &PlayerView, target: Position) -> bool {
 
 /// Drops the fronts that are won, at peace again or too old; a stale target is set aside like a campaign's.
 fn tidy(ai: &mut Ai, game: &mut Seat) {
-    let round = game.round();
+    let round = game.view().round();
     let limit = game.levers().planning.plan_timeout_turns;
     let mut kept = Vec::new();
     for front in std::mem::take(&mut ai.fronts) {
@@ -126,10 +126,11 @@ fn tidy(ai: &mut Ai, game: &mut Seat) {
     ai.fronts = kept;
 }
 
-fn next_front(ai: &Ai, view: &PlayerView, round: u32, capital: Position) -> Option<Front> {
+fn next_front(ai: &Ai, view: &PlayerView, capital: Position) -> Option<Front> {
+    let round = view.round();
     let mut skip = ai.unreachable.clone();
     skip.extend(ai.operations());
-    let mut towns = crate::war_plan::towns(view, &ai.city_memory, round, capital, &skip, None);
+    let mut towns = crate::war_plan::towns(view, &ai.city_memory, capital, &skip, None);
     towns.retain(|t| t.war);
     let by_land = crate::war_plan::revise(
         &mut crate::war_plan::WarPlan::default(),
@@ -144,7 +145,7 @@ fn next_front(ai: &Ai, view: &PlayerView, round: u32, capital: Position) -> Opti
         ..Front::default()
     };
     by_land.map(|t| front(t, None)).or_else(|| {
-        let plan = crate::naval::next_landing(ai, view, round)?;
+        let plan = crate::naval::next_landing(ai, view)?;
         Some(front(plan.target, Some(plan)))
     })
 }
@@ -158,7 +159,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>, capital
             let view = game.view();
             let idle = crate::dispatch::soldiers(&view, |roles, s| roles.is_free(s)).len();
             (idle >= levers.front_soldiers)
-                .then(|| next_front(ai, &view, game.round(), capital))
+                .then(|| next_front(ai, &view, capital))
                 .flatten()
         };
         ai.fronts.extend(front);

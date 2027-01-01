@@ -385,7 +385,8 @@ impl Ai {
         self.minds().refuses_audience(view, self.player, other)
     }
 
-    pub fn diplomacy_note(&self, view: &PlayerView, round: u32) -> String {
+    pub fn diplomacy_note(&self, view: &PlayerView) -> String {
+        let round = view.round();
         let m = self.memory.get();
         let enemy = m.enemy.map_or("-".to_string(), |(p, since)| {
             format!("p{} since {since}", p.0)
@@ -417,7 +418,7 @@ impl Ai {
             .filter(|&w| w != self.player)
             .map(|w| {
                 let o = m.opinion(view, self.player, w);
-                let r = diplo_b::regard(view, self.player, w, &scene, &m, round);
+                let r = diplo_b::regard(view, self.player, w, &scene, &m);
                 format!(
                     "p{} friendship {} (feeling {}, regard {}) fear {} strategic {}",
                     w.0, r.friendship, o.friendship, o.hidden, r.fear, r.strategic
@@ -432,7 +433,7 @@ impl Ai {
         )
     }
 
-    pub fn notice(&mut self, view: &PlayerView, round: u32, events: &[Event]) {
+    pub fn notice(&mut self, view: &PlayerView, events: &[Event]) {
         let told: Vec<Event> = events.iter().filter(|e| view.told(e)).cloned().collect();
         let events = &told[..];
         if !self.turn.after.is_empty() {
@@ -448,7 +449,7 @@ impl Ai {
                 }
             }
         }
-        self.memory.put().notice(self.player, view, round, events);
+        self.memory.put().notice(self.player, view, events);
         self.forget_lost_threats(view);
     }
 
@@ -672,8 +673,7 @@ impl Ai {
                 self.order(game, Command::ClearOrders { units }, events);
             }
         }
-        let round = game.round();
-        self.memory.put().look(&game.view(), self.player, round);
+        self.memory.put().look(&game.view(), self.player);
         diplomacy::answer(self, game, events);
         diplo_b_talk::judge_trespass(self, game, events);
         statecraft::run(self, game, events);
@@ -725,7 +725,7 @@ impl Ai {
             return;
         }
         self.refusals.borrow_mut().push(Refusal {
-            turn: game.round(),
+            turn: game.view().round(),
             player: self.player,
             source: format!("{}:{}", at.file, at.line),
             command: what,
@@ -1124,7 +1124,6 @@ mod memory_tests {
         w.set_round(turn);
         ai.notice(
             &PlayerView::new(&w, ai.player),
-            w.round(),
             &[Event::BattleEnded {
                 winner: FOE,
                 loser: ME,
@@ -1169,7 +1168,7 @@ mod send_tests {
         let gone = at(5, 9);
         let mut ai = Ai::new(P0);
         ai.threatened = vec![gone, coast];
-        ai.notice(&PlayerView::new(&w, P0), w.round(), &[]);
+        ai.notice(&PlayerView::new(&w, P0), &[]);
         assert_eq!(ai.threatened, vec![coast]);
     }
 

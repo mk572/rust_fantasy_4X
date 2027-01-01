@@ -106,8 +106,8 @@ never despawned, so score, history and diplomacy can refer to them.
 
 ### 3.9 Saving and replaying
 
-A `SaveFile` (`f4x-master`) holds the versions, the game's state (round, phase), the world `Snapshot`
-(`SAVE_VERSION` 7) and the AI plans (`turn-structure.md` 10.8).
+A `SaveFile` (`f4x-master`) holds the versions, the game's state (phase, order of play), the world `Snapshot`
+(`SAVE_VERSION` 8) and the AI plans (`turn-structure.md` 10.8).
 
 - Entities are listed by kind in `Serial` order; links are creation numbers. Content is written by its
   number. An entry's `id` is only an alias; code naming one definition writes the number with the alias beside
@@ -121,7 +121,7 @@ A `SaveFile` (`f4x-master`) holds the versions, the game's state (round, phase),
 
 ### 3.10 Outside the world
 
-Map layers, fog, content, `Diplomacy`, world events, the battle. Round, turn, game end, reactions, random
+Map layers, fog, content, `Diplomacy`, world events, the battle, the round (moved on by the game). Turn, game end, reactions, random
 numbers, undo and replays belong to the game.
 
 ### 3.11 Reading and writing

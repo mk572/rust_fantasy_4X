@@ -25,7 +25,7 @@ pub enum PassengerFault {
 
 impl World {
     /// A stack with a Wind Walker is left out on purpose (false alarms).
-    pub(crate) fn look_over_passengers(&mut self, player: PlayerId, round: u32) -> Vec<Event> {
+    pub(crate) fn look_over_passengers(&mut self, player: PlayerId) -> Vec<Event> {
         let world: &World = self;
         let mut broken: Vec<(Serial, bool, Option<Vec<PassengerFault>>)> = Vec::new();
         {
@@ -97,13 +97,13 @@ impl World {
                     faults,
                 });
             }
-            self.change_task(player, Change::Unboard { serial }, round);
+            self.change_task(player, Change::Unboard { serial });
             if clear_tag {
                 let change = Change::SetCrossing {
                     serial,
                     crossing: None,
                 };
-                self.change_task(player, change, round);
+                self.change_task(player, change);
             }
         }
         let planned = {
@@ -119,18 +119,13 @@ impl World {
                 tasks.roles.party_of(serial).is_some() && tied_to(&tasks.roles, serial).is_empty()
             };
             if empty {
-                self.change_task(player, Change::ReleaseAny { serial }, round);
+                self.change_task(player, Change::ReleaseAny { serial });
             }
         }
         events
     }
 
-    pub(crate) fn walk_to_boarding(
-        &mut self,
-        player: PlayerId,
-        round: u32,
-        rng: &mut GameRng,
-    ) -> Vec<Event> {
+    pub(crate) fn walk_to_boarding(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let mut events = Vec::new();
         let mut sends: Vec<(Position, Position, Vec<hecs::Entity>)> = Vec::new();
         let mut stay: Vec<hecs::Entity> = Vec::new();
@@ -185,7 +180,7 @@ impl World {
                     break;
                 };
                 let units = waiting.drain(..count).collect();
-                if !self.helper_walk(player, units, tile, round, rng, &mut events) {
+                if !self.helper_walk(player, units, tile, rng, &mut events) {
                     break;
                 }
             }
@@ -216,22 +211,17 @@ impl World {
                 why,
             });
             for serial in serials {
-                self.change_task(player, Change::Unboard { serial }, round);
+                self.change_task(player, Change::Unboard { serial });
             }
         }
         events
     }
 
-    pub(crate) fn sail_voyages(
-        &mut self,
-        player: PlayerId,
-        round: u32,
-        rng: &mut GameRng,
-    ) -> Vec<Event> {
+    pub(crate) fn sail_voyages(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let mut events = Vec::new();
         let all = voyages(&self.player_tasks(player).roles);
         for pickup in all {
-            self.advance_voyage(player, &pickup, round, rng, &mut events);
+            self.advance_voyage(player, &pickup, rng, &mut events);
         }
         events
     }
@@ -243,7 +233,6 @@ impl World {
         group: &[Serial],
         at: Position,
         dest: Position,
-        round: u32,
         rng: &mut GameRng,
         events: &mut Vec<Event>,
     ) -> bool {
@@ -262,14 +251,13 @@ impl World {
         let Some(shore) = shore.filter(|_| !units.is_empty()) else {
             return false;
         };
-        self.helper_walk(player, units, shore, round, rng, events)
+        self.helper_walk(player, units, shore, rng, events)
     }
 
     fn advance_voyage(
         &mut self,
         player: PlayerId,
         pickup: &Pickup,
-        round: u32,
         rng: &mut GameRng,
         events: &mut Vec<Event>,
     ) {
@@ -311,23 +299,16 @@ impl World {
         let everyone = aboard.len() == total;
         if everyone {
             let Some(drop) = drop else {
-                self.give_up_voyage(player, pickup, ship_pos, idle, round, rng, events);
+                self.give_up_voyage(player, pickup, ship_pos, idle, rng, events);
                 return;
             };
             if ship_pos == drop {
                 let in_port = PlayerView::new(self, player).city_at(ship_pos).is_some();
                 let landed = in_port
-                    || self.step_ashore(
-                        player,
-                        &pickup.group,
-                        ship_pos,
-                        pickup.dest,
-                        round,
-                        rng,
-                        events,
-                    ) && !any_at(&PlayerView::new(self, player), &pickup.group, ship_pos);
+                    || self.step_ashore(player, &pickup.group, ship_pos, pickup.dest, rng, events)
+                        && !any_at(&PlayerView::new(self, player), &pickup.group, ship_pos);
                 if landed {
-                    self.end_voyage(player, pickup, round);
+                    self.end_voyage(player, pickup);
                 }
                 return;
             }
@@ -337,13 +318,13 @@ impl World {
                 if in_port {
                     stack.extend(aboard.iter().copied());
                 }
-                let sailed = self.helper_walk(player, stack, drop, round, rng, events);
+                let sailed = self.helper_walk(player, stack, drop, rng, events);
                 if sailed {
                     let change = Change::Depart {
                         ship: pickup.ship,
                         to: drop,
                     };
-                    self.change_task(player, change, round);
+                    self.change_task(player, change);
                 }
             }
             return;
@@ -359,13 +340,13 @@ impl World {
                     on_land.iter().map(|&u| view.serial_of(u)).collect()
                 };
                 for serial in left {
-                    self.change_task(player, Change::Unboard { serial }, round);
+                    self.change_task(player, Change::Unboard { serial });
                 }
                 return;
             }
             on_land.truncate(room.min(free));
             if !on_land.is_empty() {
-                self.helper_walk(player, on_land, pickup.sea, round, rng, events);
+                self.helper_walk(player, on_land, pickup.sea, rng, events);
             }
             return;
         }
@@ -374,20 +355,20 @@ impl World {
             if PlayerView::new(self, player).city_at(ship_pos).is_some() {
                 stack.extend(aboard.iter().copied());
             }
-            self.helper_walk(player, stack, pickup.sea, round, rng, events);
+            self.helper_walk(player, stack, pickup.sea, rng, events);
         }
     }
 
-    fn end_voyage(&mut self, player: PlayerId, pickup: &Pickup, round: u32) {
+    fn end_voyage(&mut self, player: PlayerId, pickup: &Pickup) {
         for &serial in &pickup.group {
             let crossing = None;
-            self.change_task(player, Change::SetCrossing { serial, crossing }, round);
-            self.change_task(player, Change::Unboard { serial }, round);
+            self.change_task(player, Change::SetCrossing { serial, crossing });
+            self.change_task(player, Change::Unboard { serial });
             let role = Role::March;
-            self.change_task(player, Change::Release { serial, role }, round);
+            self.change_task(player, Change::Release { serial, role });
         }
         let serial = pickup.ship;
-        self.change_task(player, Change::ReleaseAny { serial }, round);
+        self.change_task(player, Change::ReleaseAny { serial });
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -397,7 +378,6 @@ impl World {
         pickup: &Pickup,
         ship_pos: Position,
         idle: bool,
-        round: u32,
         rng: &mut GameRng,
         events: &mut Vec<Event>,
     ) {
@@ -409,23 +389,16 @@ impl World {
                     view.my_unit(pickup.ship)
                 };
                 if let Some(ship) = ship {
-                    self.helper_walk(player, vec![ship], pickup.sea, round, rng, events);
+                    self.helper_walk(player, vec![ship], pickup.sea, rng, events);
                 }
             }
             return;
         }
         let landed = in_port
-            || self.step_ashore(
-                player,
-                &pickup.group,
-                ship_pos,
-                pickup.tile,
-                round,
-                rng,
-                events,
-            ) && !any_at(&PlayerView::new(self, player), &pickup.group, ship_pos);
+            || self.step_ashore(player, &pickup.group, ship_pos, pickup.tile, rng, events)
+                && !any_at(&PlayerView::new(self, player), &pickup.group, ship_pos);
         if landed {
-            self.end_voyage(player, pickup, round);
+            self.end_voyage(player, pickup);
         }
     }
 

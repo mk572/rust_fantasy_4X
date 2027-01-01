@@ -574,17 +574,17 @@ pub fn game(
         phases[usize::from(players)] += times.neutrals;
         phases[usize::from(players) + 1] += times.rest();
         for (player, events) in &turns {
-            tally.record(&game, game.round(), Some(*player), events);
+            tally.record(&game, Some(*player), events);
         }
-        tally.record(&game, game.round(), None, &rest);
-        tally.sample_mana(&game, game.round());
+        tally.record(&game, None, &rest);
+        tally.sample_mana(&game);
         watch.observe(&game);
         if game.in_battle() {
             open_rounds += 1;
             first_open.get_or_insert(game.round());
         }
         if game.round() <= opts.trace && opts.trace > 0 {
-            trace_turn(&game, game.round(), &ais, &turns, &rest);
+            trace_turn(&game, &ais, &turns, &rest);
         }
         if let Some(out) = refused_out
             .lock()
@@ -631,7 +631,7 @@ pub fn game(
                 .iter_mut()
                 .for_each(|d| *d = std::time::Duration::ZERO);
             if opts.detail {
-                for line in detail_lines(&game, game.round(), &ais) {
+                for line in detail_lines(&game, &ais) {
                     println!("    {line}");
                 }
             }
@@ -889,7 +889,7 @@ pub fn game(
         .player_ids()
         .into_iter()
         .filter(|&p| game.is_wizard(p))
-        .map(|p| (p, Standing::of(&game, p, game.round())))
+        .map(|p| (p, Standing::of(&game, p)))
         .collect();
     Ok(GameResult {
         over: game.game_over(),
@@ -980,11 +980,11 @@ fn save_snapshot(game: &Game, plans: f4x_master::Plans, dir: Option<&Path>) -> R
 
 fn trace_turn(
     world: &World,
-    round: u32,
     ais: &[Box<dyn Contestant>],
     turns: &[(PlayerId, Vec<f4x_core::world::Event>)],
     rest: &[f4x_core::world::Event],
 ) {
+    let round = world.round();
     for ai in ais {
         println!("  [t{}] ai {} {}", round, ai.player().0, ai.describe(world));
     }
@@ -1515,7 +1515,7 @@ pub(crate) fn status(world: &World) -> String {
         .join(", ")
 }
 
-fn detail_lines(world: &World, round: u32, ais: &[Box<dyn Contestant>]) -> Vec<String> {
+fn detail_lines(world: &World, ais: &[Box<dyn Contestant>]) -> Vec<String> {
     let mut out = Vec::new();
     for id in world
         .player_ids()
@@ -1560,7 +1560,7 @@ fn detail_lines(world: &World, round: u32, ais: &[Box<dyn Contestant>]) -> Vec<S
                 .map_or(String::new(), |a| a.describe(world))
         ));
         if let Some(a) = ais.iter().find(|a| a.player() == id) {
-            let note = a.diplomacy_note(world, round);
+            let note = a.diplomacy_note(world);
             if !note.is_empty() {
                 out.push(format!("  p{}: {note}", id.0));
             }

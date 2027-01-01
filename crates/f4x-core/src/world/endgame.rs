@@ -85,7 +85,8 @@ impl World {
             .collect()
     }
 
-    pub fn score(&self, player: PlayerId, round: u32) -> Score {
+    pub fn score(&self, player: PlayerId) -> Score {
+        let round = self.round();
         if !self.has_player(player) {
             return Score::default();
         }

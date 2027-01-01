@@ -1286,8 +1286,8 @@ pub(crate) fn arming_share(view: &PlayerView, units: usize) -> f32 {
     best
 }
 
-pub(crate) fn mana_goal(view: &PlayerView, blocked: &[Plane], round: u32) -> i32 {
-    if !has_battle_spell(view) || crate::phase::phase(view, round) == crate::phase::Phase::Build {
+pub(crate) fn mana_goal(view: &PlayerView, blocked: &[Plane]) -> i32 {
+    if !has_battle_spell(view) || crate::phase::phase(view) == crate::phase::Phase::Build {
         return 0;
     }
     let fighters: Vec<_> = view
@@ -1443,18 +1443,18 @@ mod tests {
         crate::testworld::spawn_tower_looking(&mut w, at(33, 9), true, Some(looks))?;
         w.reveal_map(P0);
         assert_eq!(
-            mana_goal(&PlayerView::new(&w, P0), &[], w.round()),
+            mana_goal(&PlayerView::new(&w, P0), &[]),
             0,
             "no battle spell"
         );
         learn_a_battle_spell(&mut w)?;
-        let goal = mana_goal(&PlayerView::new(&w, P0), &[], w.round());
+        let goal = mana_goal(&PlayerView::new(&w, P0), &[]);
         assert!(
             goal > 0,
             "one soldier is short of a tower's guess of guards"
         );
         spawn(&mut w, P0, at(10, 6), 113 /* high_men_paladins */, 4);
-        assert!(mana_goal(&PlayerView::new(&w, P0), &[], w.round()) < goal);
+        assert!(mana_goal(&PlayerView::new(&w, P0), &[]) < goal);
         Ok(())
     }
 

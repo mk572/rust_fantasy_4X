@@ -257,7 +257,8 @@ impl UnitView<'_> {
 }
 
 impl World {
-    pub(crate) fn grow_waiting_heroes(&mut self, player: PlayerId, turn: u32, rng: &mut GameRng) {
+    pub(crate) fn grow_waiting_heroes(&mut self, player: PlayerId, rng: &mut GameRng) {
+        let turn = self.turn_progress();
         let Some(growth) = self.wizard(player).and_then(|w| {
             w.retorts()
                 .iter()

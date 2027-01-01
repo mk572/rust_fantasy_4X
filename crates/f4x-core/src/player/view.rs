@@ -149,6 +149,10 @@ impl<'a> PlayerView<'a> {
         found
     }
 
+    pub fn round(&self) -> u32 {
+        self.world.round()
+    }
+
     pub fn mastery_open(&self) -> bool {
         self.world.mastery_open_to(self.me)
     }

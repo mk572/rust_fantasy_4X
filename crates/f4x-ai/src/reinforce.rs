@@ -38,7 +38,7 @@ pub fn run(ai: &mut Ai, game: &mut Seat, threatened: &[(Position, f32)], events:
                     .chain(&coming)
                     .map(|&u| unit_strength(&view, u))
                     .sum();
-                let peace = crate::garrison::wanted_strength(&view, city, game.round()) - held;
+                let peace = crate::garrison::wanted_strength(&view, city) - held;
                 let danger = threatened
                     .iter()
                     .find(|&&(p, _)| p == city)

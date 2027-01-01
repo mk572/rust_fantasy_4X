@@ -66,7 +66,6 @@ impl World {
         &mut self,
         units: &[hecs::Entity],
         door: Option<Position>,
-        round: u32,
         rng: &mut GameRng,
     ) -> Vec<Event> {
         let bad = || vec![Event::Rejected(Rejection::Move(MoveError::BadSelection))];
@@ -82,7 +81,7 @@ impl World {
             return bad();
         };
         if takes_doors(role) {
-            self.travel_step(owner, units, to, door, round, rng)
+            self.travel_step(owner, units, to, door, rng)
         } else if self.units().unit_position(lead) == Some(to) {
             Vec::new()
         } else {
@@ -96,7 +95,6 @@ impl World {
         units: &[hecs::Entity],
         to: Position,
         door: Option<Position>,
-        round: u32,
         rng: &mut GameRng,
     ) -> Vec<Event> {
         let step = {
@@ -115,7 +113,7 @@ impl World {
                 if others + units.len() > self.max_tile() {
                     return vec![Event::Rejected(Rejection::Move(MoveError::StackFull))];
                 }
-                self.execute_command(step.command(units.to_vec()), round, rng)
+                self.execute_command(step.command(units.to_vec()), rng)
             }
             Err(_) => vec![Event::Rejected(Rejection::NoPath(
                 self.why_no_path_for(units, to),
@@ -127,11 +125,10 @@ impl World {
         &mut self,
         player: PlayerId,
         order: Command,
-        round: u32,
         rng: &mut GameRng,
         events: &mut Vec<Event>,
     ) -> bool {
-        let out = self.execute_command(order.clone(), round, rng);
+        let out = self.execute_command(order.clone(), rng);
         let why = out.iter().find_map(|e| match e {
             Event::Rejected(why) => Some(*why),
             _ => None,
@@ -156,12 +153,11 @@ impl World {
         player: PlayerId,
         units: Vec<hecs::Entity>,
         to: Position,
-        round: u32,
         rng: &mut GameRng,
         events: &mut Vec<Event>,
     ) -> bool {
         let walk = Command::GoTo { units, to };
-        self.helper_order(player, walk, round, rng, events)
+        self.helper_order(player, walk, rng, events)
     }
 
     pub(crate) fn check_tasks(
@@ -169,7 +165,6 @@ impl World {
         player: PlayerId,
         check: &Check,
         door: Option<Position>,
-        round: u32,
         rng: &mut GameRng,
     ) -> Vec<Event> {
         let mut events = Vec::new();
@@ -177,8 +172,8 @@ impl World {
             Check::Missions { unfit_sites } => {
                 let (mut given_up, lost) = self.look_over_missions(player, unfit_sites);
                 for (unit, role) in lost {
-                    self.shift_by_itself(player, unit, round, rng, &mut events);
-                    if self.send_on(unit, role, door, round, rng, &mut events) {
+                    self.shift_by_itself(player, unit, rng, &mut events);
+                    if self.send_on(unit, role, door, rng, &mut events) {
                         continue;
                     }
                     given_up.push((unit, role));
@@ -186,7 +181,7 @@ impl World {
                 let mut stopped = Vec::new();
                 for (unit, role) in given_up {
                     let serial = self.units().serial_of(unit);
-                    self.change_task(player, Change::Release { serial, role }, round);
+                    self.change_task(player, Change::Release { serial, role });
                     stopped.push(unit);
                 }
                 for unit in stopped {
@@ -195,18 +190,19 @@ impl World {
             }
             Check::Escorts => {
                 for unit in self.escorts_behind(player) {
-                    self.send_on(unit, Role::Escort, door, round, rng, &mut events);
+                    self.send_on(unit, Role::Escort, door, rng, &mut events);
                 }
             }
-            Check::Passengers => events = self.look_over_passengers(player, round),
-            Check::Boarding => events = self.walk_to_boarding(player, round, rng),
-            Check::Voyages => events = self.sail_voyages(player, round, rng),
-            Check::Bridges => events = self.keep_bridges(player, round, rng),
+            Check::Passengers => events = self.look_over_passengers(player),
+            Check::Boarding => events = self.walk_to_boarding(player, rng),
+            Check::Voyages => events = self.sail_voyages(player, rng),
+            Check::Bridges => events = self.keep_bridges(player, rng),
         }
         events
     }
 
-    pub(crate) fn change_task(&mut self, player: PlayerId, change: Change, round: u32) {
+    pub(crate) fn change_task(&mut self, player: PlayerId, change: Change) {
+        let round = self.round();
         if let Some(owner) = self.player_entity(player) {
             crate::unit::ledger::change_tasks(&self.ecs, owner, change, round);
         }
@@ -307,7 +303,6 @@ impl World {
         &mut self,
         player: PlayerId,
         unit: hecs::Entity,
-        round: u32,
         rng: &mut GameRng,
         events: &mut Vec<Event>,
     ) {
@@ -323,7 +318,7 @@ impl World {
         };
         if shifts {
             let command = crate::world::Command::ShiftPlane { units: vec![unit] };
-            let out = self.execute_command(command, round, rng);
+            let out = self.execute_command(command, rng);
             events.extend(out.into_iter().filter(|e| !matches!(e, Event::Rejected(_))));
         }
     }
@@ -333,7 +328,6 @@ impl World {
         unit: hecs::Entity,
         role: Role,
         door: Option<Position>,
-        round: u32,
         rng: &mut GameRng,
         events: &mut Vec<Event>,
     ) -> bool {
@@ -343,7 +337,7 @@ impl World {
             return false;
         };
         let out = if takes_doors(role) {
-            self.travel_step(owner, &[unit], target, door, round, rng)
+            self.travel_step(owner, &[unit], target, door, rng)
         } else {
             self.go_to(&[unit], target, rng)
         };
@@ -379,7 +373,7 @@ impl World {
             serial,
             crossing: Some(crossing),
         };
-        self.change_task(owner, change, round);
+        self.change_task(owner, change);
         true
     }
 }

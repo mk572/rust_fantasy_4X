@@ -151,7 +151,8 @@ fn force_for(
     Some(force)
 }
 
-fn next(ai: &Ai, view: &PlayerView, travel: &Travel, round: u32) -> Option<Siege> {
+fn next(ai: &Ai, view: &PlayerView, travel: &Travel) -> Option<Siege> {
+    let round = view.round();
     let levers = view.levers();
     let free = crate::dispatch::soldiers(view, |roles, s| roles.is_free(s));
     let every_front = levers.attack.most_fronts * levers.attack.front_soldiers;
@@ -187,7 +188,8 @@ fn next(ai: &Ai, view: &PlayerView, travel: &Travel, round: u32) -> Option<Siege
 }
 
 /// Whether the siege of this site attacks now, one stack after another.
-pub(crate) fn storms(ai: &mut Ai, view: &PlayerView, site: Position, round: u32) -> bool {
+pub(crate) fn storms(ai: &mut Ai, view: &PlayerView, site: Position) -> bool {
+    let round = view.round();
     let Some(siege) = ai.siege.filter(|s| s.site == site) else {
         return false;
     };
@@ -224,10 +226,10 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let travel = Travel::of(&game.view(), ai.crossing);
     if ai.siege.is_none() {
         let view = game.view();
-        if crate::phase::phase(&view, game.round()) == crate::phase::Phase::Build {
+        if crate::phase::phase(&view) == crate::phase::Phase::Build {
             return;
         }
-        ai.siege = next(ai, &view, &travel, game.round());
+        ai.siege = next(ai, &view, &travel);
     }
     let Some(siege) = ai.siege else {
         return;
@@ -235,8 +237,8 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let site = siege.site;
     let force = {
         let view = game.view();
-        let late =
-            game.round().saturating_sub(siege.since) > view.levers().planning.plan_timeout_turns;
+        let late = game.view().round().saturating_sub(siege.since)
+            > view.levers().planning.plan_timeout_turns;
         let held = members(&view, site);
         let free = crate::dispatch::soldiers(&view, |roles, s| roles.is_free(s));
         (live(&view, site) && !late)

@@ -13,7 +13,6 @@ use f4x_battle::Side;
 use f4x_core::map::{Grid, Map, Plane, Position};
 use f4x_core::player::PlayerId;
 use f4x_core::world::rng::GameRng;
-use f4x_core::world::FIRST_ROUND;
 use f4x_core::world::{Command, World};
 use f4x_def::content::Content;
 
@@ -201,7 +200,6 @@ pub fn make_battle(
                 race: Some(race),
                 population: 8,
             },
-            FIRST_ROUND,
             &mut rng,
         );
     }
@@ -234,7 +232,6 @@ pub fn make_battle(
             attackers,
             defenders,
         },
-        FIRST_ROUND,
         &mut rng,
     );
     let mut b = slot

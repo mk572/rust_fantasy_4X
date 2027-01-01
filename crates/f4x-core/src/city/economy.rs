@@ -2963,7 +2963,7 @@ impl World {
                 self.settings.rules.min_city_distance.into(),
             )
             .with_miners_half_ore(self.settings.rules.miners_guild_half_ore)
-            .with_round(self.tally.round)
+            .with_round(self.round())
     }
 
     pub fn city_economy_supposing(

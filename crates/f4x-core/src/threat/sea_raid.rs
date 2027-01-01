@@ -30,7 +30,8 @@ impl World {
             && rng.roll(100) <= self.content.rules.config.threat.sea_raid.chance_percent
     }
 
-    pub(super) fn make_sea_raid(&mut self, round: u32, rng: &mut GameRng) -> Option<Vec<Event>> {
+    pub(super) fn make_sea_raid(&mut self, rng: &mut GameRng) -> Option<Vec<Event>> {
+        let round = self.turn_progress();
         let plane = if rng.roll(2) == 1 {
             Plane::Arcanus
         } else {
@@ -38,8 +39,8 @@ impl World {
         };
         let race = self.sea_raid_race(plane, rng)?;
         let landing = self.sea_raid_landing(plane, rng)?;
-        let (fighters, settler) = self.sea_raid_troops(race, round, rng)?;
-        let ship = self.sea_raid_ship(round)?;
+        let (fighters, settler) = self.sea_raid_troops(race, rng)?;
+        let ship = self.sea_raid_ship()?;
         let owner = self.race_player(race);
         let ship = self.spawn_unit(owner, landing.sea, ship);
         self.put(ship, Unpaid);
@@ -90,7 +91,8 @@ impl World {
         None
     }
 
-    fn sea_raid_ship(&self, round: u32) -> Option<UnitId> {
+    fn sea_raid_ship(&self) -> Option<UnitId> {
+        let round = self.turn_progress();
         let rules = &self.content.rules;
         rules
             .config
@@ -105,9 +107,9 @@ impl World {
     fn sea_raid_troops(
         &mut self,
         race: RaceId,
-        round: u32,
         rng: &mut GameRng,
     ) -> Option<(Vec<UnitId>, UnitId)> {
+        let round = self.turn_progress();
         let rules = &self.content.rules;
         let mut fighters: Vec<(u32, UnitId)> = Vec::new();
         let mut settler = None;

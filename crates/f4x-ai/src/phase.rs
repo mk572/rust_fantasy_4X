@@ -36,18 +36,20 @@ pub fn goal(view: &PlayerView) -> Goal {
     }
 }
 
-pub fn boldness(view: &PlayerView, round: u32) -> f32 {
+pub fn boldness(view: &PlayerView) -> f32 {
+    let round = view.round();
     let k = view.levers().planning;
     let span = k.late_turn.saturating_sub(k.early_turn).max(1) as f32;
     (round.saturating_sub(k.early_turn) as f32 / span).clamp(0.0, 1.0)
 }
 
-pub fn attack_force(view: &PlayerView, round: u32) -> f32 {
-    let cut = view.levers().planning.late_force_cut * boldness(view, round);
+pub fn attack_force(view: &PlayerView) -> f32 {
+    let cut = view.levers().planning.late_force_cut * boldness(view);
     view.levers().attack.attack_force * (1.0 - cut)
 }
 
-pub fn phase(view: &PlayerView, round: u32) -> Phase {
+pub fn phase(view: &PlayerView) -> Phase {
+    let round = view.round();
     let wanted = crate::objective::traits(view).cities_wanted;
     let cities = view.my_cities().len();
     let turn = round;
@@ -63,7 +65,7 @@ pub fn phase(view: &PlayerView, round: u32) -> Phase {
     }
 }
 
-pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
+pub fn width(view: &PlayerView, room_for_city: bool) -> f32 {
     let k = &view.levers().width;
     let mut w: f32 = k.start;
     if let Some(m) = view.wizard() {
@@ -101,7 +103,7 @@ pub fn width(view: &PlayerView, room_for_city: bool, round: u32) -> f32 {
         w += k.wide_book * books(&k.wide_realms) as f32;
         w -= k.tall_book * books(&k.tall_realms) as f32;
     }
-    w += match phase(view, round) {
+    w += match phase(view) {
         Phase::Build => k.phase_build,
         Phase::Secure => 0.0,
         Phase::Win if mastery_under_way(view) => -k.phase_mastery,
@@ -139,14 +141,14 @@ mod tests {
     #[test]
     fn a_new_wizard_with_one_city_is_building_up() -> Result<(), Box<dyn std::error::Error>> {
         let w = fresh_game()?;
-        assert_eq!(phase(&PlayerView::new(&w, P1), w.round()), Phase::Build);
+        assert_eq!(phase(&PlayerView::new(&w, P1)), Phase::Build);
         Ok(())
     }
 
     #[test]
     fn a_new_wizard_with_room_to_settle_leans_wide() -> Result<(), Box<dyn std::error::Error>> {
         let w = fresh_game()?;
-        let value = width(&PlayerView::new(&w, P1), true, w.round());
+        let value = width(&PlayerView::new(&w, P1), true);
         assert!(value > 0.5, "build phase and room: {value}");
         assert!((0.0..=1.0).contains(&value));
         Ok(())
@@ -156,7 +158,7 @@ mod tests {
     fn a_wizard_with_no_site_left_leans_less_wide() -> Result<(), Box<dyn std::error::Error>> {
         let w = fresh_game()?;
         let view = PlayerView::new(&w, P1);
-        assert!(width(&view, false, w.round()) < width(&view, true, w.round()));
+        assert!(width(&view, false) < width(&view, true));
         Ok(())
     }
 
@@ -164,7 +166,7 @@ mod tests {
     fn a_wizard_about_to_win_with_the_spell_of_mastery_leans_tall(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let mut w = fresh_game()?;
-        let before = width(&PlayerView::new(&w, P1), true, w.round());
+        let before = width(&PlayerView::new(&w, P1), true);
         let mastery = w
             .content()
             .rules
@@ -174,7 +176,7 @@ mod tests {
             .map(|(id, _)| id)
             .ok_or("a spell of mastery")?;
         w.cheat_learn_spell(P1, mastery);
-        assert!(width(&PlayerView::new(&w, P1), true, w.round()) < before);
+        assert!(width(&PlayerView::new(&w, P1), true) < before);
         Ok(())
     }
 
@@ -182,9 +184,9 @@ mod tests {
     fn a_late_turn_is_the_winning_phase() -> Result<(), Box<dyn std::error::Error>> {
         let mut w = fresh_game()?;
         w.set_round(crate::testworld::levers().planning.late_turn);
-        assert_eq!(phase(&PlayerView::new(&w, P1), w.round()), Phase::Win);
+        assert_eq!(phase(&PlayerView::new(&w, P1)), Phase::Win);
         w.set_round(crate::testworld::levers().planning.early_turn);
-        assert_eq!(phase(&PlayerView::new(&w, P1), w.round()), Phase::Secure);
+        assert_eq!(phase(&PlayerView::new(&w, P1)), Phase::Secure);
         Ok(())
     }
 
@@ -200,7 +202,7 @@ mod tests {
             .map(|(id, _)| id)
             .ok_or("a spell of mastery")?;
         w.cheat_learn_spell(P1, mastery);
-        assert_eq!(phase(&PlayerView::new(&w, P1), w.round()), Phase::Win);
+        assert_eq!(phase(&PlayerView::new(&w, P1)), Phase::Win);
         Ok(())
     }
 

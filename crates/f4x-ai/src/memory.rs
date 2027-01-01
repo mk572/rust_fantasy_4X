@@ -202,12 +202,13 @@ impl Memory {
         self.dealing(with).offered = turn;
     }
 
-    pub(crate) fn notice(&mut self, me: PlayerId, view: &PlayerView, round: u32, events: &[Event]) {
+    pub(crate) fn notice(&mut self, me: PlayerId, view: &PlayerView, events: &[Event]) {
+        let round = view.round();
         let known =
             |p: PlayerId| p != me && (view.is_wizard(p) || view.race_of_player(p).is_some());
         let k = view.levers().diplomacy_b;
         for event in events {
-            self.feel(view, me, event, round);
+            self.feel(view, me, event);
             let act = match *event {
                 Event::CityRazed { player, .. } => Some((player, Ruth::Razed)),
                 Event::Diplomacy(DiplomacyEvent::WarDeclared { attacker, .. }) => {
@@ -407,7 +408,6 @@ mod tests {
         m.notice(
             ME,
             &PlayerView::new(&at_turn(10), ME),
-            10,
             &[
                 Event::BattleEnded {
                     winner: ME,
@@ -457,7 +457,6 @@ mod tests {
         m.notice(
             ME,
             &PlayerView::new(&at_turn(3), ME),
-            3,
             &[Event::BattleEnded {
                 winner: FOE,
                 loser: THIRD,
@@ -474,7 +473,6 @@ mod tests {
         mine.put().notice(
             ME,
             &PlayerView::new(&at_turn(5), ME),
-            5,
             &[Event::BattleEnded {
                 winner: ME,
                 loser: FOE,

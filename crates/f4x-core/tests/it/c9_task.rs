@@ -60,7 +60,7 @@ fn each_change_is_kept_for_the_player_and_saved_with_the_game(
         let (_, gathering) = create(&mut w, p);
         let at = w.units().unit_position(scout).expect("a square");
         let moves = w.units().unit_moves_left(scout);
-        w.round = 3;
+        w.set_round(3);
         for c in changes_for(scout_serial, gathering, at) {
             assert_eq!(change(&mut w, p, c), Vec::new(), "{name}");
         }
@@ -101,7 +101,7 @@ fn a_task_is_dated_with_the_round_of_the_command() {
             let a = tasks.roles.get(serial).expect("an entry");
             (a.since, a.planned)
         };
-        w.round = 4;
+        w.set_round(4);
         let claim = Change::Claim {
             serial,
             role: Role::Scout,
@@ -109,7 +109,7 @@ fn a_task_is_dated_with_the_round_of_the_command() {
         };
         change(&mut w, p, claim);
         assert_eq!(held(&w), (4, 4), "{name}");
-        w.round = 9;
+        w.set_round(9);
         let target = Change::SetTarget {
             serial,
             role: Role::Scout,
@@ -117,10 +117,10 @@ fn a_task_is_dated_with_the_round_of_the_command() {
         };
         change(&mut w, p, target);
         assert_eq!(held(&w), (4, 9), "{name}");
-        w.round = 12;
+        w.set_round(12);
         change(&mut w, p, Change::RestartPlan { serial });
         assert_eq!(held(&w), (4, 12), "{name}");
-        w.round = 15;
+        w.set_round(15);
         change(&mut w, p, Change::ReleaseAny { serial });
         assert_eq!(held(&w), (15, 15), "{name}");
     }
@@ -147,7 +147,7 @@ fn base_roles_are_written_for_the_units_without_a_task() {
             .map(|s| (s, Role::Garrison, Some(at)))
             .to_vec();
         for round in [5, 6] {
-            w.round = round;
+            w.set_round(round);
             let command = Change::SetBases {
                 bases: bases.clone(),
             };

@@ -47,9 +47,9 @@ pub(crate) fn worth_crossing(view: &PlayerView, tower: Position) -> bool {
     view.unexplored_near(across(tower), sight) > 0
 }
 
-fn blind_across(view: &PlayerView, tower: Position, round: u32) -> bool {
+fn blind_across(view: &PlayerView, tower: Position) -> bool {
     let far = across(tower).plane;
-    crate::phase::phase(view, round) != crate::phase::Phase::Build
+    crate::phase::phase(view) != crate::phase::Phase::Build
         && !view
             .my_units()
             .into_iter()
@@ -62,7 +62,7 @@ pub fn scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     ai.write(game).tidy_musters();
     let (scouts, wanted) = {
         let view = game.view();
-        let building = crate::phase::phase(&view, game.round()) == crate::phase::Phase::Build;
+        let building = crate::phase::phase(&view) == crate::phase::Phase::Build;
         (
             search_scouts(ai, &view),
             wanted_now(&view, view.my_cities().len(), building),
@@ -602,7 +602,7 @@ fn planar_scout(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 !intact
                     && !ai.bad_scout_targets.contains(&p)
                     && view.hostile_at(p).is_none()
-                    && (worth_crossing(&view, p) || blind_across(&view, p, game.round()))
+                    && (worth_crossing(&view, p) || blind_across(&view, p))
             })
             .map(|(p, _)| p)
             .min_by_key(|&p| (p.plane as u8, p.y, p.x))
@@ -1529,19 +1529,19 @@ mod tests {
         let mut w = game(COAST_CITY, 8 /* high_men */);
         spawn_tower(&mut w, at(4, 4), false)?;
         let tower = at(4, 4);
-        assert!(!blind_across(&PlayerView::new(&w, P0), tower, w.round()));
+        assert!(!blind_across(&PlayerView::new(&w, P0), tower));
         w.set_round(400);
-        assert!(blind_across(&PlayerView::new(&w, P0), tower, w.round()));
+        assert!(blind_across(&PlayerView::new(&w, P0), tower));
         let far = Position {
             plane: f4x_core::map::Plane::Myrror,
             ..tower
         };
         let scout = spawn(&mut w, P0, far, 113 /* high_men_paladins */, 1);
-        assert!(!blind_across(&PlayerView::new(&w, P0), tower, w.round()));
+        assert!(!blind_across(&PlayerView::new(&w, P0), tower));
         w.cheat_remove_unit(scout[0]);
-        assert!(blind_across(&PlayerView::new(&w, P0), tower, w.round()));
+        assert!(blind_across(&PlayerView::new(&w, P0), tower));
         w.reveal_map(P0);
-        assert!(!blind_across(&PlayerView::new(&w, P0), tower, w.round()));
+        assert!(!blind_across(&PlayerView::new(&w, P0), tower));
         Ok(())
     }
 }

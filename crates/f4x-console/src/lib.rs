@@ -317,9 +317,8 @@ impl Ctx<'_> {
     }
 
     pub fn cheat(&mut self, command: Command) -> Result<(), ConsoleError> {
-        let round = self.game.round();
         let (world, rng) = self.game.world_and_rng();
-        let events = world.apply(command, round, rng);
+        let events = world.apply(command, rng);
         let mut refused = None;
         for e in &events {
             if let Event::Rejected(why) = e {
@@ -346,9 +345,8 @@ impl Ctx<'_> {
             };
             let mut events = self.game.apply(sender, cmd.clone());
             if self.overriding() && events == [Event::Rejected(Rejection::NotYourTurn)] {
-                let round = self.game.round();
                 let (world, rng) = self.game.world_and_rng();
-                events = world.apply(cmd, round, rng);
+                events = world.apply(cmd, rng);
             }
             for e in &events {
                 match e {

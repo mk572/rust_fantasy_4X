@@ -167,20 +167,19 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let (free_sites, room) = {
         let view = game.view();
         let taken = view.tasks().roles.targets(crate::roles::Role::Settle);
-        let list = ai.sites.refreshed(&view, game.round());
+        let list = ai.sites.refreshed(&view);
         (
             crate::city_site::free_sites(list, &taken, &view),
             !list.is_empty(),
         )
     };
-    let wide = crate::phase::width(&game.view(), room, game.round());
+    let wide = crate::phase::width(&game.view(), room);
     let war_force = ai.campaign.map(|target| {
         let view = game.view();
-        let strength =
-            crate::war_plan::strength_wanted(&view, &ai.city_memory, game.round(), target);
+        let strength = crate::war_plan::strength_wanted(&view, &ai.city_memory, target);
         crate::war_plan::units_for(&view, strength)
     });
-    let empire = Empire::of(&game.view(), game.round());
+    let empire = Empire::of(&game.view());
     let roster = Roster::of(&game.view());
     let scouts = {
         let view = game.view();
@@ -188,7 +187,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     };
     let scout_city = (scouts < crate::scout::wanted_now(&game.view(), mine.len(), true)
         && roster.idle_fighters == 0
-        && crate::phase::phase(&game.view(), game.round()) == crate::phase::Phase::Build)
+        && crate::phase::phase(&game.view()) == crate::phase::Phase::Build)
         .then(|| {
             let view = game.view();
             mine.iter()
@@ -203,10 +202,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         .flatten();
     let (elite, forges) = {
         let view = game.view();
-        (
-            crate::forge::active(&view, game.round()),
-            crate::forge::forges(&view, game.round()),
-        )
+        (crate::forge::active(&view), crate::forge::forges(&view))
     };
     game.kept_budget(|game| {
         let mut queued_food = {
@@ -349,7 +345,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                             builder::Need {
                                 net_gold: empire.net,
                                 rival_near,
-                                garrison_cap: quiet_cap(&view, pos, game.round()),
+                                garrison_cap: quiet_cap(&view, pos),
                                 weak: crate::garrison::is_weak(&view, pos),
                                 settler_first: empire.cities <= 1,
                                 spare_food: empire.spare_food - queued_food,
@@ -375,8 +371,8 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     spend_gold(ai, game, events);
 }
 
-fn quiet_cap(view: &PlayerView, pos: Position, round: u32) -> u32 {
-    let share = crate::garrison::wanted_share(view, pos, round);
+fn quiet_cap(view: &PlayerView, pos: Position) -> u32 {
+    let share = crate::garrison::wanted_share(view, pos);
     if share < crate::view::garrison_wanted(view, pos) as f32 {
         share.ceil() as u32
     } else {
@@ -404,7 +400,6 @@ fn rescue_port(view: &PlayerView) -> Option<Position> {
 }
 
 struct Empire {
-    round: u32,
     gold: i32,
     net: HalfInt,
     poor_gold: i32,
@@ -418,12 +413,11 @@ struct Empire {
 }
 
 impl Empire {
-    fn of(view: &PlayerView, round: u32) -> Empire {
+    fn of(view: &PlayerView) -> Empire {
         let gold = view.treasury().gold.floor();
         let budget = view.budget();
         let my_cities = view.my_cities();
         Empire {
-            round,
             gold,
             net: budget.net_gold() + (gold / view.levers().economy.gold_spread_turns).max(0),
             poor_gold: view.levers().economy.poor_gold,
@@ -436,7 +430,7 @@ impl Empire {
             cities: my_cities.len(),
             home_guard: my_cities
                 .iter()
-                .map(|&(_, p)| crate::garrison::wanted_share(view, p, round))
+                .map(|&(_, p)| crate::garrison::wanted_share(view, p))
                 .sum::<f32>()
                 .ceil() as usize,
             traits: crate::objective::traits(view),
@@ -468,7 +462,6 @@ fn plan_for(
     } = pressure;
     let broke = empire.broke();
     let Empire {
-        round,
         gold,
         net: _,
         poor_gold: _,
@@ -496,7 +489,7 @@ fn plan_for(
     let army_short = if threatened {
         true
     } else if roster.idle_army(levers.idle_surplus)
-        || crate::phase::phase(view, round) == crate::phase::Phase::Build
+        || crate::phase::phase(view) == crate::phase::Phase::Build
     {
         false
     } else {
@@ -567,7 +560,7 @@ fn plan_for(
         min_settler_pop: levers.settler_size,
         event_prompt: false,
         eager_settlers: true,
-        elite_units: crate::phase::phase(view, round) == crate::phase::Phase::Win,
+        elite_units: crate::phase::phase(view) == crate::phase::Phase::Win,
     }
 }
 
@@ -665,7 +658,7 @@ mod tests {
     fn plan_of(w: &Game, ai: &Ai, city: hecs::Entity) -> Result<BuildPlan, &'static str> {
         let view = PlayerView::new(w, P0);
         let pos = w.city_position(city).ok_or("the city has a position")?;
-        let empire = Empire::of(&view, w.round());
+        let empire = Empire::of(&view);
         let mut planned = settlers_alive(&view);
         Ok(plan_for(
             &view,
@@ -684,7 +677,7 @@ mod tests {
                     &ai.tasks(w).roles.targets(crate::roles::Role::Settle),
                     &view,
                 ),
-                wide: crate::phase::width(&view, crate::city_site::has_sites(&view), w.round()),
+                wide: crate::phase::width(&view, crate::city_site::has_sites(&view)),
             },
         ))
     }
@@ -992,7 +985,7 @@ mod tests {
         let city = capital(&w)?;
         let view = PlayerView::new(&w, P0);
         let pos = w.city_position(city).ok_or("the city has a position")?;
-        let mut empire = Empire::of(&view, w.round());
+        let mut empire = Empire::of(&view);
         empire.traits.cities_wanted = 0;
         let plan_with = |planned: usize| {
             let mut planned = planned;
@@ -1026,7 +1019,7 @@ mod tests {
         let city = capital(&w)?;
         let view = PlayerView::new(&w, P0);
         let pos = w.city_position(city).ok_or("the city has a position")?;
-        let mut empire = Empire::of(&view, w.round());
+        let mut empire = Empire::of(&view);
         empire.traits.cities_wanted = 0;
         let mut planned = planned;
         Ok(plan_for(

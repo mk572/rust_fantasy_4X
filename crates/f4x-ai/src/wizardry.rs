@@ -372,7 +372,7 @@ fn mana_before(levers: &StrategyAiRules, cost: i32) -> i32 {
     cost * levers.magic.mana_wanted_percent / 100
 }
 
-fn mana_wanted(view: &PlayerView, blocked: &[f4x_core::map::Plane], round: u32) -> i32 {
+fn mana_wanted(view: &PlayerView, blocked: &[f4x_core::map::Plane]) -> i32 {
     let Some(magic) = view.wizard() else {
         return 0;
     };
@@ -394,7 +394,7 @@ fn mana_wanted(view: &PlayerView, blocked: &[f4x_core::map::Plane], round: u32) 
         .casting()
         .filter(|c| kind(&view.content().rules, view.spell(c.spell)) == Kind::Mastery)
         .map_or(0, |c| c.remaining.max(0));
-    summon + crate::spellhelper::mana_goal(view, blocked, round) + mastery
+    summon + crate::spellhelper::mana_goal(view, blocked) + mastery
 }
 
 fn alchemy(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
@@ -403,8 +403,7 @@ fn alchemy(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         if view.wizard().is_none() {
             return;
         }
-        let short =
-            mana_wanted(&view, &ai.tower_blocked, game.round()) - view.treasury().mana.floor();
+        let short = mana_wanted(&view, &ai.tower_blocked) - view.treasury().mana.floor();
         let spare = view.treasury().gold.floor() - view.levers().magic.gold_kept;
         let percent = view.alchemy_percent().max(1);
         (short * 100 / percent).min(spare)
@@ -489,14 +488,14 @@ fn can_cast(view: &PlayerView) -> bool {
     view.wizard().is_some_and(|w| w.casting_skill(rules) > 0)
 }
 
-fn split_target(view: &PlayerView, traits: &crate::objective::Traits, round: u32) -> [i32; 3] {
+fn split_target(view: &PlayerView, traits: &crate::objective::Traits) -> [i32; 3] {
     const MANA: usize = 0;
     const RESEARCH: usize = 1;
     const SKILL: usize = 2;
     let levers = view.levers().split;
     let (least, step) = (least_shares(&levers), levers.split_step);
     let mut t = [levers.base_mana, levers.base_research, levers.base_skill];
-    match crate::phase::phase(view, round) {
+    match crate::phase::phase(view) {
         crate::phase::Phase::Build => shift(&mut t, least, MANA, RESEARCH, levers.build_shift),
         crate::phase::Phase::Secure => {}
         crate::phase::Phase::Win => {
@@ -583,7 +582,7 @@ fn split(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
     }
     let mut target = {
         let view = game.view();
-        split_target(&view, &crate::objective::traits(&view), game.round())
+        split_target(&view, &crate::objective::traits(&view))
     };
     let mut chosen = target;
     let view = game.view();
@@ -696,7 +695,7 @@ fn research(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
         let traits = crate::objective::traits(&view);
         let battle = crate::spellhelper::BattleWorth::of(&view);
         let levers = &view.levers().research;
-        let early = game.round() < levers.late_turn;
+        let early = game.view().round() < levers.late_turn;
         let mut valued: Vec<((u8, f32), bool, i32, SpellId)> = view
             .research_choices()
             .into_iter()
@@ -815,7 +814,7 @@ fn end_seal(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .into_iter()
             .map(|(spell, _)| spell)
             .find(|&s| kind(&view.content().rules, view.spell(s)) == Kind::PlanarSeal)
-            .filter(|_| !crate::niche::seal_pays(&view, game.round()))
+            .filter(|_| !crate::niche::seal_pays(&view))
     };
     if let Some(spell) = spell {
         let command = Command::TurnOffSpell {
@@ -1592,15 +1591,15 @@ fn situation(k: Kind) -> Option<&'static str> {
     })
 }
 
-fn in_situation(ai: &Ai, view: &PlayerView, round: u32, spell: SpellId, k: Kind) -> bool {
+fn in_situation(ai: &Ai, view: &PlayerView, spell: SpellId, k: Kind) -> bool {
     match k {
         Kind::WorldSpell => crate::intent::global_wanted(view, view.spell(spell)),
-        Kind::PlanarSeal => crate::niche::seal_wanted(view, ai.campaign, round),
+        Kind::PlanarSeal => crate::niche::seal_wanted(view, ai.campaign),
         _ => aim_for(ai, view, spell, k).is_some(),
     }
 }
 
-fn note_unmet(ai: &Ai, view: &PlayerView, round: u32, known: &[(Kind, i32, SpellId)]) {
+fn note_unmet(ai: &Ai, view: &PlayerView, known: &[(Kind, i32, SpellId)]) {
     let mut tried: Vec<Kind> = Vec::new();
     for (spell, def) in view.content().rules.spells.iter() {
         let k = kind(&view.content().rules, def);
@@ -1611,7 +1610,7 @@ fn note_unmet(ai: &Ai, view: &PlayerView, round: u32, known: &[(Kind, i32, Spell
             continue;
         }
         tried.push(k);
-        if !known.iter().any(|&(have, ..)| have == k) && in_situation(ai, view, round, spell, k) {
+        if !known.iter().any(|&(have, ..)| have == k) && in_situation(ai, view, spell, k) {
             ai.note_unmet_spell(name);
         }
     }
@@ -1651,9 +1650,9 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .filter(|&(k, ..)| k != Kind::Other)
             .filter(|&(_, _, s)| !time_stops(view.spell(s)))
             .collect();
-        note_unmet(ai, &view, game.round(), &options);
+        note_unmet(ai, &view, &options);
         let traits = crate::objective::traits(&view);
-        let spirit = crate::meld::spirit_wanted(ai, &view, game.round());
+        let spirit = crate::meld::spirit_wanted(ai, &view);
         let priority_spirit = |s: SpellId| spirit && summons_melder(&view, view.spell(s));
         let at_war = !view.foes_at_war().is_empty();
         let need = view.levers().spell_value.need_multiplier;
@@ -1720,8 +1719,7 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 Kind::Mastery => true,
                 Kind::Summon if priority_spirit(spell) => now && view.can_aim(spell, target),
                 Kind::Summon => {
-                    let conquering = crate::phase::phase(&view, game.round())
-                        == crate::phase::Phase::Win
+                    let conquering = crate::phase::phase(&view) == crate::phase::Phase::Win
                         && crate::phase::goal(&view) == crate::phase::Goal::Conquest;
                     now && !summons_melder(&view, def)
                         && (room || conquering)
@@ -1793,7 +1791,7 @@ fn cast(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                         && upkeep_ok(&view, def)
                         && !magic.has_global(spell)
                         && view.globals_of_enemies().iter().all(|&(s, _)| s != spell)
-                        && crate::niche::seal_wanted(&view, ai.campaign, game.round())
+                        && crate::niche::seal_wanted(&view, ai.campaign)
                 }
                 Kind::CityCurse | Kind::WizardCurse | Kind::Disjunction => {
                     now && room
@@ -1883,7 +1881,7 @@ mod tests {
         let t = w.treasury_mut(P1).ok_or("a treasury")?;
         t.gold = HalfInt::from_int(gold);
         t.mana = HalfInt::from_int(mana);
-        let wanted = mana_wanted(&PlayerView::new(&w, P1), &[], w.round());
+        let wanted = mana_wanted(&PlayerView::new(&w, P1), &[]);
         Ok((w, wanted))
     }
 
@@ -1973,11 +1971,7 @@ mod tests {
         treasury(&mut w, P1)?.mana = HalfInt::from_int(5_000);
         let mut ai = Ai::new(P1);
         one_scout(&mut ai, &mut w)?;
-        assert!(!crate::meld::spirit_wanted(
-            &ai,
-            &PlayerView::new(&w, P1),
-            w.round()
-        ));
+        assert!(!crate::meld::spirit_wanted(&ai, &PlayerView::new(&w, P1)));
         let feature = w
             .content()
             .features
@@ -2003,11 +1997,7 @@ mod tests {
             lair: None,
             guards: Vec::new(),
         });
-        assert!(crate::meld::spirit_wanted(
-            &ai,
-            &PlayerView::new(&w, P1),
-            w.round()
-        ));
+        assert!(crate::meld::spirit_wanted(&ai, &PlayerView::new(&w, P1)));
         cast(&mut ai, &mut Seat::new(&mut w, P1), &mut Vec::new());
         let view = PlayerView::new(&w, P1);
         let casting = view
@@ -2570,13 +2560,13 @@ mod tests {
         let w = game(COAST_CITY, 8 /* high_men */);
         let ai = Ai::new(P0);
         let view = PlayerView::new(&w, P0);
-        note_unmet(&ai, &view, w.round(), &[]);
+        note_unmet(&ai, &view, &[]);
         let wanted = ai.unmet_spell_wants();
         assert!(!wanted.is_empty(), "unexplored land calls for Earth Lore");
         assert!(wanted.iter().all(|&(_, turns)| turns == 1), "{wanted:?}");
         let lore = spell(9 /* earth_lore */)?;
         let ai = Ai::new(P0);
-        note_unmet(&ai, &view, w.round(), &[(Kind::Explore, 1, lore)]);
+        note_unmet(&ai, &view, &[(Kind::Explore, 1, lore)]);
         assert!(ai.unmet_spell_wants().iter().all(|&(n, _)| n != "explore"));
         Ok(())
     }
@@ -3309,7 +3299,7 @@ mod tests {
     #[test]
     fn the_mana_owed_for_the_spell_of_mastery_is_mana_to_buy_with_gold() -> TestResult {
         let (mut w, _) = summoner(50_000, 0)?;
-        let before = mana_wanted(&PlayerView::new(&w, P1), &[], w.round());
+        let before = mana_wanted(&PlayerView::new(&w, P1), &[]);
         let mastery = w
             .content()
             .rules
@@ -3321,7 +3311,7 @@ mod tests {
         w.cheat_learn_spell(P1, mastery);
         w.scenario_casting(P1, mastery, 3000);
         assert_eq!(
-            mana_wanted(&PlayerView::new(&w, P1), &[], w.round()),
+            mana_wanted(&PlayerView::new(&w, P1), &[]),
             before + 3000,
             "what is still owed is wanted on top"
         );

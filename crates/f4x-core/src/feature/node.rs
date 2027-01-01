@@ -93,7 +93,7 @@ impl World {
                 .map(|d| d.node_power_per_step)
                 .sum();
             let turns = self.content.rules.config.node.node_power_step.max(1);
-            let steps = self.tally.round.saturating_sub(1) / turns;
+            let steps = self.round().saturating_sub(1) / turns;
             power += per_step * i32::try_from(steps).unwrap_or(0);
         }
         power

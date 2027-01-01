@@ -828,10 +828,10 @@ impl Tally {
         mana
     }
 
-    pub fn sample_mana(&mut self, world: &World, round: u32) {
-        self.sample_wars(world, round);
+    pub fn sample_mana(&mut self, world: &World) {
+        self.sample_wars(world);
         self.sample_settlers(world);
-        self.sample_cities(world, round);
+        self.sample_cities(world);
         self.sample_output(world);
         let now = self.mana_now(world);
         for p in world.player_ids() {
@@ -944,7 +944,8 @@ impl Tally {
         self.settlers_seen = now;
     }
 
-    fn sample_cities(&mut self, world: &World, round: u32) {
+    fn sample_cities(&mut self, world: &World) {
+        let round = world.round();
         let defends = |u| {
             world
                 .units()
@@ -964,7 +965,8 @@ impl Tally {
         }
     }
 
-    fn sample_wars(&mut self, world: &World, round: u32) {
+    fn sample_wars(&mut self, world: &World) {
+        let round = world.round();
         let wizards: Vec<PlayerId> = world
             .player_ids()
             .into_iter()
@@ -1188,13 +1190,8 @@ impl Tally {
         self.players.get_mut(usize::from(player.0).min(last))
     }
 
-    pub fn record(
-        &mut self,
-        world: &World,
-        round: u32,
-        source: Option<PlayerId>,
-        events: &[Event],
-    ) {
+    pub fn record(&mut self, world: &World, source: Option<PlayerId>, events: &[Event]) {
+        let round = world.round();
         let owner = |city| world.economy().city_owner(city).or(source);
         for event in events {
             match event {
@@ -1615,7 +1612,7 @@ pub struct Standing {
 }
 
 impl Standing {
-    pub fn of(world: &World, player: PlayerId, round: u32) -> Self {
+    pub fn of(world: &World, player: PlayerId) -> Self {
         let cities: Vec<_> = world
             .economy()
             .cities()
@@ -1633,7 +1630,7 @@ impl Standing {
             spells_known: world.wizard(player).map_or(0, |w| w.known().len()),
             explored: world.explored_squares(player),
             fame: world.wizard(player).map_or(0, |w| w.fame()),
-            score: world.score(player, round).total(),
+            score: world.score(player).total(),
         }
     }
 
@@ -1673,7 +1670,7 @@ mod tests {
         let players = [PlayerId(0), PlayerId(1)];
         let start: Vec<usize> = players
             .iter()
-            .map(|&p| Standing::of(&world, p, world.round()).cities)
+            .map(|&p| Standing::of(&world, p).cities)
             .collect();
         let mut ais: Vec<_> = players
             .iter()
@@ -1685,14 +1682,14 @@ mod tests {
             let (turns, rest, _) =
                 contestant::play_round_timed(&mut world, &mut ais, &mut neutrals);
             for (player, events) in &turns {
-                tally.record(&world, world.round(), Some(*player), events);
+                tally.record(&world, Some(*player), events);
             }
-            tally.record(&world, world.round(), None, &rest);
+            tally.record(&world, None, &rest);
         }
         assert!(tally.total().cities_founded > 0, "nobody founded a city");
         for (k, &p) in players.iter().enumerate() {
             let m = tally.of(p);
-            let ends = Standing::of(&world, p, world.round()).cities;
+            let ends = Standing::of(&world, p).cities;
             assert_eq!(
                 start[k] + m.cities_founded as usize + m.cities_captured as usize
                     - m.cities_lost as usize,
@@ -1748,7 +1745,6 @@ mod tests {
         world.scenario_remove_unit(made[1]);
         tally.record(
             &world,
-            world.round(),
             None,
             &[Event::UnitLost {
                 player: PlayerId(0),
@@ -1766,12 +1762,7 @@ mod tests {
         assert_eq!(tally.of(PlayerId(0)).settlers_killed, 1);
         let city = world.economy().city_at(home).ok_or("no capital")?;
         world.scenario_remove_unit(made[2]);
-        tally.record(
-            &world,
-            world.round(),
-            None,
-            &[Event::CityFounded { city, pos: home }],
-        );
+        tally.record(&world, None, &[Event::CityFounded { city, pos: home }]);
         tally.sample_settlers(&world);
         assert_eq!(tally.of(PlayerId(0)).settlers_killed, 1);
         Ok(())
@@ -1806,7 +1797,7 @@ mod tests {
             world.scenario_remove_unit(u);
         }
         let mut tally = Tally::new(&world);
-        tally.sample_cities(&world, world.round());
+        tally.sample_cities(&world);
         assert_eq!(tally.of(PlayerId(0)).undefended_cities, 1, "an empty city");
         let ours: Vec<_> = tally.undefended().iter().filter(|u| u.1 == 0).collect();
         assert_eq!(ours, [&(world.round(), 0, home)], "turn and square");
@@ -1821,7 +1812,7 @@ mod tests {
             pos: home,
             unit: settler,
         });
-        tally.sample_cities(&world, world.round());
+        tally.sample_cities(&world);
         assert_eq!(tally.of(PlayerId(0)).undefended_cities, 2, "a settler only");
         let ship = kind_of(&|d| is_ship(d))?;
         world.command(f4x_core::world::Command::CreateUnit {
@@ -1829,7 +1820,7 @@ mod tests {
             pos: home,
             unit: ship,
         });
-        tally.sample_cities(&world, world.round());
+        tally.sample_cities(&world);
         assert_eq!(tally.of(PlayerId(0)).undefended_cities, 3, "a ship too");
         let soldier = kind_of(&|d| d.is_fighter())?;
         world.command(f4x_core::world::Command::CreateUnit {
@@ -1837,7 +1828,7 @@ mod tests {
             pos: home,
             unit: soldier,
         });
-        tally.sample_cities(&world, world.round());
+        tally.sample_cities(&world);
         assert_eq!(tally.of(PlayerId(0)).undefended_cities, 3, "defended now");
         Ok(())
     }
@@ -1888,7 +1879,7 @@ mod tests {
                 from: PlayerId(1),
                 to: PlayerId(0),
             };
-            tally.record(&world, world.round(), None, &[event]);
+            tally.record(&world, None, &[event]);
             Ok(tally)
         };
         let far = taken(1 - plane)?;
@@ -1923,12 +1914,7 @@ mod tests {
             bridges: 1,
             waiting_bridge: waiting + 1,
         };
-        tally.record(
-            &world,
-            world.round(),
-            None,
-            &[audit(2, 4, 3), audit(1, 5, 2)],
-        );
+        tally.record(&world, None, &[audit(2, 4, 3), audit(1, 5, 2)]);
         let m = tally.of(player);
         assert_eq!((m.units_adrift, m.units_unassigned), (3, 9));
         assert_eq!(m.waiting_for_ship, 5);
@@ -1979,7 +1965,7 @@ mod tests {
                 target_changed: true,
             },
         ];
-        tally.record(&world, world.round(), None, &events);
+        tally.record(&world, None, &events);
         let m = tally.of(player);
         assert_eq!(
             (
@@ -2008,7 +1994,6 @@ mod tests {
         let mut tally = Tally::new(&world);
         tally.record(
             &world,
-            world.round(),
             None,
             &[
                 Event::Diplomacy(DiplomacyEvent::ContactMade { a, b }),
@@ -2060,7 +2045,6 @@ mod tests {
         let mut tally = Tally::new(&world);
         tally.record(
             &world,
-            world.round(),
             None,
             &[
                 offer(ProposalKind::Peace),
@@ -2177,7 +2161,6 @@ mod tests {
         tally.note_refused_cast(&world, "GoTo { units: [] }", "Move(Treaty)");
         tally.record(
             &world,
-            world.round(),
             None,
             &[Event::NoTargetForCast {
                 player: PlayerId(1),
@@ -2215,7 +2198,6 @@ mod tests {
         let side = f4x_battle::Side::Attacker;
         tally.record(
             &world,
-            world.round(),
             None,
             &[
                 Event::Battle(BattleEvent::SpellCast {
@@ -2242,7 +2224,6 @@ mod tests {
         assert!(tally.casts().is_empty(), "a battle cast is not a map cast");
         tally.record(
             &world,
-            world.round(),
             None,
             &[Event::SpellCast {
                 player: PlayerId(1),

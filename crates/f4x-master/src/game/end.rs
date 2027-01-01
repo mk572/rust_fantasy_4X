@@ -35,7 +35,8 @@ fn verdict(world: &World) -> Option<(PlayerId, EndKind)> {
     }
 }
 
-pub(super) fn judge(world: &World, round: u32, over: &mut Option<GameOver>) -> Option<Event> {
+pub(super) fn judge(world: &World, over: &mut Option<GameOver>) -> Option<Event> {
+    let round = world.round();
     if over.is_some() {
         return None;
     }
@@ -58,7 +59,7 @@ impl Game {
     }
 
     pub fn check_end(&mut self) -> Vec<Event> {
-        let event = judge(&self.world, self.state.round, &mut self.state.game_over);
+        let event = judge(&self.world, &mut self.state.game_over);
         if event.is_some() {
             self.forget_history();
         }

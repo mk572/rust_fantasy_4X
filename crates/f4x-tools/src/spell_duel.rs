@@ -14,7 +14,6 @@ use f4x_battle::map::BattleMap;
 use f4x_battle::Side;
 use f4x_core::battle::world::play_battle;
 use f4x_core::player::PlayerId;
-use f4x_core::world::FIRST_ROUND;
 use f4x_core::world::{Command, Event, World};
 use f4x_def::content::Content;
 use f4x_def::rules::{CastContext, SpellId, SpellTarget};
@@ -165,7 +164,6 @@ fn fight(
             attackers,
             defenders,
         },
-        FIRST_ROUND,
         &mut rng,
     );
     let Some(active) = slot.as_mut() else {

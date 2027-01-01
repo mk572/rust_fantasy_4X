@@ -243,6 +243,7 @@ fn queries() -> &'static [(&'static str, Query)] {
         casting_cost: |v, d| each(&d.spells, |s| v.casting_cost(s)),
         spell_facts: |v, d| each(&d.spells, |s| v.spell_facts(s)),
         rival_mastery_casters: |v, _| plain(v.rival_mastery_casters()),
+        round: |v, _| plain(v.round()),
         mastery_open: |v, _| plain(v.mastery_open()),
         is_rival_wizard: |v, d| each(&d.players, |p| v.is_rival_wizard(p)),
         is_diplomat: |v, d| each(&d.players, |p| v.is_diplomat(p)),

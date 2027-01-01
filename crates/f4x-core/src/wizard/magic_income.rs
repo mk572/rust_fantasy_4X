@@ -324,7 +324,7 @@ impl IncomeView for WorldIncome<'_> {
             .0
             .has_global_effect(player, GlobalEffect::AetherBinding);
         let grown = match bound {
-            true => i32::try_from(self.0.turn_progress(self.0.tally().round)).unwrap_or(i32::MAX),
+            true => i32::try_from(self.0.turn_progress()).unwrap_or(i32::MAX),
             false => 0,
         };
         grown.saturating_add(self.0.blessed_yield(player).skill)

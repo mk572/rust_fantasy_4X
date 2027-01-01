@@ -494,7 +494,7 @@ impl World {
         if let Some(mut w) = self.wizard_mut(by) {
             w.learn(&content, spell);
         }
-        let round = self.tally().round;
+        let round = self.round();
         let uses = self.extras.bindings.entry(by).or_default();
         *uses = (uses.0 + 1, round);
     }
@@ -512,7 +512,7 @@ impl World {
         };
         self.extras.bindings.get(&by).is_some_and(|&(uses, round)| {
             let wait = if uses > 1 { later } else { first };
-            uses >= most || self.tally().round < round + wait
+            uses >= most || self.round() < round + wait
         })
     }
 

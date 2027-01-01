@@ -59,7 +59,6 @@ pub(crate) fn may_target(view: &PlayerView, owner: PlayerId) -> bool {
 fn claim_on_units(
     ai: &Ai,
     view: &PlayerView,
-    round: u32,
     owner: PlayerId,
     near_city: impl FnOnce() -> bool,
 ) -> Option<Claim> {
@@ -70,28 +69,21 @@ fn claim_on_units(
         return None;
     }
     let scene = Scene::new(view);
-    crate::diplo_b_stance::open_to_war(ai, view, &scene, owner, true, round)
-        .then_some(Claim::Perimeter)
+    crate::diplo_b_stance::open_to_war(ai, view, &scene, owner, true).then_some(Claim::Perimeter)
 }
 
-pub(crate) fn threat_at(
-    ai: &Ai,
-    view: &PlayerView,
-    round: u32,
-    square: Position,
-) -> Option<Vec<hecs::Entity>> {
+pub(crate) fn threat_at(ai: &Ai, view: &PlayerView, square: Position) -> Option<Vec<hecs::Entity>> {
     if view.city_at(square).is_some() || crate::site::open(view, square) {
         return None;
     }
     let units = view.hostile_at(square).filter(|u| !u.is_empty())?;
     let owner = view.owner_of(*units.first()?)?;
-    claim_on_units(ai, view, round, owner, || true).map(|_| units)
+    claim_on_units(ai, view, owner, || true).map(|_| units)
 }
 
 fn target_at(
     ai: &Ai,
     view: &PlayerView,
-    round: u32,
     square: Position,
     near_city: impl FnOnce() -> bool,
 ) -> Option<Target> {
@@ -130,7 +122,7 @@ fn target_at(
     }
     let defenders = view.hostile_at(square).filter(|u| !u.is_empty())?;
     let owner = view.owner_of(*defenders.first()?)?;
-    let claim = claim_on_units(ai, view, round, owner, near_city)?;
+    let claim = claim_on_units(ai, view, owner, near_city)?;
     let theirs = fighting_strength(view, &defenders);
     Some(Target {
         square,
@@ -251,7 +243,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> Flow
                         })
                         .contains(&square)
                     };
-                    let target = target_at(ai, &view, game.round(), square, near_city)?;
+                    let target = target_at(ai, &view, square, near_city)?;
                     if view.wild_spares(&units, target.owner) {
                         return None;
                     }
@@ -315,7 +307,7 @@ fn go_to_war(ai: &mut Ai, game: &mut Seat, owner: PlayerId, events: &mut Vec<Eve
         on: owner,
     });
     if ai.send(game, declare, events).is_ok() {
-        ai.memory.put().enemy = Some((owner, game.round()));
+        ai.memory.put().enemy = Some((owner, game.view().round()));
     }
     game.view().treaty_with(owner) == Treaty::War
 }
@@ -328,9 +320,8 @@ fn assault_site(
     events: &mut Vec<Event>,
 ) -> Went {
     let (band, serials, strength, storm) = {
-        let round = game.round();
         let view = game.view();
-        let storm = crate::siege::storms(ai, &view, site, round);
+        let storm = crate::siege::storms(ai, &view, site);
         let fresh: Vec<hecs::Entity> = units
             .iter()
             .copied()
@@ -505,7 +496,7 @@ fn fight(
             })
             .collect();
         let band = party(&view, &view.attackers_reaching(&fit, target.square));
-        let needed = theirs * crate::phase::attack_force(&view, game.round());
+        let needed = theirs * crate::phase::attack_force(&view);
         if band.is_empty()
             || !game.view().can_attack_onto(&band, target.square)
             || stack_strength(&view, &band) < needed
@@ -791,7 +782,7 @@ mod tests {
                     ai = Ai::from_text(&text)?;
                     while w.in_battle() {
                         let fought = w.play_battle_command();
-                        ai.notice(&PlayerView::new(&w, P0), w.round(), &fought);
+                        ai.notice(&PlayerView::new(&w, P0), &fought);
                     }
                 }
                 if stops {
@@ -1027,8 +1018,7 @@ mod tests {
                 &PlayerView::new(&w, ai.player),
                 &scene,
                 P1,
-                true,
-                w.round(),
+                true
             ),
             "a weak neighbour is prey"
         );

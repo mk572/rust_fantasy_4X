@@ -47,7 +47,7 @@ fn rival_turns(left: i32, seen: Option<Sighting>, now: u32, own_rate: f32) -> f3
 
 pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
     let me = ai.player;
-    let now = game.round();
+    let now = game.view().round();
     let casters = game.view().rival_mastery_casters();
     ai.mastery_seen
         .retain(|p, _| casters.iter().any(|&(c, _)| c == *p));

@@ -25,7 +25,7 @@ pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
     let due = ai
         .memory
         .get()
-        .due(other, Did::Maps, game.round(), k.map_cool);
+        .due(other, Did::Maps, game.view().round(), k.map_cool);
     if !due
         || game.view().proposal_allowed(me, other, kind).is_err()
         || game.view().map_news(other).map_or(0, |n| n.new) < k.map_least_news
@@ -35,7 +35,7 @@ pub(crate) fn offer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
     }
     let made = propose(ai, game, events, other, kind);
     if made {
-        ai.memory.put().did(other, Did::Maps, game.round());
+        ai.memory.put().did(other, Did::Maps, game.view().round());
     }
     made
 }

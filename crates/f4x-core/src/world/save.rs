@@ -28,7 +28,7 @@ use crate::wizard::sheet::{
 };
 use crate::world::World;
 
-pub const SAVE_VERSION: u32 = 7;
+pub const SAVE_VERSION: u32 = 8;
 
 pub const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -81,6 +81,7 @@ pub struct Snapshot {
     pub version: u32,
     pub game_version: String,
     pub next_serial: u64,
+    pub round: u32,
     pub settings: crate::world::setting::GameSettings,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub content: String,
@@ -1138,6 +1139,7 @@ impl World {
                 .iter()
                 .filter_map(|i| Some((i.file.clone(), i.row?)))
                 .collect(),
+            round: self.round(),
             mastery: self.mastery.map(|p| p.0),
             human: self.human().map(|h| h.0),
             diplomacy: self.diplomacy_to_save(),
@@ -1406,6 +1408,7 @@ impl Snapshot {
         world.set_content(content);
         world.settings = self.settings.normalised();
         world.apply_content_settings();
+        world.put_round(self.round);
         world.mastery = self.mastery.map(PlayerId);
         world.override_log = self.override_log;
         world.prefab_taken = self.prefab_taken;
@@ -2047,7 +2050,7 @@ impl Snapshot {
         world.extras = self.extras;
         match self.tally {
             Some(tally) => world.tally = tally,
-            None => world.reckon_tally(0),
+            None => world.reckon_tally(),
         }
         let battle = saved_battle
             .map(|battle| world.restore_battle(battle))

@@ -33,7 +33,6 @@ pub(crate) fn war_support(
     asker: PlayerId,
     third: PlayerId,
     minds: &Diplomats,
-    round: u32,
 ) -> Option<i32> {
     let k = view.levers().diplomacy_b;
     if known::treaty(view, judge, third) == Treaty::War {
@@ -48,9 +47,9 @@ pub(crate) fn war_support(
     if t * 100 > m * k.too_strong_pct {
         return None;
     }
-    let friendship = regard(view, judge, asker, &scene, memory, round).friendship;
+    let friendship = regard(view, judge, asker, &scene, memory).friendship;
     let reach = can_attack(view, judge, &scene, third);
-    let enemy = values(view, judge, third, &scene, memory, reach, round).enemy;
+    let enemy = values(view, judge, third, &scene, memory, reach).enemy;
     Some(friendship + mood(view, judge, &k) + enemy)
 }
 
@@ -64,7 +63,7 @@ pub(crate) fn rate(
     let memory = &minds.of(judge);
     let k = game.levers().diplomacy_b;
     let scene = Scene::of(&game.view(), judge);
-    let r = regard(&game.view(), judge, asker, &scene, memory, game.round());
+    let r = regard(&game.view(), judge, asker, &scene, memory);
     let yes = |b: bool| {
         if b {
             Verdict::Accepted
@@ -84,23 +83,18 @@ pub(crate) fn rate(
                 round: 0,
             };
             yes(Deal::of(kind).is_some_and(|deal| {
-                crate::bargain::respond(&game.view(), minds, proposal, deal, game.round())
-                    == Reply::Accept
+                crate::bargain::respond(&game.view(), minds, proposal, deal) == Reply::Accept
             }))
         }
-        ProposalKind::WarOn(third) => {
-            yes(
-                war_support(&game.view(), judge, asker, third, minds, game.round())
-                    .is_some_and(|support| support >= k.war_accept),
-            )
-        }
+        ProposalKind::WarOn(third) => yes(war_support(&game.view(), judge, asker, third, minds)
+            .is_some_and(|support| support >= k.war_accept)),
         ProposalKind::WarPrice { price, .. } => {
             yes(crate::war_call::pays(&game.view(), judge, asker, price))
         }
         ProposalKind::MapExchange => yes(crate::map_swap::wanted(&game.view(), asker)),
         ProposalKind::TradePact | ProposalKind::ResearchPact => Verdict::Accepted,
         ProposalKind::BreakAllianceWith(third) => {
-            let other = regard(&game.view(), judge, third, &scene, memory, game.round());
+            let other = regard(&game.view(), judge, third, &scene, memory);
             yes(r.friendship - other.friendship >= k.break_accept)
         }
         ProposalKind::Trade { give, get } => {
@@ -157,7 +151,6 @@ pub(crate) fn shortfall(
     judge: PlayerId,
     deal: Deal,
     minds: &Diplomats,
-    round: u32,
 ) -> i32 {
     let memory = &minds.of(judge);
     let k = view.levers().diplomacy_b;
@@ -166,14 +159,11 @@ pub(crate) fn shortfall(
         Deal::Pact => (rules.pact_relation, k.pact_accept),
         Deal::Alliance => (rules.alliance_relation, k.ally_accept),
         Deal::Peace if known::treaty(view, judge, asker) != Treaty::War => return 0,
-        Deal::Peace => {
-            return k.accept - crate::diplo_b::peace_wish(view, judge, asker, memory, round)
-        }
+        Deal::Peace => return k.accept - crate::diplo_b::peace_wish(view, judge, asker, memory),
     };
     let scene = Scene::of(view, judge);
-    let friendship = regard(view, judge, asker, &scene, memory, round).friendship;
-    let friend =
-        values(view, judge, asker, &scene, memory, false, round).friend + mood(view, judge, &k);
+    let friendship = regard(view, judge, asker, &scene, memory).friendship;
+    let friend = values(view, judge, asker, &scene, memory, false).friend + mood(view, judge, &k);
     (floor + 1 - friendship).max(mark - friend)
 }
 
@@ -187,10 +177,10 @@ pub(crate) fn judge_trespass(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) 
         let friendship = {
             let scene = Scene::new(&game.view());
             let memory = ai.memory.get();
-            regard(&game.view(), me, other, &scene, &memory, game.round()).friendship
+            regard(&game.view(), me, other, &scene, &memory).friendship
         };
         let banished = game.view().wizard().is_some_and(|w| w.is_banished());
-        if !banished && friendship <= k.trespass_war_below && game.round() >= k.from_turn {
+        if !banished && friendship <= k.trespass_war_below && game.view().round() >= k.from_turn {
             declare_on(ai, game, events, other);
             continue;
         }
@@ -229,10 +219,10 @@ fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Player
     let k = game.levers().diplomacy_b;
     let treaty = game.view().treaty_with(other);
     if treaty == Treaty::War {
-        if crate::diplo_b::offer_due(ai, &game.view(), other, game.round())
+        if crate::diplo_b::offer_due(ai, &game.view(), other)
             && propose(ai, game, events, other, ProposalKind::Peace)
         {
-            ai.memory.put().offered_peace(other, game.round());
+            ai.memory.put().offered_peace(other, game.view().round());
             remark(ai, game, events, other, Remark::WarWeary);
         }
         return;
@@ -240,11 +230,11 @@ fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Player
     let friendship = {
         let scene = Scene::new(&game.view());
         let memory = ai.memory.get();
-        regard(&game.view(), me, other, &scene, &memory, game.round()).friendship
+        regard(&game.view(), me, other, &scene, &memory).friendship
     };
     if treaty == Treaty::None
         && friendship <= k.war_below
-        && game.round() >= k.from_turn
+        && game.view().round() >= k.from_turn
         && game.view().may_start_war_on(other)
     {
         declare_on(ai, game, events, other);
@@ -265,7 +255,7 @@ fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Player
         let warn_due = ai
             .memory
             .get()
-            .due(other, Did::Warn, game.round(), k.warn_cool);
+            .due(other, Did::Warn, game.view().round(), k.warn_cool);
         if friendship <= k.warn_below && warn_due {
             ai.order(
                 game,
@@ -275,7 +265,7 @@ fn approach_one(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Player
                 }),
                 events,
             );
-            ai.memory.put().did(other, Did::Warn, game.round());
+            ai.memory.put().did(other, Did::Warn, game.view().round());
             return;
         }
     }
@@ -306,7 +296,7 @@ fn demand(
     let due = ai
         .memory
         .get()
-        .due(other, Did::Demand, game.round(), k.demand_cool);
+        .due(other, Did::Demand, game.view().round(), k.demand_cool);
     if !due
         || treaty == Treaty::Alliance
         || friendship >= k.warn_below
@@ -325,7 +315,7 @@ fn demand(
             ProposalKind::Demand { gold: asked },
         );
     if made {
-        ai.memory.put().did(other, Did::Demand, game.round());
+        ai.memory.put().did(other, Did::Demand, game.view().round());
     }
     made
 }
@@ -343,11 +333,12 @@ fn gift(
     let due = ai
         .memory
         .get()
-        .due(other, Did::Gift, game.round(), k.gift_cool);
+        .due(other, Did::Gift, game.view().round(), k.gift_cool);
     if !due || treaty == Treaty::None || friendship < k.gift_friend {
         return false;
     }
     let spell = game
+        .view()
         .round()
         .is_multiple_of(k.spell_gift_every)
         .then(|| crate::trade::spell_to_give(&game.view(), me, other))
@@ -369,7 +360,7 @@ fn gift(
     };
     let given = ai.send(game, Command::Diplomacy(command), events).is_ok();
     if given {
-        ai.memory.put().did(other, Did::Gift, game.round());
+        ai.memory.put().did(other, Did::Gift, game.view().round());
     }
     given
 }
@@ -384,11 +375,11 @@ fn trade_offer(
     if !ai
         .memory
         .get()
-        .due(other, Did::Trade, game.round(), k.trade_cool)
+        .due(other, Did::Trade, game.view().round(), k.trade_cool)
     {
         return;
     }
-    ai.memory.put().did(other, Did::Trade, game.round());
+    ai.memory.put().did(other, Did::Trade, game.view().round());
     if let Some(kind) = crate::trade::offer(&game.view(), &ai.minds(), ai.player, other) {
         propose(ai, game, events, other, kind);
     }
@@ -557,15 +548,7 @@ mod tests {
             let k = levers().diplomacy_b;
             let friendship = |w: &Game| {
                 let scene = Scene::new(&PlayerView::new(w, P0));
-                regard(
-                    &PlayerView::new(w, P0),
-                    P0,
-                    P1,
-                    &scene,
-                    &ai.memory.get(),
-                    w.round(),
-                )
-                .friendship
+                regard(&PlayerView::new(w, P0), P0, P1, &scene, &ai.memory.get()).friendship
             };
             feel(&mut w, &ai, k.warn_below - 1);
             assert!(
@@ -736,14 +719,7 @@ mod tests {
             .find_map(|f| {
                 let mut w = pair(8, 8, 100);
                 feel(&mut w, &ai, f);
-                let short = shortfall(
-                    &PlayerView::new(&w, P0),
-                    P1,
-                    P0,
-                    Deal::Pact,
-                    &ai.minds(),
-                    w.round(),
-                );
+                let short = shortfall(&PlayerView::new(&w, P0), P1, P0, Deal::Pact, &ai.minds());
                 (short > 0 && short <= k.counter_reach).then_some((f, short))
             })
             .expect("a friendship a little short");

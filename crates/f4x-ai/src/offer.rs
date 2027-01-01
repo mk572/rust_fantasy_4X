@@ -200,7 +200,7 @@ pub fn answer(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>) {
             let Some(offer) = view.offers().get(index).cloned() else {
                 continue;
             };
-            (offer, view.treasury().gold, game.round())
+            (offer, view.treasury().gold, game.view().round())
         };
         let accept = match &offer {
             Offer::Hero { price, .. } => accepts_hero(&game.levers().items, *price, gold),

@@ -390,16 +390,13 @@ impl World {
         self.events.start(event, None, None);
     }
 
-    pub fn round(&self) -> u32 {
-        self.round.get()
+    #[cfg(any(test, feature = "testutil"))]
+    pub fn set_round(&mut self, round: u32) {
+        self.put_round(round);
     }
 
-    pub fn set_round(&self, round: u32) {
-        self.round.set(round);
-    }
-
-    pub fn scenario_reckon_tally(&mut self, round: u32) {
-        self.reckon_tally(round);
+    pub fn scenario_reckon_tally(&mut self) {
+        self.reckon_tally();
     }
 
     pub fn scenario_found_city(

@@ -69,8 +69,7 @@ pub trait BattleBrain {
 
 impl Game {
     pub fn new(world: World, rng: GameRng) -> Self {
-        let state = save::GameState::first_round(rng, step::turn_players(&world));
-        world.set_round(state.round);
+        let state = save::GameState::first(rng, step::turn_players(&world));
         Self {
             world,
             battle: None,
@@ -358,11 +357,10 @@ impl std::ops::Deref for Game {
 #[cfg(feature = "testutil")]
 impl Game {
     pub fn set_round(&mut self, round: u32) {
-        let skipped = i64::from(round) - i64::from(self.state.round);
+        let skipped = i64::from(round) - i64::from(self.round());
         self.world.scenario_age_wars(skipped);
-        self.world.scenario_reckon_tally(round);
         self.world.set_round(round);
-        self.state.round = round;
+        self.world.scenario_reckon_tally();
     }
 }
 
@@ -370,12 +368,9 @@ impl Game {
 impl Game {
     pub fn command(&mut self, command: Command) -> Vec<Event> {
         if command.is_setup() {
-            let mut events = self.world.apply_in(
-                &mut self.battle,
-                command,
-                self.state.round,
-                &mut self.state.rng,
-            );
+            let mut events = self
+                .world
+                .apply_in(&mut self.battle, command, &mut self.state.rng);
             events.extend(self.check_end());
             return events;
         }

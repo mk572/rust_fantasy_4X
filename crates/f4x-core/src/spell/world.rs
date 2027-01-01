@@ -261,7 +261,8 @@ impl World {
     }
 
     /// Droughts and the like, which a climate lays on wizards' cities and takes away again.
-    pub(crate) fn climate_curses(&mut self, turn: u32, rng: &mut GameRng) {
+    pub(crate) fn climate_curses(&mut self, rng: &mut GameRng) {
+        let turn = self.round();
         use rand::RngExt as _;
         let content = self.content.clone();
         for curse in &content.rules.config.climate_curses {

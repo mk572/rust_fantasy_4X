@@ -96,24 +96,18 @@ impl Game {
 
     pub(super) fn run_undoable(&mut self, command: Command) -> Vec<Event> {
         if !self.history.on || self.battle.is_some() {
-            return self.world.apply_in(
-                &mut self.battle,
-                command,
-                self.state.round,
-                &mut self.state.rng,
-            );
+            return self
+                .world
+                .apply_in(&mut self.battle, command, &mut self.state.rng);
         }
         let ends_history = matches!(command, Command::Battle(_) | Command::EnterSite { .. });
         let label = label_of(&command);
         let state = self.state.clone();
         let snapshot = (!ends_history).then(|| self.world.snapshot());
         let (draws, explored) = (self.draws(), self.world.explored_total());
-        let events = self.world.apply_in(
-            &mut self.battle,
-            command,
-            self.state.round,
-            &mut self.state.rng,
-        );
+        let events = self
+            .world
+            .apply_in(&mut self.battle, command, &mut self.state.rng);
         if refused(&events) {
             return events;
         }

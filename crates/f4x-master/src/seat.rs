@@ -24,10 +24,6 @@ impl<'g> Seat<'g> {
         self.game.battle()
     }
 
-    pub fn round(&self) -> u32 {
-        self.game.round()
-    }
-
     pub fn game_over(&self) -> Option<crate::GameOver> {
         self.game.game_over()
     }

@@ -1111,7 +1111,7 @@ fn score(ctx: &mut Ctx, a: &Args) -> Result<(), ConsoleError> {
         Some(p) => crate::args::parse_player(p)?,
         None => ctx.session.player,
     };
-    let s = ctx.game.score(who, ctx.game.round());
+    let s = ctx.game.score(who);
     if let Some(flat) = s.flat {
         ctx.say(format!(
             "base {}, world size {}%, lost {}%, scale {}%; total {}",

@@ -13,8 +13,7 @@ use f4x_def::settings::score_option::StartRelations;
 use crate::c4_score_option::{computers, games, HUMAN};
 
 fn send(w: &mut World, command: DiplomacyCommand) -> bool {
-    let round = w.tally().round;
-    let events = w.apply(Command::Diplomacy(command), round, &mut GameRng::new(1));
+    let events = w.apply(Command::Diplomacy(command), &mut GameRng::new(1));
     !events.iter().any(|e| matches!(e, Event::Rejected(_)))
 }
 
@@ -58,7 +57,7 @@ fn the_final_war_waits_for_its_turn_and_for_a_human_far_above_the_others() {
             let from = option.rules.final_war.expect("asked for").from_turn;
             let started = |w: &mut World, round: u32| {
                 w.set_round(round);
-                let events = w.start_round(round, &mut GameRng::new(round.into()));
+                let events = w.start_round(&mut GameRng::new(round.into()));
                 events.iter().any(|e| matches!(e, Event::FinalWarStarted))
             };
             // The human knows all but the Spell of Mastery.
@@ -187,9 +186,10 @@ fn what_comes_with_the_turns_comes_later() {
         &[2],
         |w, option, of| {
             let later = option.rules.turns_later;
-            assert_eq!(w.turn_progress(later), 0, "{of}");
-            assert_eq!(w.turn_progress(later + 7), 7, "{of}");
-            assert_eq!(w.turn_progress(1), 0, "{of}");
+            for (round, progress) in [(later, 0), (later + 7, 7), (0, 0)] {
+                w.set_round(round);
+                assert_eq!(w.turn_progress(), progress, "{of}");
+            }
         },
     );
 }
@@ -290,6 +290,67 @@ fn the_units_an_option_names_have_its_ability_whoever_leads_them() {
                     );
                 }
             }
+        },
+    );
+}
+
+#[test]
+fn offers_come_as_much_later_as_the_option_says() {
+    games(
+        |r| r.turns_later > 0,
+        &[2],
+        |w, option, of| {
+            let later = option.rules.turns_later;
+            let rules = w.content().rules.config.offer.clone();
+            let firsts = [
+                rules.first_turn,
+                rules.hero_first_turn,
+                rules.item_first_turn,
+            ];
+            let (first, all) = (firsts.into_iter().min(), firsts.into_iter().max());
+            let (first, all) = (first.expect("a turn"), all.expect("a turn"));
+            assert!(first > 0, "{of}");
+            w.set_fame(HUMAN, 100);
+            w.treasury_mut(HUMAN).expect("a treasury").gold = HalfInt::from_int(10_000);
+            let mut rng = GameRng::new(1);
+            let mut offered = |w: &mut World, round: u32| {
+                w.set_round(round);
+                let events = w.start_player_turn(HUMAN, &mut rng);
+                events.iter().any(|e| matches!(e, Event::OfferMade { .. }))
+            };
+            for _ in 0..20 {
+                assert!(!offered(w, later + first - 1), "{of}: too early");
+            }
+            assert!((0..300).any(|_| offered(w, later + all)), "{of}: none");
+        },
+    );
+}
+
+#[test]
+fn events_come_as_much_later_as_the_option_says_and_no_more() {
+    games(
+        |r| r.turns_later > 0,
+        &[2],
+        |w, option, of| {
+            let later = option.rules.turns_later;
+            let first = w.content().rules.config.events.first_turn;
+            assert!(first > 0, "{of}");
+            w.scenario_change_settings(|g| {
+                g.events.random_events = true;
+                g.world.raiders_enabled = false;
+                g.world.monsters_enabled = false;
+            });
+            let mut rng = GameRng::new(1);
+            let quiet = w.events().last_event();
+            let mut drawn = |w: &mut World, round: u32| {
+                w.set_round(round);
+                let _ = w.start_round(&mut rng);
+                w.events().last_event() != quiet
+            };
+            for _ in 0..20 {
+                assert!(!drawn(w, later + first - 1), "{of}: too early");
+            }
+            assert!((0..1000).any(|_| drawn(w, later + first)), "{of}: none");
         },
     );
 }

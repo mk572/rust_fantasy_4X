@@ -45,8 +45,8 @@ Dependencies point one way: `client -> master -> core -> battle -> def`; `newgam
 API. Core never depends on anything above it, tests included: a test needing turns, replays or undo lives in
 `f4x-master`.
 
-`f4x-core`'s `World` applies one operation at a time (a command, a turn start, a round end) and knows no
-round, turn order or game end. `f4x-master`'s `Game` owns those, plus open reactions, random numbers, saves,
+`f4x-core`'s `World` applies one operation at a time (a command, a turn start, a round end). It holds
+the number of the round and knows no turn order or game end. `f4x-master`'s `Game` moves the round on and owns those, plus open reactions, random numbers, saves,
 undo and replays.
 
 A rule of a fight alone belongs to `f4x-battle` (or `f4x-def`). `f4x-core/src/battle` only reads and writes

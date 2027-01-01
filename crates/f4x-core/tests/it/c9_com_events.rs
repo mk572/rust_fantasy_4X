@@ -422,9 +422,10 @@ fn no_event_is_drawn_before_the_first_turn_for_events() {
             let quiet = w.events().last_event();
             let mut drawn = false;
             for round in 1..first * 10 {
-                let before = w.turn_progress(round) < first;
+                w.set_round(round);
+                let before = w.turn_progress() < first;
                 let (world, rng) = w.world_and_rng();
-                world.advance(|world| world.start_round(round, rng));
+                world.advance(|world| world.start_round(rng));
                 let now = w.events().last_event();
                 assert!(!before || now == quiet, "{name}: an event in round {round}");
                 drawn |= now != quiet;

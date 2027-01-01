@@ -752,7 +752,6 @@ fn the_start_of_a_round_takes_the_tally_and_it_holds_for_the_round() {
     for (name, mut w) in worlds() {
         w.start_round(2);
         let tally = w.tally().clone();
-        assert_eq!(tally.round, 2, "{name}");
         let cities = w.economy().cities();
         assert!(!cities.is_empty(), "{name}: no city");
         for (city, info, at) in &cities {

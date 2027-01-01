@@ -161,8 +161,8 @@ impl Memory {
         from: PlayerId,
         value: i32,
         action: Action,
-        round: u32,
     ) {
+        let round = view.round();
         if value == 0 || from == me || !known::met(view, me, from) {
             return;
         }
@@ -239,11 +239,11 @@ impl Memory {
         }
     }
 
-    pub(crate) fn feel(&mut self, view: &PlayerView, me: PlayerId, event: &Event, round: u32) {
+    pub(crate) fn feel(&mut self, view: &PlayerView, me: PlayerId, event: &Event) {
         let k = &view.levers().opinion;
         match *event {
             Event::CityCaptured { from, to, .. } if from == me => {
-                self.change(view, me, to, -k.city_taken, Action::AttackedCity, round);
+                self.change(view, me, to, -k.city_taken, Action::AttackedCity);
             }
             Event::Diplomacy(DiplomacyEvent::WarDeclared { attacker, defender }) => {
                 if me == attacker {
@@ -270,7 +270,7 @@ impl Memory {
                     w if w >= last => -k.trespass_last,
                     _ => 0,
                 };
-                self.change(view, me, intruder, value, Action::Trespass, round);
+                self.change(view, me, intruder, value, Action::Trespass);
             }
             Event::Diplomacy(DiplomacyEvent::TreatyBroken {
                 breaker,
@@ -327,7 +327,7 @@ impl Memory {
                 if new.to == me && matches!(new.kind, ProposalKind::WarPrice { .. }) =>
             {
                 let penalty = view.levers().diplomacy_b.call_price_penalty;
-                self.change(view, me, new.from, -penalty, Action::Threat, round);
+                self.change(view, me, new.from, -penalty, Action::Threat);
             }
             Event::Diplomacy(DiplomacyEvent::ProposalAnswered {
                 proposal,
@@ -335,24 +335,10 @@ impl Memory {
                 lapsed: false,
             }) => match proposal.kind {
                 ProposalKind::Demand { .. } if !accepted && proposal.from == me => {
-                    self.change(
-                        view,
-                        me,
-                        proposal.to,
-                        -k.demand_refused,
-                        Action::Threat,
-                        round,
-                    );
+                    self.change(view, me, proposal.to, -k.demand_refused, Action::Threat);
                 }
                 ProposalKind::Threat if proposal.to == me => {
-                    self.change(
-                        view,
-                        me,
-                        proposal.from,
-                        -k.threatened,
-                        Action::Threat,
-                        round,
-                    );
+                    self.change(view, me, proposal.from, -k.threatened, Action::Threat);
                 }
                 ProposalKind::Trade { .. }
                     if accepted && (proposal.to == me || proposal.from == me) =>
@@ -362,7 +348,7 @@ impl Memory {
                     } else {
                         proposal.to
                     };
-                    self.change(view, me, other, k.trade_agreed, Action::Friendship, round);
+                    self.change(view, me, other, k.trade_agreed, Action::Friendship);
                 }
                 _ => {}
             },
@@ -375,14 +361,7 @@ impl Memory {
             }) if defender == me => {
                 let lost = k.loss_hero * heroes
                     + (k.loss_unit_halves * others + k.loss_settler_halves * settlers) / 2;
-                self.change(
-                    view,
-                    me,
-                    attacker,
-                    -(lost as i32),
-                    Action::BattleLosses,
-                    round,
-                );
+                self.change(view, me, attacker, -(lost as i32), Action::BattleLosses);
             }
             Event::Diplomacy(DiplomacyEvent::AssaultFailed {
                 attacker,
@@ -394,24 +373,24 @@ impl Memory {
                 } else {
                     -k.assault_city
                 };
-                self.change(view, me, attacker, value, Action::AttackedCity, round);
+                self.change(view, me, attacker, value, Action::AttackedCity);
             }
             Event::Diplomacy(DiplomacyEvent::FortressTaken { winner, loser })
                 if me != winner && me != loser =>
             {
-                self.conquest(view, me, winner, loser, k.fortress_taken, round);
+                self.conquest(view, me, winner, loser, k.fortress_taken);
             }
             Event::Diplomacy(DiplomacyEvent::WizardDestroyed { winner, loser })
                 if me != winner && me != loser =>
             {
-                self.conquest(view, me, winner, loser, k.wizard_destroyed, round);
+                self.conquest(view, me, winner, loser, k.wizard_destroyed);
             }
             Event::Diplomacy(DiplomacyEvent::EnchantmentCast { caster, spell }) if caster != me => {
                 let feeling = self.slot(view, me, caster).friendship;
                 if let Some((value, action, _)) =
                     enchantment_reaction(view, spell.num(), me, feeling)
                 {
-                    self.change(view, me, caster, value, action, round);
+                    self.change(view, me, caster, value, action);
                 }
             }
             Event::Diplomacy(DiplomacyEvent::CitySpellCast {
@@ -420,7 +399,7 @@ impl Memory {
                 spell,
             }) if owner == me => {
                 if let Some(value) = bad_city_spell(view, spell.num()) {
-                    self.change(view, me, caster, value, Action::BadCitySpell, round);
+                    self.change(view, me, caster, value, Action::BadCitySpell);
                 }
             }
             Event::Diplomacy(DiplomacyEvent::Subverted {
@@ -456,11 +435,10 @@ impl Memory {
         winner: PlayerId,
         loser: PlayerId,
         base: i32,
-        round: u32,
     ) {
         let gap = self.friendship(view, me, loser) - self.friendship(view, me, winner);
         let value = (-base * gap / 100).clamp(-base, base);
-        self.change(view, me, winner, value, Action::Threat, round);
+        self.change(view, me, winner, value, Action::Threat);
     }
 
     fn drip(
@@ -470,7 +448,6 @@ impl Memory {
         other: PlayerId,
         hundredths: i32,
         action: Action,
-        round: u32,
     ) {
         if hundredths == 0 || !known::met(view, me, other) {
             return;
@@ -480,12 +457,13 @@ impl Memory {
         let whole = o.carry / 100;
         if whole != 0 {
             o.carry -= whole * 100;
-            self.change(view, me, other, whole, action, round);
+            self.change(view, me, other, whole, action);
         }
     }
 
     /// The original rolls a die for most of this; we add the averages.
-    pub(crate) fn look(&mut self, view: &PlayerView, me: PlayerId, round: u32) {
+    pub(crate) fn look(&mut self, view: &PlayerView, me: PlayerId) {
+        let round = view.round();
         if self.looked == Some(round) || !(view.is_wizard(me) || view.race_of_player(me).is_some())
         {
             return;
@@ -532,14 +510,7 @@ impl Memory {
                     if let Some((value, action, own)) =
                         enchantment_reaction(view, spell, me, feeling)
                     {
-                        self.change(
-                            view,
-                            me,
-                            other,
-                            value / own.unwrap_or(divisor),
-                            action,
-                            round,
-                        );
+                        self.change(view, me, other, value / own.unwrap_or(divisor), action);
                     }
                 }
             }
@@ -554,11 +525,11 @@ impl Memory {
                 let value =
                     (-(cities - allowance) / divisor * k.overcrowd_per).min(-k.overcrowd_least);
                 let hundredths = value * k.overcrowd_hundredths;
-                self.drip(view, me, other, hundredths, Action::Overextension, round);
+                self.drip(view, me, other, hundredths, Action::Overextension);
             }
             if treaty == Treaty::None && intruders.contains(&other) {
                 let hundredths = -k.intruder_hundredths;
-                self.drip(view, me, other, hundredths, Action::Trespass, round);
+                self.drip(view, me, other, hundredths, Action::Trespass);
             }
             let o = self.opinion(view, me, other);
             if o.moved.saturating_add(k.drift_wait) < turn {
@@ -801,40 +772,19 @@ mod tests {
         let w = pair(8, 8, 100);
         let times = levers(&w).contrast_factor;
         let mut low = mind(&w, -40);
-        low.change(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            5,
-            Action::Friendship,
-            w.round(),
-        );
+        low.change(&PlayerView::new(&w, P0), P0, P1, 5, Action::Friendship);
         assert!(
             low.friendship(&PlayerView::new(&w, P0), P0, P1) >= -40 + 5 * times,
             "counted more when it is negative"
         );
         let mut high = mind(&w, 60);
-        high.change(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            -5,
-            Action::AttackedCity,
-            w.round(),
-        );
+        high.change(&PlayerView::new(&w, P0), P0, P1, -5, Action::AttackedCity);
         assert!(
             high.friendship(&PlayerView::new(&w, P0), P0, P1) <= 60 - 5 * times,
             "counted more when it is positive"
         );
         let mut warm = mind(&w, 60);
-        warm.change(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            10,
-            Action::Friendship,
-            w.round(),
-        );
+        warm.change(&PlayerView::new(&w, P0), P0, P1, 10, Action::Friendship);
         assert!(
             warm.friendship(&PlayerView::new(&w, P0), P0, P1) < 60 + 10,
             "less when it is already good"
@@ -845,41 +795,20 @@ mod tests {
     fn the_feeling_is_capped_and_a_war_is_not_made_worse() {
         let mut w = pair(8, 8, 100);
         let mut m = mind(&w, 60);
-        m.change(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            100,
-            Action::Friendship,
-            w.round(),
-        );
+        m.change(&PlayerView::new(&w, P0), P0, P1, 100, Action::Friendship);
         assert!(
             m.friendship(&PlayerView::new(&w, P0), P0, P1) <= levers(&w).no_alliance_most,
             "no treaty: no higher"
         );
         w.declare_war(P1, P0);
         let mut m = mind(&w, -50);
-        m.change(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            -20,
-            Action::AttackedCity,
-            w.round(),
-        );
+        m.change(&PlayerView::new(&w, P0), P0, P1, -20, Action::AttackedCity);
         assert_eq!(
             m.friendship(&PlayerView::new(&w, P0), P0, P1),
             -50,
             "a war is not made worse by what is done in it"
         );
-        m.change(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            30,
-            Action::Friendship,
-            w.round(),
-        );
+        m.change(&PlayerView::new(&w, P0), P0, P1, 30, Action::Friendship);
         assert!(
             m.friendship(&PlayerView::new(&w, P0), P0, P1) <= -levers(&w).war_hostility,
             "in a war it stays hostile"
@@ -896,14 +825,14 @@ mod tests {
             to: P1,
         };
         let mut loser = mind(&w, 0);
-        loser.feel(&PlayerView::new(&w, P0), P0, &event, w.round());
+        loser.feel(&PlayerView::new(&w, P0), P0, &event);
         assert!(
             loser.friendship(&PlayerView::new(&w, P0), P0, P1) <= -levers(&w).city_taken,
             "{}",
             loser.friendship(&PlayerView::new(&w, P0), P0, P1)
         );
         let mut taker = mind(&w, 0);
-        taker.feel(&PlayerView::new(&w, P1), P1, &event, w.round());
+        taker.feel(&PlayerView::new(&w, P1), P1, &event);
         assert_eq!(taker.friendship(&PlayerView::new(&w, P0), P0, P1), 0);
     }
 
@@ -915,7 +844,7 @@ mod tests {
             f4x_core::diplomacy::DiplomacyCommand::DeclareWar { player: P1, on: P0 },
         ));
         for e in &events {
-            m.feel(&PlayerView::new(&w, P0), P0, e, w.round());
+            m.feel(&PlayerView::new(&w, P0), P0, e);
         }
         let (start, gain) = (levers(&w).war_start, levers(&w).peace_gain);
         assert_eq!(m.friendship(&PlayerView::new(&w, P0), P0, P1), -start);
@@ -925,9 +854,9 @@ mod tests {
             b: P1,
             treaty: Treaty::None,
         });
-        m.feel(&PlayerView::new(&w, P0), P0, &peace, w.round());
+        m.feel(&PlayerView::new(&w, P0), P0, &peace);
         assert_eq!(m.friendship(&PlayerView::new(&w, P0), P0, P1), gain - start);
-        m.feel(&PlayerView::new(&w, P0), P0, &peace, w.round());
+        m.feel(&PlayerView::new(&w, P0), P0, &peace);
         assert_eq!(
             m.friendship(&PlayerView::new(&w, P0), P0, P1),
             gain - start,
@@ -944,7 +873,7 @@ mod tests {
             treaty: Treaty::Alliance,
         });
         let mut victim = mind(&w, 30);
-        victim.feel(&PlayerView::new(&w, P0), P0, &broke, w.round());
+        victim.feel(&PlayerView::new(&w, P0), P0, &broke);
         let o = victim.opinion(&PlayerView::new(&w, P0), P0, P1);
         let k = levers(&w);
         assert!(
@@ -952,12 +881,7 @@ mod tests {
             "{o:?}"
         );
         let mut other = Memory::default();
-        other.feel(
-            &PlayerView::new(&w, PlayerId(2)),
-            PlayerId(2),
-            &broke,
-            w.round(),
-        );
+        other.feel(&PlayerView::new(&w, PlayerId(2)), PlayerId(2), &broke);
         assert_eq!(
             other
                 .opinion(&PlayerView::new(&w, PlayerId(2)), PlayerId(2), P1)
@@ -965,7 +889,7 @@ mod tests {
             -k.broken_bystander
         );
         let mut breaker = mind(&w, 30);
-        breaker.feel(&PlayerView::new(&w, P1), P1, &broke, w.round());
+        breaker.feel(&PlayerView::new(&w, P1), P1, &broke);
         assert_eq!(
             breaker.friendship(&PlayerView::new(&w, P0), P0, P1),
             30,
@@ -995,11 +919,11 @@ mod tests {
             ),
         });
         let mut caller = mind(&w, 30);
-        caller.feel(&PlayerView::new(&w, P0), P0, &countered, w.round());
+        caller.feel(&PlayerView::new(&w, P0), P0, &countered);
         let after = caller.friendship(&PlayerView::new(&w, P0), P0, P1);
         assert!(after < 30 && after > 30 - 20, "a small penalty: {after}");
         let mut ally = mind(&w, 30);
-        ally.feel(&PlayerView::new(&w, P1), P1, &countered, w.round());
+        ally.feel(&PlayerView::new(&w, P1), P1, &countered);
         assert_eq!(ally.friendship(&PlayerView::new(&w, P0), P0, P1), 30);
     }
 
@@ -1016,7 +940,6 @@ mod tests {
                 to: P0,
                 spell,
             }),
-            w.round(),
         );
         let o = m.opinion(&PlayerView::new(&w, P0), P0, P1);
         assert!(
@@ -1032,7 +955,6 @@ mod tests {
                 to: P0,
                 spell,
             }),
-            w.round(),
         );
         assert_eq!(
             other.friendship(&PlayerView::new(&w, P0), P0, P1),
@@ -1057,20 +979,15 @@ mod tests {
             })
         };
         let mut m = mind(&w, 0);
-        m.feel(&PlayerView::new(&w, P0), P0, &demand(true), w.round());
+        m.feel(&PlayerView::new(&w, P0), P0, &demand(true));
         assert_eq!(m.friendship(&PlayerView::new(&w, P0), P0, P1), 0);
-        m.feel(&PlayerView::new(&w, P0), P0, &demand(false), w.round());
+        m.feel(&PlayerView::new(&w, P0), P0, &demand(false));
         assert!(m.friendship(&PlayerView::new(&w, P0), P0, P1) < 0);
     }
 
     fn felt(w: &Game, event: DiplomacyEvent) -> i32 {
         let mut m = mind(w, 0);
-        m.feel(
-            &PlayerView::new(w, P0),
-            P0,
-            &Event::Diplomacy(event),
-            w.round(),
-        );
+        m.feel(&PlayerView::new(w, P0), P0, &Event::Diplomacy(event));
         m.friendship(&PlayerView::new(w, P0), P0, P1)
     }
 
@@ -1114,12 +1031,7 @@ mod tests {
         let judged = |event: DiplomacyEvent, winner: i32, loser: i32| {
             let mut m = mind(&w, winner);
             m.set_friendship(&PlayerView::new(&w, P0), P0, third, loser);
-            m.feel(
-                &PlayerView::new(&w, P0),
-                P0,
-                &Event::Diplomacy(event),
-                w.round(),
-            );
+            m.feel(&PlayerView::new(&w, P0), P0, &Event::Diplomacy(event));
             m.friendship(&PlayerView::new(&w, P0), P0, P1) - winner
         };
         let taken = DiplomacyEvent::FortressTaken {
@@ -1176,12 +1088,7 @@ mod tests {
             ),
         ] {
             let mut m = mind(&w, 50);
-            m.notice(
-                P0,
-                &PlayerView::new(&w, P0),
-                w.round(),
-                &[Event::Diplomacy(event)],
-            );
+            m.notice(P0, &PlayerView::new(&w, P0), &[Event::Diplomacy(event)]);
             assert_eq!(m.ruthlessness(P1, w.round(), k.ruth_half), points);
         }
     }
@@ -1267,7 +1174,7 @@ mod tests {
         };
         let view = PlayerView::new(&w, P0);
         let before = m.slot(&view, P0, P1).hidden;
-        m.feel(&view, P0, &Event::Diplomacy(lasting), w.round());
+        m.feel(&view, P0, &Event::Diplomacy(lasting));
         assert_eq!(m.slot(&view, P0, P1).hidden, before - 7);
     }
 
@@ -1303,7 +1210,7 @@ mod tests {
     fn looks(w: &mut Game, m: &mut Memory, turns: u32) {
         for _ in 0..turns {
             w.set_round(w.round() + 1);
-            m.look(&PlayerView::new(w, P0), P0, w.round());
+            m.look(&PlayerView::new(w, P0), P0);
         }
     }
 
@@ -1363,7 +1270,7 @@ mod tests {
             m.friendship(&PlayerView::new(&w, P0), P0, P1)
         );
         let before = m.friendship(&PlayerView::new(&w, P0), P0, P1);
-        m.look(&PlayerView::new(&w, P0), P0, w.round());
+        m.look(&PlayerView::new(&w, P0), P0);
         assert_eq!(m.friendship(&PlayerView::new(&w, P0), P0, P1), before);
     }
 

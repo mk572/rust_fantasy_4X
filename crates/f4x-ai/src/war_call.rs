@@ -18,11 +18,10 @@ pub(crate) fn respond(
     minds: &Diplomats,
     call: Proposal,
     third: PlayerId,
-    round: u32,
 ) -> Reply {
     let (judge, caller) = (call.to, call.from);
     let k = view.levers().diplomacy_b;
-    let support = crate::diplo_b_talk::war_support(view, judge, caller, third, minds, round);
+    let support = crate::diplo_b_talk::war_support(view, judge, caller, third, minds);
     let Some(support) = support else {
         return Reply::Reject;
     };
@@ -41,7 +40,7 @@ pub(crate) fn respond(
     }
     let scene = Scene::of(view, judge);
     let memory = minds.of(judge);
-    let friendship = regard(view, judge, caller, &scene, &memory, round).friendship;
+    let friendship = regard(view, judge, caller, &scene, &memory).friendship;
     if friendship >= view.content().rules.config.diplomacy.alliance_relation {
         Reply::Accept
     } else {
@@ -63,7 +62,7 @@ pub(crate) fn ask(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, ally: Playe
     if !ai
         .memory
         .get()
-        .due(ally, Did::Call, game.round(), k.call_cool)
+        .due(ally, Did::Call, game.view().round(), k.call_cool)
     {
         return false;
     }
@@ -86,7 +85,7 @@ pub(crate) fn ask(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, ally: Playe
     };
     let called = enemy.is_some_and(|t| propose(ai, game, events, ally, ProposalKind::WarOn(t)));
     if called {
-        ai.memory.put().did(ally, Did::Call, game.round());
+        ai.memory.put().did(ally, Did::Call, game.view().round());
     }
     called
 }

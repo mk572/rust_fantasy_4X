@@ -71,7 +71,8 @@ pub fn change_content(content: &mut Content, options: &OptionRules, rank: u8) {
 
 impl World {
     /// The turn that counts for what comes with the turns: monsters, raiders, events, offers and what they bring.
-    pub fn turn_progress(&self, round: u32) -> u32 {
+    pub fn turn_progress(&self) -> u32 {
+        let round = self.round();
         round.saturating_sub(self.option_rules().turns_later)
     }
 
@@ -135,7 +136,8 @@ impl World {
     }
 
     /// The Final War starts when the human stands far enough above the others.
-    pub(crate) fn check_final_war(&mut self, round: u32) -> Vec<Event> {
+    pub(crate) fn check_final_war(&mut self) -> Vec<Event> {
+        let round = self.round();
         let Some(rules) = self.option_rules().final_war else {
             return Vec::new();
         };

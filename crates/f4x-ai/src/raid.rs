@@ -92,7 +92,8 @@ fn worth(ai: &Ai, view: &PlayerView, units: &[hecs::Entity], site: Position) -> 
 
 /// Whether the way to `site` was held a short while ago, by a stack of a treaty partner that may not be seen or by
 /// stacks on every square around it: the next march would end the same.
-fn barred(ai: &Ai, view: &PlayerView, round: u32, site: Position) -> bool {
+fn barred(ai: &Ai, view: &PlayerView, site: Position) -> bool {
+    let round = view.round();
     let turns = view.levers().attack.unreachable_turns;
     ai.site_barred
         .iter()
@@ -153,7 +154,7 @@ fn set_off_why(
                         | assembly::MarchError::NoOpenSquare
                 ) {
                     ai.site_barred.retain(|&(p, _)| p != site);
-                    ai.site_barred.push((site, game.round()));
+                    ai.site_barred.push((site, game.view().round()));
                 }
                 Err(why)
             } else {
@@ -193,7 +194,7 @@ pub fn form(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> bool {
             .collect();
         let mut sites: Vec<(u32, Position)> = crate::site::known_sites(&view, &ai.tower_blocked)
             .into_iter()
-            .filter(|site| !taken.contains(site) && !barred(ai, &view, game.round(), *site))
+            .filter(|site| !taken.contains(site) && !barred(ai, &view, *site))
             .filter_map(|site| {
                 let nearest = free
                     .iter()
@@ -297,7 +298,8 @@ pub(crate) fn release(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 .filter(|&u| view.own_position(u) == Some(muster.rally))
                 .collect();
             let over = there.len() == alive.len()
-                || game.round().saturating_sub(muster.since) > view.levers().sites.muster_turns;
+                || game.view().round().saturating_sub(muster.since)
+                    > view.levers().sites.muster_turns;
             by_strength(&view, &mut there);
             there.truncate(view.max_battle_side());
             let idle: Vec<hecs::Entity> = alive
@@ -340,7 +342,7 @@ fn muster(
     }
     let members: Vec<hecs::Entity> = {
         let view = game.view();
-        if crate::phase::phase(&view, game.round()) == crate::phase::Phase::Build {
+        if crate::phase::phase(&view) == crate::phase::Phase::Build {
             return None;
         }
         let mut members: Vec<_> = able
@@ -807,10 +809,11 @@ mod tests {
             let raided = ai.tasks(&w).roles.any(crate::roles::Role::Raid);
             assert_eq!(raided, !stopped);
             if stopped {
-                let view = PlayerView::new(&w, P0);
-                let last = w.round() + view.levers().attack.unreachable_turns;
-                assert!(barred(&ai, &view, last, site));
-                assert!(!barred(&ai, &view, last + 1, site));
+                let last = w.round() + w.levers().attack.unreachable_turns;
+                for (round, left) in [(last, true), (last + 1, false)] {
+                    w.set_round(round);
+                    assert_eq!(barred(&ai, &PlayerView::new(&w, P0), site), left);
+                }
             }
         }
         Ok(())

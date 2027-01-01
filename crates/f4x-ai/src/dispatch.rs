@@ -103,7 +103,7 @@ pub fn revalidate(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) -> u32 
                 let serial = view.serial_of(u);
                 let task = tasks.roles.get(serial)?;
                 if let (Role::Settle, Some(site)) = (task.role, task.to) {
-                    let unreached = ai.sites.rebuilt_on(game.round())
+                    let unreached = ai.sites.rebuilt_on(game.view().round())
                         && crate::city_site::site_reach(&view, site).is_none();
                     if unreached {
                         unfit_sites.push(serial);
@@ -533,9 +533,9 @@ mod tests {
         let settler = spawn(&mut w, P0, at(9, 7), 111 /* high_men_settlers */, 1)[0];
         let mut ai = Ai::new(P0);
         crate::roles::register(&mut ai, &mut Seat::new(&mut w, P0));
-        let round = Seat::new(&mut w, P0).round();
+        let round = w.round();
         let view = f4x_core::player::view::PlayerView::new(&w, P0);
-        let site = (ai.sites.refreshed(&view, round).iter())
+        let site = (ai.sites.refreshed(&view).iter())
             .find(|s| s.reach == crate::city_site::Reach::Land)
             .expect("a site on the land")
             .at;

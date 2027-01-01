@@ -43,7 +43,7 @@ pub fn zone(view: &PlayerView, city: Position) -> Vec<Position> {
     squares
 }
 
-fn threats(ai: &Ai, view: &PlayerView, round: u32) -> Vec<Threat> {
+fn threats(ai: &Ai, view: &PlayerView) -> Vec<Threat> {
     let mut found: Vec<Threat> = Vec::new();
     let mut cities: Vec<Position> = view.my_cities().into_iter().map(|(_, p)| p).collect();
     cities.sort_by_key(|p| (p.plane as u8, p.y, p.x));
@@ -52,7 +52,7 @@ fn threats(ai: &Ai, view: &PlayerView, round: u32) -> Vec<Threat> {
             if found.iter().any(|t| t.square == square) {
                 continue;
             }
-            let Some(units) = crate::attack::threat_at(ai, view, round, square) else {
+            let Some(units) = crate::attack::threat_at(ai, view, square) else {
                 continue;
             };
             found.push(Threat { square, units });
@@ -69,7 +69,7 @@ pub fn run(
     events: &mut Vec<Event>,
 ) -> Vec<hecs::Entity> {
     ai.threatened = threatened.iter().map(|&(pos, _)| pos).collect();
-    let threats = threats(ai, &game.view(), game.round());
+    let threats = threats(ai, &game.view());
     let holders = ai.tasks(game).roles.members(Role::Perimeter);
     for serial in holders {
         let to = ai.tasks(game).roles.objective_of(serial, Role::Perimeter);

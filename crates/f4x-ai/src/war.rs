@@ -73,7 +73,7 @@ fn choose_target(
         for (_, owner, pos) in view.known_cities() {
             if owner != me && view.sees(pos) {
                 let strength = fighting_strength(&view, &view.hostile_at(pos).unwrap_or_default());
-                ai.city_memory.insert(pos, (strength, game.round()));
+                ai.city_memory.insert(pos, (strength, game.view().round()));
             }
         }
         if ai.campaign.is_some_and(|c| {
@@ -105,14 +105,8 @@ fn choose_target(
         }
         while ai.campaign.is_none() {
             let focus = race::enemy(ai, &view);
-            let towns = crate::war_plan::towns(
-                &view,
-                &ai.city_memory,
-                game.round(),
-                capital,
-                &ai.unreachable,
-                focus,
-            );
+            let towns =
+                crate::war_plan::towns(&view, &ai.city_memory, capital, &ai.unreachable, focus);
             let before = ai.war_plan.clone();
             let revised = crate::war_plan::revise(&mut ai.war_plan, &view, &towns, capital);
             for (old, new, goal) in [
@@ -130,7 +124,7 @@ fn choose_target(
                         break;
                     };
                     ai.unreachable.push(goal);
-                    ai.unreachable_since = game.round();
+                    ai.unreachable_since = game.view().round();
                 }
             }
         }
@@ -175,7 +169,7 @@ fn choose_target(
             ai.campaign = None;
             ai.crossing = None;
             ai.unreachable.push(city);
-            ai.unreachable_since = game.round();
+            ai.unreachable_since = game.view().round();
         }
     }
 }
@@ -189,7 +183,9 @@ pub(crate) fn march_on(
     target: Position,
 ) {
     let me = ai.player;
-    if game.round().saturating_sub(ai.unreachable_since) > game.levers().attack.unreachable_turns {
+    if game.view().round().saturating_sub(ai.unreachable_since)
+        > game.levers().attack.unreachable_turns
+    {
         ai.unreachable.clear();
     }
     let trip = {
@@ -205,7 +201,7 @@ pub(crate) fn march_on(
     };
     let too_long = !marching_on(ai, game, target).is_empty()
         && march_called_off(
-            game.round(),
+            game.view().round(),
             ai.march_started,
             trip,
             game.levers().attack.march_turns,
@@ -218,7 +214,7 @@ pub(crate) fn march_on(
                 player: me,
                 target: old,
                 units: marching.len() as u32,
-                turns: game.round().saturating_sub(ai.march_started),
+                turns: game.view().round().saturating_sub(ai.march_started),
                 target_changed: !too_long,
             });
         }
@@ -240,7 +236,7 @@ struct Need {
 }
 
 impl Need {
-    fn of(ai: &Ai, view: &PlayerView, round: u32, target: Position) -> Self {
+    fn of(ai: &Ai, view: &PlayerView, target: Position) -> Self {
         let tasks = view.tasks();
         let marching: Vec<hecs::Entity> = tasks
             .roles
@@ -249,8 +245,8 @@ impl Need {
             .filter(|&s| tasks.roles.objective_of(s, Role::March) == Some(target))
             .filter_map(|s| view.my_unit(s))
             .collect();
-        let wanted = crate::war_plan::strength_wanted(view, &ai.city_memory, round, target);
-        let gathered = if crate::phase::phase(view, round) == crate::phase::Phase::Win {
+        let wanted = crate::war_plan::strength_wanted(view, &ai.city_memory, target);
+        let gathered = if crate::phase::phase(view) == crate::phase::Phase::Win {
             f32::INFINITY
         } else {
             wanted
@@ -342,7 +338,7 @@ fn gather(
     let mut travel = Travel::of(&game.view(), ai.crossing);
     let (need, force, none_gets_there) = {
         let view = game.view();
-        let need = Need::of(ai, &view, game.round(), target);
+        let need = Need::of(ai, &view, target);
         let timed: Vec<(u32, hecs::Entity)> = candidates
             .iter()
             .filter_map(|&u| Some((travel.trip(&view, &[u], target)?.turns, u)))
@@ -358,12 +354,12 @@ fn gather(
     };
     if force.is_empty() {
         if none_gets_there && need.units == 0 {
-            give_up(ai, game.round(), target);
+            give_up(ai, game.view().round(), target);
         }
         return;
     }
     let Ok(beside) = assembly::beside(ai, game, &mut travel, target, &force) else {
-        give_up(ai, game.round(), target);
+        give_up(ai, game.view().round(), target);
         return;
     };
     let (near, away): (Vec<hecs::Entity>, Vec<hecs::Entity>) = {
@@ -376,7 +372,7 @@ fn gather(
     let point = assembly::rally(ai, game, &mut travel, target, beside, &away).unwrap_or(beside);
     let crossing_and_point: Vec<Position> = [Some(point), crossing].into_iter().flatten().collect();
     if !near.is_empty() && need.units == 0 {
-        ai.march_started = game.round();
+        ai.march_started = game.view().round();
     }
     let (_, staged) = assembly::take(ai, game, Role::March, &near, beside, target);
     for u in staged {
@@ -421,7 +417,7 @@ fn set_out(
         Ok(()) => {}
         Err(assembly::MarchError::Refused(_)) => return,
         Err(_) => {
-            give_up(ai, game.round(), target);
+            give_up(ai, game.view().round(), target);
             return;
         }
     }
@@ -431,7 +427,7 @@ fn set_out(
         units: units.len() as u32,
     });
     crate::assembly::end_campaign_musters(ai, game, target);
-    ai.march_started = game.round();
+    ai.march_started = game.view().round();
 }
 
 fn muster_and_walk(
@@ -565,7 +561,7 @@ fn land_on(
     let me = ai.player;
     let (need, force, begun) = {
         let view = game.view();
-        let need = Need::of(ai, &view, game.round(), target);
+        let need = Need::of(ai, &view, target);
         let tasks = view.tasks();
         let timed: Vec<(u32, hecs::Entity)> = free
             .iter()
@@ -1120,7 +1116,7 @@ mod tests {
         let weak = HashMap::from([(target, (1.0, 1))]);
         let strong = HashMap::from([(target, (average_strength(&view) * 9.0, 1))]);
         let wanted = |m: &HashMap<_, _>| {
-            crate::war_plan::units_for(&view, crate::war_plan::strength_wanted(&view, m, 2, target))
+            crate::war_plan::units_for(&view, crate::war_plan::strength_wanted(&view, m, target))
         };
         let least = view.levers().attack.min_march;
         assert_eq!(wanted(&weak), least, "the fewest a march starts with");

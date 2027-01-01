@@ -26,10 +26,9 @@ pub(crate) fn values(
     scene: &Scene,
     memory: &Memory,
     reachable: bool,
-    round: u32,
 ) -> Values {
     let k = view.levers().diplomacy_b;
-    let r = regard(view, me, other, scene, memory, round);
+    let r = regard(view, me, other, scene, memory);
     let (mine, theirs): (Power, Power) = (scene.power(me), scene.power(other));
     let (m, t) = (mine.score().max(1), theirs.score());
     let leader = leader_of(view, me);
@@ -110,10 +109,10 @@ fn choose_enemy(
     scene: &Scene,
     memory: &Memory,
     reach: &dyn Fn(PlayerId) -> bool,
-    round: u32,
 ) -> Option<(PlayerId, u32)> {
+    let round = view.round();
     let k = view.levers().diplomacy_b;
-    let value = |p| values(view, me, p, scene, memory, reach(p), round).enemy;
+    let value = |p| values(view, me, p, scene, memory, reach(p)).enemy;
     let free = |p: PlayerId| !matches!(known::treaty(view, me, p), Treaty::Pact | Treaty::Alliance);
     if let Some((e, since)) = memory.enemy {
         let alive = scene.others.contains(&e) && free(e);
@@ -135,10 +134,10 @@ fn choose_enemy(
 pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>, scene: &Scene) {
     let me = ai.player;
     let k = game.levers().diplomacy_b;
-    if game.round() < ai.memory.get().reviewed + k.review {
+    if game.view().round() < ai.memory.get().reviewed + k.review {
         return;
     }
-    ai.memory.put().reviewed = game.round();
+    ai.memory.put().reviewed = game.view().round();
     let reach: Vec<(PlayerId, bool)> = scene
         .others
         .iter()
@@ -147,7 +146,7 @@ pub(crate) fn run(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>, scene: 
     let reaches = |p: PlayerId| reach.iter().any(|&(q, r)| q == p && r);
     let chosen = {
         let memory = ai.memory.get();
-        choose_enemy(&game.view(), me, scene, &memory, &reaches, game.round())
+        choose_enemy(&game.view(), me, scene, &memory, &reaches)
     };
     ai.memory.put().enemy = chosen;
     if let Some((enemy, _)) = chosen {
@@ -178,8 +177,8 @@ pub(crate) fn open_to_war(
     scene: &Scene,
     other: PlayerId,
     reachable: bool,
-    round: u32,
 ) -> bool {
+    let round = view.round();
     let me = ai.player;
     let k = view.levers().diplomacy_b;
     if round < k.from_turn || !crate::attack::may_declare(view, other) {
@@ -194,10 +193,9 @@ pub(crate) fn open_to_war(
         .iter()
         .filter(|&&p| known::treaty(view, me, p) == Treaty::War)
         .count() as i32;
-    let v = values(view, me, other, scene, &ai.memory.get(), reachable, round).enemy
-        - wars * k.war_damp
+    let v = values(view, me, other, scene, &ai.memory.get(), reachable).enemy - wars * k.war_damp
         + view.war_wish_against(other);
-    let late = view.levers().planning.late_declare_cut as f32 * crate::phase::boldness(view, round);
+    let late = view.levers().planning.late_declare_cut as f32 * crate::phase::boldness(view);
     !busy && reachable && v as f32 >= k.declare as f32 - late
 }
 
@@ -210,7 +208,7 @@ fn declare(
     reachable: bool,
 ) {
     let me = ai.player;
-    if !open_to_war(ai, &game.view(), scene, enemy, reachable, game.round()) {
+    if !open_to_war(ai, &game.view(), scene, enemy, reachable) {
         return;
     }
     if ai
@@ -236,18 +234,9 @@ pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
         let scene = Scene::new(&game.view());
         let due = memory
             .with(other)
-            .is_none_or(|d| d.courted == 0 || game.round() >= d.courted + k.court_cool);
+            .is_none_or(|d| d.courted == 0 || game.view().round() >= d.courted + k.court_cool);
         (
-            values(
-                &game.view(),
-                me,
-                other,
-                &scene,
-                &memory,
-                false,
-                game.round(),
-            )
-            .friend,
+            values(&game.view(), me, other, &scene, &memory, false).friend,
             due,
         )
     };
@@ -272,7 +261,7 @@ pub(crate) fn court(ai: &Ai, game: &mut Seat, events: &mut Vec<Event>, other: Pl
         None => false,
     };
     if done {
-        ai.memory.put().courted(other, game.round());
+        ai.memory.put().courted(other, game.view().round());
     }
     done
 }
@@ -333,7 +322,6 @@ pub(crate) mod tests {
             &scene,
             &Memory::default(),
             reach,
-            w.round(),
         )
     }
 
@@ -342,15 +330,7 @@ pub(crate) mod tests {
         let mut w = pair(30, 1, 100);
         let enemy = |w: &Game, memory: &Memory| {
             let scene = Scene::new(&PlayerView::new(w, P0));
-            choose_enemy(
-                &PlayerView::new(w, P0),
-                P0,
-                &scene,
-                memory,
-                &|_| true,
-                w.round(),
-            )
-            .map(|(p, _)| p)
+            choose_enemy(&PlayerView::new(w, P0), P0, &scene, memory, &|_| true).map(|(p, _)| p)
         };
         assert_eq!(
             enemy(&w, &Memory::default()),
@@ -428,27 +408,12 @@ pub(crate) mod tests {
 
     fn seen(w: &Game, other: PlayerId, memory: &Memory) -> Values {
         let scene = Scene::new(&PlayerView::new(w, P0));
-        values(
-            &PlayerView::new(w, P0),
-            P0,
-            other,
-            &scene,
-            memory,
-            true,
-            w.round(),
-        )
+        values(&PlayerView::new(w, P0), P0, other, &scene, memory, true)
     }
 
     fn chosen(w: &Game, memory: &Memory) -> Option<(PlayerId, u32)> {
         let scene = Scene::new(&PlayerView::new(w, P0));
-        choose_enemy(
-            &PlayerView::new(w, P0),
-            P0,
-            &scene,
-            memory,
-            &|_| true,
-            w.round(),
-        )
+        choose_enemy(&PlayerView::new(w, P0), P0, &scene, memory, &|_| true)
     }
 
     fn ill_will_for(w: &Game, range: std::ops::Range<i32>) -> i32 {
@@ -475,16 +440,7 @@ pub(crate) mod tests {
         let near = seen(&w, P1, &memory).enemy;
         assert!(near >= k.enemy_min, "{near}");
         let scene = Scene::new(&PlayerView::new(&w, P0));
-        let far = values(
-            &PlayerView::new(&w, P0),
-            P0,
-            P1,
-            &scene,
-            &memory,
-            false,
-            w.round(),
-        )
-        .enemy;
+        let far = values(&PlayerView::new(&w, P0), P0, P1, &scene, &memory, false).enemy;
         assert!(far < k.enemy_min, "{far}");
     }
 
@@ -637,10 +593,10 @@ pub(crate) mod tests {
             fame_lost: 0,
         };
         let enough = vec![razed; (k.ruth_cap / k.ruth_raze + 1) as usize];
-        afraid.notice(P0, &PlayerView::new(&w, P0), w.round(), &enough);
+        afraid.notice(P0, &PlayerView::new(&w, P0), &enough);
         afraid.opinions = calm.opinions.clone();
         let scene = Scene::new(&PlayerView::new(&w, P0));
-        let fear = |m: &Memory| regard(&PlayerView::new(&w, P0), P0, P1, &scene, m, w.round()).fear;
+        let fear = |m: &Memory| regard(&PlayerView::new(&w, P0), P0, P1, &scene, m).fear;
         assert!(fear(&calm) < k.strike_fear, "{}", fear(&calm));
         assert!(fear(&afraid) >= k.strike_fear, "{}", fear(&afraid));
         assert_eq!(
@@ -661,7 +617,7 @@ pub(crate) mod tests {
             .set_friendship(&PlayerView::new(&w, P0), P0, P1, willing);
         let open = |w: &Game, ai: &Ai| {
             let view = PlayerView::new(w, ai.player);
-            open_to_war(ai, &view, &Scene::new(&view), P1, true, w.round())
+            open_to_war(ai, &view, &Scene::new(&view), P1, true)
         };
         assert!(open(&w, &ai), "enough for a first war");
         w.declare_war(P0, other);
@@ -687,7 +643,6 @@ pub(crate) mod tests {
                 &scene,
                 &ai.memory.get(),
                 true,
-                w.round(),
             )
             .enemy;
             assert!(value - k.war_damp >= k.declare, "{value}");
@@ -695,14 +650,7 @@ pub(crate) mod tests {
                 scene.power(P0).military < k.busy_army_x * scene.power(other).military.max(1);
             (
                 busy,
-                open_to_war(
-                    &ai,
-                    &PlayerView::new(&w, ai.player),
-                    &scene,
-                    P1,
-                    true,
-                    w.round(),
-                ),
+                open_to_war(&ai, &PlayerView::new(&w, ai.player), &scene, P1, true),
             )
         };
         assert_eq!(open(1), (false, true), "a straggler does not hold it back");

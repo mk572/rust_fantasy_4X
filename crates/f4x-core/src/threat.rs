@@ -21,14 +21,14 @@ pub struct Threat {
 }
 
 impl World {
-    pub(crate) fn process_threats(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
+    pub(crate) fn process_threats(&mut self, rng: &mut GameRng) -> Vec<Event> {
         let mut events = Vec::new();
         if self.settings.world.raiders_enabled {
-            events.extend(self.make_raiders(round, rng));
+            events.extend(self.make_raiders(rng));
         }
         if self.settings.monsters_roam() {
-            events.extend(self.make_monsters(round, rng));
-            events.extend(self.node_raids(round, rng));
+            events.extend(self.make_monsters(rng));
+            events.extend(self.node_raids(rng));
         }
         events
     }

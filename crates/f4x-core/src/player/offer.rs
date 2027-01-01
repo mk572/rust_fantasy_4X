@@ -203,12 +203,7 @@ impl World {
         )
     }
 
-    pub(crate) fn determine_offers(
-        &mut self,
-        id: PlayerId,
-        round: u32,
-        rng: &mut GameRng,
-    ) -> Vec<Event> {
+    pub(crate) fn determine_offers(&mut self, id: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let mut events = Vec::new();
         let old = self
             .player_component_mut::<Offers>(id)
@@ -223,7 +218,7 @@ impl World {
         for offer in &old {
             self.release_offer(id, offer);
         }
-        for offer in self.offers_for(id, self.turn_progress(round), rng) {
+        for offer in self.offers_for(id, rng) {
             if let Some(o) = self.player_component_mut::<Offers>(id) {
                 o.0.push(offer.clone());
             }
@@ -263,9 +258,10 @@ impl World {
             .find(|&e| items.item(e).as_ref() == Some(item))
     }
 
-    fn offers_for(&mut self, player: PlayerId, round: u32, rng: &mut GameRng) -> Vec<Offer> {
+    fn offers_for(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Offer> {
+        let round = self.turn_progress();
         let mut offers = Vec::new();
-        self.grow_waiting_heroes(player, round, rng);
+        self.grow_waiting_heroes(player, rng);
         self.shape_own_heroes(player);
         if !self.can_be_offered(player) {
             return offers;
@@ -278,7 +274,7 @@ impl World {
         let mercenary_percent = self.mercenary_percent(player, percent);
 
         let heroes_on = self.settings.world.heroes_enabled;
-        let sure = self.sure_offers(player, round);
+        let sure = self.sure_offers(player);
         // Each roll is made first, so a sure offer changes no dice.
         let items_come = round >= self.content.rules.config.offer.item_first_turn;
         let out_of = match self.content.rules.config.offer.item_out_of {
@@ -328,7 +324,8 @@ impl World {
     }
 
     /// Which offers the wizard's retorts bring this turn whatever the dice say.
-    fn sure_offers(&self, player: PlayerId, round: u32) -> Sure {
+    fn sure_offers(&self, player: PlayerId) -> Sure {
+        let round = self.turn_progress();
         let month = self.content.rules.config.date(round).0 as u8 + 1;
         let mut sure = Sure::default();
         let Some(wizard) = self.wizard(player) else {
@@ -384,7 +381,7 @@ impl World {
     }
 
     fn item_offer(&mut self, player: PlayerId, rng: &mut GameRng) -> Option<Offer> {
-        let round = self.turn_progress(self.round());
+        let round = self.turn_progress();
         let value = match self.content.rules.config.offer.item_value {
             Some(v) if round <= v.until_turn => v.per_turn * round,
             Some(v) => {

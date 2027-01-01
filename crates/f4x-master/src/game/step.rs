@@ -33,10 +33,6 @@ pub fn turn_players(world: &World) -> Vec<PlayerId> {
 }
 
 impl Game {
-    pub fn round(&self) -> u32 {
-        self.state.round
-    }
-
     pub fn phase(&self) -> Option<Phase> {
         self.state.phase
     }
@@ -99,31 +95,30 @@ impl Game {
             Step::PlayRound => self.turn_players().to_vec(),
             _ => Vec::new(),
         };
-        let round = self.round();
-        let next = match step {
-            Step::StartRound | Step::PlayRound => round + 1,
-            _ => round,
-        };
         let (rng, over) = (&mut self.state.rng, &mut self.state.game_over);
         let mut events = self.world.advance(|world| match step {
-            Step::StartRound => world.start_round(next, rng),
-            Step::StartTurn(player) => world.start_player_turn(player, round, rng),
+            Step::StartRound => open_round(world, rng),
+            Step::StartTurn(player) => world.start_player_turn(player, rng),
             Step::EndTurn(player) => world.end_player_turn(player, rng),
             Step::EndRound => world.end_round(rng),
-            Step::PlayRound => whole_round(world, rng, &players, round, over),
+            Step::PlayRound => whole_round(world, rng, &players, over),
         });
-        self.state.round = next;
         self.open_reactions(&events);
         events.extend(self.check_end());
         events
     }
 }
 
+/// The round number moves on here and nowhere else.
+fn open_round(world: &mut World, rng: &mut GameRng) -> Vec<Event> {
+    world.advance_round();
+    world.start_round(rng)
+}
+
 fn whole_round(
     world: &mut World,
     rng: &mut GameRng,
     players: &[PlayerId],
-    round: u32,
     over: &mut Option<GameOver>,
 ) -> Vec<Event> {
     let mut events = Vec::new();
@@ -133,11 +128,11 @@ fn whole_round(
         }
     }
     events.extend(world.end_round(rng));
-    events.extend(judge(world, round, over));
-    events.extend(world.start_round(round + 1, rng));
+    events.extend(judge(world, over));
+    events.extend(open_round(world, rng));
     for &p in players {
         if !world.is_dormant(p) {
-            events.extend(world.start_player_turn(p, round + 1, rng));
+            events.extend(world.start_player_turn(p, rng));
         }
     }
     events

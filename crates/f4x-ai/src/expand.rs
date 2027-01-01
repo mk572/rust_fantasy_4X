@@ -18,8 +18,8 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
             .collect();
         view.sort_by_serial(&mut mine);
         let due = {
-            ai.sites.refreshed(&view, game.round());
-            ai.sites.rebuilt_on(game.round())
+            ai.sites.refreshed(&view);
+            ai.sites.rebuilt_on(game.view().round())
         };
         let tasks = view.tasks();
         let free: Vec<Free> = mine
@@ -31,7 +31,7 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                         || tasks
                             .roles
                             .get(serial)
-                            .is_some_and(|a| a.since == game.round()))
+                            .is_some_and(|a| a.since == game.view().round()))
             })
             .filter_map(|&u| {
                 Some(Free {
@@ -41,7 +41,7 @@ pub fn settlers(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                 })
             })
             .collect();
-        let list = ai.sites.refreshed(&view, game.round()).to_vec();
+        let list = ai.sites.refreshed(&view).to_vec();
         let taken = tasks.roles.targets(Role::Settle);
         (
             mine,

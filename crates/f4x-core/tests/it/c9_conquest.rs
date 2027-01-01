@@ -462,7 +462,7 @@ fn finishing_the_spell_of_mastery_is_recorded_at_once_and_scores_it_for_the_cast
         f.w.scenario_casting(f.a, spell, 0);
         f.w.end_player_turn(f.a);
         assert_eq!(f.w.mastered_by(), Some(f.a), "{}", f.name);
-        let (won, lost) = (f.w.score(f.a, 1), f.w.score(f.b, 1));
+        let (won, lost) = (f.w.score(f.a), f.w.score(f.b));
         assert!(
             won.mastery > 0 && lost.mastery == 0,
             "{}: {won:?} {lost:?}",
@@ -476,7 +476,8 @@ fn finishing_the_spell_of_mastery_is_recorded_at_once_and_scores_it_for_the_cast
             assert!(won.total() > lost.total(), "{}: {won:?} {lost:?}", f.name);
             let rules = f.w.content().rules.config.score.flat.expect("flat");
             let ages = rules.lost_turns_per_percent * (rules.lost_most + 1);
-            let late = f.w.score(f.b, ages).flat.and_then(|t| t.lost_percent);
+            f.w.set_round(ages);
+            let late = f.w.score(f.b).flat.and_then(|t| t.lost_percent);
             assert_eq!(late, Some(rules.lost_most as i32), "{}", f.name);
             continue;
         }

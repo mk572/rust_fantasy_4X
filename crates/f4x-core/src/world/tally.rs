@@ -44,7 +44,6 @@ impl Strength {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoundTally {
-    pub round: u32,
     cities: Vec<(Position, CityOutput)>,
     players: Vec<(PlayerId, Strength)>,
 }
@@ -67,7 +66,7 @@ impl World {
         &self.tally
     }
 
-    pub(crate) fn reckon_tally(&mut self, round: u32) {
+    pub(crate) fn reckon_tally(&mut self) {
         let economy = self.economy();
         let cities: Vec<(Position, CityOutput)> = economy
             .cities()
@@ -109,10 +108,6 @@ impl World {
                 )
             })
             .collect();
-        self.tally = RoundTally {
-            round,
-            cities,
-            players,
-        };
+        self.tally = RoundTally { cities, players };
     }
 }

@@ -12,11 +12,10 @@ pub(crate) fn respond(
     minds: &Diplomats,
     proposal: Proposal,
     deal: Deal,
-    round: u32,
 ) -> Reply {
     let (judge, asker) = (proposal.to, proposal.from);
     let k = view.levers().diplomacy_b;
-    let short = crate::diplo_b_talk::shortfall(view, asker, judge, deal, minds, round);
+    let short = crate::diplo_b_talk::shortfall(view, asker, judge, deal, minds);
     if short > k.counter_reach {
         return Reply::Reject;
     }

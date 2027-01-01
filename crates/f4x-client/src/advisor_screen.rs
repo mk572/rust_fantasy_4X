@@ -55,8 +55,7 @@ impl App {
         for id in others {
             self.game.world_mut().make_contact(HUMAN, id);
         }
-        let round = self.game.round();
-        self.game.world_mut().scenario_reckon_tally(round);
+        self.game.world_mut().scenario_reckon_tally();
         self.open_page(Screen::Astrologer, AstrologerPage);
     }
 }

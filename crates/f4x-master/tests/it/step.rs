@@ -14,7 +14,6 @@ fn a_whole_round_is_the_steps_for_every_player() {
     for ((name, mut a), (_, mut b)) in games().into_iter().zip(games()) {
         a.play_round();
         let players = b.turn_players().to_vec();
-        let round = b.round();
         for &p in &players {
             if !b.is_dormant(p) {
                 let (world, rng) = b.world_and_rng();
@@ -23,11 +22,12 @@ fn a_whole_round_is_the_steps_for_every_player() {
         }
         let (world, rng) = b.world_and_rng();
         world.advance(|w| w.end_round(rng));
-        world.advance(|w| w.start_round(round + 1, rng));
+        world.advance_round();
+        world.advance(|w| w.start_round(rng));
         for &p in &players {
             if !b.is_dormant(p) {
                 let (world, rng) = b.world_and_rng();
-                world.advance(|w| w.start_player_turn(p, round + 1, rng));
+                world.advance(|w| w.start_player_turn(p, rng));
             }
         }
         assert_eq!(text(a.world()), text(b.world()), "{name}");

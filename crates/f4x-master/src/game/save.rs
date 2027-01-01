@@ -25,7 +25,6 @@ pub type Plans = Vec<(PlayerId, String)>;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameState {
     pub rng: GameRng,
-    pub round: u32,
     #[serde(default)]
     pub phase: Option<Phase>,
     #[serde(default)]
@@ -39,10 +38,9 @@ pub struct GameState {
 }
 
 impl GameState {
-    pub fn first_round(rng: GameRng, players: Vec<PlayerId>) -> Self {
+    pub fn first(rng: GameRng, players: Vec<PlayerId>) -> Self {
         Self {
             rng,
-            round: f4x_core::world::FIRST_ROUND,
             phase: None,
             game_over: None,
             players,
@@ -116,7 +114,6 @@ impl SaveFile {
         let (world, battle, notes) = self.world.restore_with_battle(content, check)?;
         let state = self.game;
         let mut game = Game::new(world, state.rng.clone());
-        game.world.set_round(state.round);
         game.state = state;
         game.battle = battle;
         Ok(Restored {
@@ -203,7 +200,7 @@ pub fn summarize_save(path: &Path) -> Result<SaveSummary, SaveError> {
         .map_or_else(String::new, |w| w.name.clone());
     Ok(SaveSummary {
         wizard,
-        turn: save.game.round,
+        turn: save.world.round,
         finished: save.game.game_over.is_some(),
     })
 }

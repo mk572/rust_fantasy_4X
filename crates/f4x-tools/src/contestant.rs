@@ -28,7 +28,7 @@ pub trait Contestant {
     fn record_refusals(&mut self, on: bool);
     fn take_refusals(&self) -> Vec<Refused>;
     fn describe(&self, world: &World) -> String;
-    fn diplomacy_note(&self, _world: &World, _round: u32) -> String {
+    fn diplomacy_note(&self, _world: &World) -> String {
         String::new()
     }
     fn unmet_spell_wants(&self) -> Vec<(&'static str, u32)> {
@@ -54,7 +54,7 @@ trait Reads {
     fn play_turn(&mut self, seat: &mut Seat) -> Vec<Event>;
     fn react(&mut self, seat: &mut Seat) -> Vec<Event>;
     fn notice(&mut self, game: &Game, events: &[Event]);
-    fn diplomacy_note(&self, world: &World, round: u32) -> String;
+    fn diplomacy_note(&self, world: &World) -> String;
     fn scout_targets(&self, world: &World) -> Vec<(u64, f4x_core::map::Position)>;
     #[allow(clippy::type_complexity)]
     fn landing(
@@ -75,10 +75,10 @@ macro_rules! reads {
             }
             fn notice(&mut self, game: &Game, events: &[Event]) {
                 let view = PlayerView::new(game, self.player);
-                $krate::Ai::notice(self, &view, game.round(), events);
+                $krate::Ai::notice(self, &view, events);
             }
-            fn diplomacy_note(&self, world: &World, round: u32) -> String {
-                $krate::Ai::diplomacy_note(self, &PlayerView::new(world, self.player), round)
+            fn diplomacy_note(&self, world: &World) -> String {
+                $krate::Ai::diplomacy_note(self, &PlayerView::new(world, self.player))
             }
             fn scout_targets(&self, world: &World) -> Vec<(u64, f4x_core::map::Position)> {
                 $krate::Ai::scout_targets(self, &PlayerView::new(world, self.player))
@@ -155,8 +155,8 @@ macro_rules! contestant {
             fn react(&mut self, seat: &mut Seat) -> Vec<Event> {
                 Reads::react(self, seat)
             }
-            fn diplomacy_note(&self, world: &World, round: u32) -> String {
-                Reads::diplomacy_note(self, world, round)
+            fn diplomacy_note(&self, world: &World) -> String {
+                Reads::diplomacy_note(self, world)
             }
             $(
                 fn plans(&self) -> Option<String> {
@@ -298,7 +298,7 @@ impl Controller for ContestantSeat<'_> {
             *p.borrow_mut() = format!(
                 "seed {} turn {} player {}",
                 seat.game_mut().seed(),
-                seat.round(),
+                seat.view().round(),
                 self.contestant.player().0
             );
         });

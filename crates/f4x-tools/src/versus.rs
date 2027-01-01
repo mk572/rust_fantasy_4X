@@ -147,7 +147,7 @@ pub fn diff(args: &[String]) -> Result<(), String> {
             .into_iter()
             .filter(|&p| world.is_wizard(p))
         {
-            let line: Vec<String> = Standing::of(&world, p, world.round())
+            let line: Vec<String> = Standing::of(&world, p)
                 .rows()
                 .iter()
                 .map(|(name, v)| format!("{name} {v}"))

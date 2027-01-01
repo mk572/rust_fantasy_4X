@@ -18,12 +18,7 @@ struct Ship {
 }
 
 impl World {
-    pub(crate) fn keep_bridges(
-        &mut self,
-        player: PlayerId,
-        round: u32,
-        rng: &mut GameRng,
-    ) -> Vec<Event> {
+    pub(crate) fn keep_bridges(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
         let ships: Vec<Ship> = {
             let view = PlayerView::new(self, player);
             let tasks = view.tasks();
@@ -60,12 +55,12 @@ impl World {
                         unit: ship,
                         on: false,
                     };
-                    self.helper_order(player, order, round, rng, &mut events);
+                    self.helper_order(player, order, rng, &mut events);
                 }
                 continue;
             }
             let Some(post) = post else {
-                self.change_task(player, Change::ReleaseAny { serial }, round);
+                self.change_task(player, Change::ReleaseAny { serial });
                 continue;
             };
             if at == Some(post) {
@@ -74,10 +69,10 @@ impl World {
                         unit: ship,
                         on: true,
                     };
-                    self.helper_order(player, order, round, rng, &mut events);
+                    self.helper_order(player, order, rng, &mut events);
                 }
             } else if !ordered {
-                self.helper_walk(player, vec![ship], post, round, rng, &mut events);
+                self.helper_walk(player, vec![ship], post, rng, &mut events);
             }
         }
         events

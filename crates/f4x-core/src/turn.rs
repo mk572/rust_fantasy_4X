@@ -9,15 +9,14 @@ use rand::Rng as _;
 use rand::SeedableRng;
 
 impl World {
-    pub fn start_round(&mut self, round: u32, rng: &mut GameRng) -> Vec<Event> {
-        self.round.set(round);
+    pub fn start_round(&mut self, rng: &mut GameRng) -> Vec<Event> {
+        let round = self.round();
         self.diplomacy.age_wars(1);
         let mut events = vec![Event::TurnStarted { turn: round }];
-        let progress = self.turn_progress(round);
-        events.extend(self.process_events(progress, rng));
-        events.extend(self.process_threats(progress, rng));
-        self.reckon_tally(round);
-        events.extend(self.check_final_war(round));
+        events.extend(self.process_events(rng));
+        events.extend(self.process_threats(rng));
+        self.reckon_tally();
+        events.extend(self.check_final_war());
         events
     }
 
@@ -36,12 +35,8 @@ impl World {
         HalfInt::from_int(moves.map(|&(_, more)| more).sum())
     }
 
-    pub fn start_player_turn(
-        &mut self,
-        player: PlayerId,
-        round: u32,
-        rng: &mut GameRng,
-    ) -> Vec<Event> {
+    pub fn start_player_turn(&mut self, player: PlayerId, rng: &mut GameRng) -> Vec<Event> {
+        let round = self.round();
         self.reopen_sales(player);
         let mut events = self.process_stasis(player, rng);
         if round > 1 {
@@ -60,7 +55,7 @@ impl World {
                 self.strip::<crate::unit::Standby>(unit);
             }
         }
-        events.extend(self.determine_offers(player, round, rng));
+        events.extend(self.determine_offers(player, rng));
         events.extend(self.process_purify(player));
         self.unload_in_ports(player);
         events.extend(self.sail_marooned(player));
@@ -187,7 +182,7 @@ impl World {
         self.cool_volcanoes(&mut cooling);
         self.fade_corruption(&mut cooling);
         events.extend(self.change_land(rng));
-        self.climate_curses(self.round.get(), rng);
+        self.climate_curses(rng);
         self.record_history();
         self.process_diplomacy();
         events
