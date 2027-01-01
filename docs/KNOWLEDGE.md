@@ -801,3 +801,16 @@ on it, because its author sets brackets; read those few with this in mind.
   longer stands before a wall or a chasm until time runs out: 8 of 250 walled cities against 74.
 - Whole games (`soak-versus --mixed-only`, 6 seeds of 4 wizards, 150 turns), a wizard with the new orders against the
   old in the same seat: cities +1.7 +-0.4, battles won +8.5 +-1.8, units lost in battle -10.4 +-4.8. No game was over by then.
+
+## What 400 games of the AI look like (2 January 2027)
+
+Commit `9668beb4`, seeds 1 to 100 with each of 2 to 5 wizards, 1000 turns, no mods (`f4x-tools soak`, `soak_report.py`). "Chance" is
+the wins of a group if all wizards of a game were alike, +- two standard errors.
+
+- Every game was won, the last on turn 715. Two wizards: 75 of 100 by conquest. Three or more: 268 of 300 by the Spell of Mastery.
+- Myrror is a handicap: 63 wins, chance 100 +-17. Its wizards live longer but have fewer cities and units.
+- Race decides most: barbarians, halflings and lizardmen win 45 to 50%, high elves 9% (chance 30%), trolls 1 of 88 (chance 22).
+- Warlord (45 wins, chance 28 +-9) and Alchemy (34, chance 25 +-8) are the strong retorts. The realm of magic makes no difference.
+- Independent cities took the last city of 186 of the 563 defeated wizards, 58 of them before turn 100 (rival wizards: 3 by then).
+- 48 of the original's 214 spells were never cast, Sprites and Mana Leak among the common ones. Web is a fifth of all battle casts.
+- Winners also train and cast more of nearly everything, because they live longer: a unit's or spell's share of wins shows nothing about its worth.

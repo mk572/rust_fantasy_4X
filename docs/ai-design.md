@@ -201,6 +201,7 @@ mods uses. The learned battle AI uses the scripted one as baseline and expert.
 - **Soak** (`f4x-tools soak`): deterministic games of AIs; reports winners, battles, cities, wars, refused
   orders, dropped plans, failed settlers, units adrift, spells cast. `--grant-mastery`, `--mastery off`,
   `--from SAVE`, `soak-diff`. Long runs go through `scripts/cool_run.sh`.
+  The current numbers: `KNOWLEDGE.md`, "What 400 games of the AI look like"; all tables in `docs/soak-baseline.md` (local, not in git).
 - **New against old** (`soak-versus`, `scripts/ai_battle.py`): `scripts/fork_ai.py` freezes the AI as
   `crates/f4x-ai-ref` (git-ignored) with all its settings, those of the mods too; a run with a mod whose AI settings
   only the live AI has is refused. The tool never forks it itself, so a run never
