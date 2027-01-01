@@ -107,7 +107,7 @@ impl World {
         self.race_of_player(owner).is_some()
     }
 
-    pub(super) fn level_xp(&self, unit: hecs::Entity, level: usize) -> Option<u32> {
+    pub(crate) fn level_xp(&self, unit: hecs::Entity, level: usize) -> Option<u32> {
         let path = self.units().unit_level_path(unit)?;
         path.levels
             .get(level.min(path.levels.len().checked_sub(1)?))

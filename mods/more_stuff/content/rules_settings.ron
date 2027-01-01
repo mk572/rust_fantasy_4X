@@ -46,7 +46,7 @@ Patch(
         (num: 37 /* Skilled Wizard */, score_percent: 1, tab: Some(5), rules: (fortress: [(of: Human, skill: 100)])),
         // `EndofCombat.CAS`.
         (num: 38 /* Bookworm */, score_percent: 75, tab: Some(6), rules: (book_prize: Some((one_in: Some(5), spells: [(3, 1, 0, 0), (1, 1, 1, 0), (1, 1, 1, 1)])))),
-        (num: 39 /* Paradise */, score_percent: 100, tab: Some(7), rules: (start_relations: Some(Allied))),
-        (num: 40 /* World of Hate */, score_percent: 100, tab: Some(7), excludes: [39], rules: (start_relations: Some(AtWar))),
+        (num: 39 /* Paradise */, score_percent: 100, tab: Some(7), rules: (start_relations: Some(Allied), start_feeling: Some(100))),
+        (num: 40 /* World of Hate */, score_percent: 100, tab: Some(7), excludes: [39], rules: (start_relations: Some(AtWar), start_feeling: Some(-100))),
     ]),
 )

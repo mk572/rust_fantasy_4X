@@ -2,7 +2,7 @@
 [
     (index: 20024, title: "Viking townsfolk", text: "Viking cities grow fast (+90 people a turn), and so do their outposts. Every soldier and ship of theirs is immune to fire and hits 5% more often. They build Longships in place of the Trireme, the Galley and the Warship, and Mud Makers in place of the Catapult. They cannot build a Colosseum, a Sages Guild, an Oracle, a Parthenon, a Cathedral or a Shipyard."),
     (index: 20101, title: "Stone Strength", text: "A unit in battle gains +1 melee attack and +1 armor, and +1 thrown attack if it has one."),
-    (index: 20102, title: "Kiss of Death", text: "An enemy unit that fails to resist at -13 loses a hit point each turn with a chance of 66%."),
+    (index: 20102, title: "Kiss of Death", text: "An enemy unit that fails to resist at -13 loses a hit point each turn with a chance of 66%. If that kills it, it rises as undead for the winner."),
     (index: 20103, title: "Berserk Fury", text: "While the unit is wounded, its own melee and ranged attack count twice."),
     (index: 20148, title: "Brewery", text: "Dark beer for warriors and farmers alike."),
     (index: 20160, title: "Witchhouse", text: "A hut that strangers had better pass by."),
@@ -14,7 +14,7 @@
     (index: 20028, title: "Atlantean townsfolk", text: "Atlantean cities grow slowly (+20 people a turn). Their units have 1 more of each value and resist lightning, but cost twice the production, gold and food. Barge, Submarine, Battle Barge and Zeppelin take the place of the ships of others, the Fire Catapult that of the Catapult. They may build almost everything: a Monastery, Golden Walls and, at the coast, a Sea Maze."),
     (index: 20104, title: "No Healing", text: "Time does not close the wounds of this unit, and no healer and no spell can mend them in a battle."),
     (index: 20105, title: "Dives", text: "In a battle at sea the unit is invisible."),
-    (index: 20106, title: "Recharge", text: "A unit in battle gets 4 more shots."),
+    (index: 20106, title: "Recharge", text: "A unit in battle gets 4 more shots. One that does not shoot gets a random ranged attack of strength 1 to 5."),
     (index: 20107, title: "Little Dragon", text: "A small dragon flies into the battle and breathes fire for its summoner."),
     (index: 20108, title: "Magic Missile", text: "A blow of strength 6 on every figure of the unit. It and every unit next to it, friend or foe, then lose up to the hit points of one figure, whatever their armor."),
     (index: 20139, title: "Moldy Walls", text: "Walls so rotten that no spell of the elements takes hold on those behind them."),
@@ -90,7 +90,7 @@
     (index: 20284, title: "Teleport", text: "Until your turn ends the unit moves at once to any free square."),
     (index: 20285, title: "Retreat", text: "Your casting skill on the map is 3 higher. Spellcasters who defend the city have 1 more mana for each year of the game."),
     (index: 20286, title: "Wheel of Fortune", text: "About a quarter of your new normal units have a random gift, and a tenth a random flaw. With a Tree of Knowledge there are greater gifts, and flaws are rarer."),
-    (index: 20287, title: "Mockery", text: "The city has 1 more rebel, and about once in ten turns everybody in it rebels for a turn."),
+    (index: 20287, title: "Mockery", text: "The city has 1 more rebel, and about once in ten turns everybody in it rebels for a turn. If it is a capital, all other wizards think less of its owner."),
     (index: 20289, title: "Oblivion", text: "The unit resists at -5 or forgets its special abilities for the battle: its immunities, touches, gazes, flight and spells. Its thrown weapons and breath fall to 0."),
     (index: 20290, title: "Magic Mushrooms", text: "Each citizen gives a quarter of a point of power. The low land of the city turns to swamp, and each square has a chance of 7% to grow Nightshade."),
     (index: 20291, title: "Lagoon", text: "The low land next to the city turns to sea where no mineral lies and nobody stands. The city can grow by 7 more, and at least to 18."),
@@ -102,4 +102,5 @@
     (index: 20297, title: "Tactician", text: "Your heroes gain +1 to attacks, defense, resistance and hit points. Units that teleport strike first, and those without a body are not struck first. Walking units are 10% better to hit and to block on ground they know: foresters in woods, mountaineers on rocks, water walkers in swamps, trolls on ice and nomads on sand. Every ranged attack from rocks hits 10% more often. You know Summon Hero from the start."),
     (index: 20298, title: "Piracy", text: "When the battle is won and a pirate lives to the end, you get up to 99 {@gold} for each enemy ship sunk."),
     (index: 20299, title: "Bounty Hunter", text: "When the battle is won and a bounty hunter lives to the end, you get 100 {@gold} for each level of every enemy hero killed."),
+    (index: 20300, title: "Buried", text: "The unit is stuck in the ground. It cannot leave its square in a battle unless it flies."),
 ]

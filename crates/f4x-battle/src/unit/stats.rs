@@ -49,6 +49,8 @@ pub struct Stats {
     pub special_level: i32,
     pub poison: i32,
     pub ranged_kind: RangedKind,
+    /// The shots that spells laid in the battle add.
+    pub ammo_laid: i32,
     pub flags: UnitFlags,
     pub abilities: Vec<Ability>,
     pub granted: Vec<Ability>,
@@ -199,6 +201,7 @@ impl Stats {
         let comp = |stat: Stat, base: i32| compute(stat, base, mods);
         self.own_melee = comp(Stat::Melee, self.own_melee);
         self.own_ranged = comp(Stat::Ranged, self.own_ranged);
+        self.ammo_laid = comp(Stat::Ammo, self.ammo_laid);
         self.own_thrown = compute(
             Stat::Thrown,
             self.own_thrown,
@@ -820,7 +823,7 @@ impl BattleUnit {
             && !own_ammo
             && (sheet.hero.is_some_and(|h| h.casting_skill > 0)
                 || rules.is_some_and(|r| caster_mana_of(&s.abilities, r) > 0));
-        s.ammo = ammo_max - self.ammo_used;
+        s.ammo = ammo_max + s.ammo_laid - self.ammo_used;
         if shoots_with_mana {
             s.ammo = s.ammo.min(s.mana / shot_mana);
         }

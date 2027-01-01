@@ -1975,6 +1975,7 @@ fn check_trained(r: &Rules, gift: &crate::rules::UnitGift, who: &str, p: &mut Is
         | G::WithBuilding { gift, .. }
         | G::AtFortress(gift)
         | G::IfUndead(gift)
+        | G::Lacks { gift, .. }
         | G::Afloat(gift) => check_trained(r, gift, who, p),
         G::OneOf(choices) => {
             for gift in choices.iter().flatten() {
@@ -2040,6 +2041,11 @@ fn check_spells(r: &Rules, p: &mut Issues) {
             p.missing(F, &who, "effects (it does nothing)");
         }
         check_summon_gifts(r, s, &who, p);
+        for &a in s.random_shot.iter().flat_map(|shot| &shot.kinds) {
+            if r.abilities.try_get(a).is_none() {
+                p.dangling(F, &who, "random_shot", "ability", a.num());
+            }
+        }
         if let Some(keeper) = s.lasting_under {
             if r.spells.try_get(keeper).is_none() {
                 p.dangling(F, &who, "lasting_under", "spell", keeper.num());

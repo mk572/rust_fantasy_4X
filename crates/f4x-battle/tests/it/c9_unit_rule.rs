@@ -297,6 +297,24 @@ fn the_touches_of_a_focused_unit_go_with_its_blows_alone() {
 }
 
 #[test]
+fn focus_magic_cast_in_a_battle_gives_the_shots_it_says() {
+    let content = content();
+    let numbers = content.rules.config.spell_effects.focus_magic;
+    let (focus, _) = content
+        .rules
+        .spells
+        .iter()
+        .find(|(_, d)| UnitEffect::FocusMagic.is_in(d))
+        .expect("the spell");
+    let mut b = Battle::from_facts(&plain_facts(plain(), plain())).battle;
+    assert!(b.units[0].own_ranged <= 0 && b.units[0].ammo == 0);
+    let player = b.attacker;
+    b.lay_enchantment(0, focus, player);
+    assert_eq!(b.units[0].ammo, numbers.ammo);
+    assert!(b.units[0].own_ranged > 0);
+}
+
+#[test]
 fn the_shots_of_an_energy_cannon_destroy_the_better_they_hit() {
     let content = content();
     let cannon = ability(|d| d.shots_destroy_per.is_some());

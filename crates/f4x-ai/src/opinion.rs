@@ -436,6 +436,15 @@ impl Memory {
                 o.friendship = (o.friendship - penalty).max(-100);
                 o.hidden = (o.hidden - reputation.unwrap_or(0)).max(-100);
             }
+            Event::Diplomacy(DiplomacyEvent::Mocked {
+                caster,
+                target,
+                penalty,
+            }) if me != target && me != caster && known::met(view, me, target) => {
+                let o = self.slot(view, me, target);
+                o.friendship = (o.friendship - penalty).max(-100);
+                o.hidden = (o.hidden - penalty).max(-100);
+            }
             _ => {}
         }
     }
@@ -710,9 +719,13 @@ fn bad_city_spell(view: &PlayerView, spell: u16) -> Option<i32> {
 
 fn first_opinion(view: &PlayerView, me: PlayerId, other: PlayerId) -> Opinion {
     let start = start_feeling(view, me, other);
+    let settings = view.settings();
+    let chosen = (!settings.score_options.is_empty() && view.is_rival_wizard(other))
+        .then(|| view.content().settings.option_rules(settings).start_feeling)
+        .flatten();
     Opinion {
         with: other,
-        friendship: start,
+        friendship: chosen.unwrap_or(start),
         default: start,
         hidden: 0,
         broken: false,
@@ -1206,6 +1219,20 @@ mod tests {
         assert_eq!(felt(&w, cast(119)), listed(119), "armageddon");
         assert!(felt(&w, cast(58)) > 0, "the Aura of Majesty pleases");
         assert_eq!(felt(&w, cast(1)), 0, "an enchantment nobody minds");
+    }
+
+    #[test]
+    fn a_mocked_wizard_is_thought_less_of_by_all_but_the_mocker_and_itself() {
+        let w = pair(8, 8, 100);
+        let by = |caster, target| DiplomacyEvent::Mocked {
+            caster,
+            target,
+            penalty: 7,
+        };
+        let other = PlayerId(9);
+        assert_eq!(felt(&w, by(other, P1)), -7);
+        assert_eq!(felt(&w, by(P0, P1)), 0);
+        assert_eq!(felt(&w, by(P1, P0)), 0);
     }
 
     #[test]

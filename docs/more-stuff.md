@@ -44,17 +44,16 @@ A race keeps the number it has in the mod (22 to 28). Units, spells, buildings a
 - Start With Hero gives the hero at once, in place of a spell for the first turn. Bookworm always finds an unknown
   spell, and its book is drawn when a wizard is banished or defeated.
 - Loot goes to the winner's treasury. The home ground counts in the battles of computer wizards too.
+- A Buried unit cannot leave its square in a battle, but may strike, and is not lost with its side.
+- Life steal and the gazes of the Wheel share one strength on a unit, as all special attacks here do.
+- The AI casts Create Rocks by a rule of our own: under a unit that shoots, while enemy walkers are still coming.
 - The Carrack keeps its name, and the Nodemaster is our astrologer.
 
 ## Not in
 
-- Of the Wheel of Fortune: changes of level, Misfortune, Buried, the gazes of doom and death. Destruction by touch is
-  approximated.
-- The ranged attack that Recharge and the Wheel give to units without one; the Kiss of Death making undead of what it
-  kills.
-- The worse relations after Mockery, and the relation values of Paradise and World of Hate beyond alliance and war.
-- The size of Earth Lore, the loss of power links, the Reloads Counter, the races of heroes, and the settings of the
-  AI. The AI does not cast Create Rocks.
+- The size of Earth Lore, the loss of power links, the Reloads Counter, the races of heroes.
+- The settings of the original's AI (the first turn it breaks towers, how near a city it curses units): our AI has its
+  own way of deciding both, so there is nothing to set.
 - Warlord: not possible yet, since the mod requires Caster of Magic II; Warlord's buildings ask for others that the
   Vikings cannot build (`merchants_guild`, `wizards_guild`).
 

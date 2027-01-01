@@ -848,6 +848,11 @@ fn diplomacy(world: &World, d: &f4x_core::diplomacy::DiplomacyEvent) -> String {
             spell(world, *s),
             player(world, *caster)
         ),
+        D::Mocked { caster, target, .. } => format!(
+            "{} makes a fool of {} before all",
+            player(world, *caster),
+            player(world, *target)
+        ),
         D::Subverted { caster, target, .. } => format!(
             "{} subverts the standing of {}",
             player(world, *caster),

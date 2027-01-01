@@ -132,6 +132,10 @@
         // may well end a turn on its square.
         trap_share: 0.2,
         trap_reach: 3,
+        // Create Rocks under a unit that shoots: a share of the worth of the enemy walkers within rock_reach squares, who
+        // must go round. None once an enemy stands beside the unit.
+        rock_share: 0.15,
+        rock_reach: 5,
         // Sapping Wall: this share of the worth of the enemy units standing on the section, which take its blow, on top
         // of the breach it makes for the attacker.
         sap_share: 0.3,

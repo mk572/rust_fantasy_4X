@@ -106,6 +106,8 @@
     (files: ["spells.ron"], fields: ["**.Damage.amount", "**.Heal", "**.Exalt"], min: 1, max: 1000),
     (files: ["spells.ron"], fields: ["save.modifier"], min: -1000, max: 1000),
     (files: ["spells.ron"], fields: ["trained.**.Share.percent"], min: -100, max: 1000),
+    (files: ["spells.ron"], fields: ["fortress_scorn"], min: 0, max: 200),
+    (files: ["spells.ron"], fields: ["random_shot.most"], min: 1, max: 100),
 
     // --- items.ron ---
     (files: ["items.ron"], fields: ["spell_skill", "spell_save"], min: 0, max: 1000),
@@ -246,6 +248,7 @@
     (files: ["rules_settings.ron"], fields: ["score_options.rules.treasure.what.**"], min: 0, max: 10000),
     (files: ["rules_settings.ron"], fields: ["score_options.rules.*_percent", "score_options.rules.final_war.*_percent"],
      min: 1, max: 1000),
+    (files: ["rules_settings.ron"], fields: ["score_options.rules.start_feeling"], min: -100, max: 100),
     (files: ["rules_settings.ron"], fields: ["score_options.rules.capital_people_less"], min: 0, max: 10),
     (files: ["rules_settings.ron"], fields: ["score_options.rules.raiders_more", "score_options.rules.ai_keeps_off_human"],
      min: 0, max: 20),

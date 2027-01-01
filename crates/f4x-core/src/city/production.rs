@@ -1346,6 +1346,7 @@ impl World {
         gifts.iter().any(|mut gift| {
             while let UnitGift::When { gift: inner, .. }
             | UnitGift::Afloat(inner)
+            | UnitGift::Lacks { gift: inner, .. }
             | UnitGift::IfUndead(inner)
             | UnitGift::Ashore(inner)
             | UnitGift::WithOres { gift: inner, .. }
@@ -1476,6 +1477,10 @@ impl World {
                         (ores.iter().all(|o| held.contains(o)), gift)
                     }
                     UnitGift::Afloat(gift) => (sails, gift),
+                    UnitGift::Lacks { stat, gift } => {
+                        let has = own.and_then(|stats| stats.get(stat));
+                        (has.is_none_or(|v| v.floor() <= 0), gift)
+                    }
                     _ => break,
                 };
                 if !holds {
@@ -1496,7 +1501,19 @@ impl World {
                 | UnitGift::AtFortress(_)
                 | UnitGift::IfUndead(_)
                 | UnitGift::Rearm
+                | UnitGift::Lacks { .. }
                 | UnitGift::Afloat(_) => None,
+                UnitGift::Levels(more) => {
+                    let level = self.units().unit_xp_level(unit) + *more as usize;
+                    if let Some(xp) = self.level_xp(unit, level) {
+                        self.put(unit, crate::unit::Experience(xp));
+                    }
+                    None
+                }
+                UnitGift::FirstLevel => {
+                    self.put(unit, crate::unit::Experience(0));
+                    None
+                }
                 // Given with the unit's weapons (`Economy::city_arms`).
                 UnitGift::BetterWeapons(_) | UnitGift::OreWeapons => None,
                 UnitGift::Channel => {

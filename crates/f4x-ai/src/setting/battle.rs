@@ -75,6 +75,8 @@ levers!(GroundSpellLevers {
     vortex_landing_share: f32,
     trap_share: f32,
     trap_reach: u32,
+    rock_share: f32,
+    rock_reach: u32,
     sap_share: f32,
 });
 

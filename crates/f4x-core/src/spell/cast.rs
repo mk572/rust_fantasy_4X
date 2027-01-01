@@ -1208,6 +1208,12 @@ impl World {
             _ => None,
         };
         self.cast_relations(player, spell, victim);
+        if let (Some(Target::City(city)), Some(owner)) = (target, victim) {
+            let scorn = self.content.rules.spells.get(spell).fortress_scorn;
+            if let Some(penalty) = scorn.filter(|_| self.economy().is_fortress_city(city)) {
+                self.diplomacy.mock(player, owner, penalty);
+            }
+        }
         if let Some(Target::Player(wizard)) = target {
             let def = self.content.rules.spells.get(spell);
             if crate::spell::wizard::WizardEffect::Subversion.is_in(def) {

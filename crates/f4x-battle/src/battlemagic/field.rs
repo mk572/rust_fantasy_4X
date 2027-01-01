@@ -267,17 +267,18 @@ impl Battle {
 
     /// The hit points a unit's own dark power takes as its turn begins.
     fn turn_wound(&mut self, id: usize) {
-        let wounds: Vec<(u32, Option<u32>)> = self.units[id]
+        let wounds: Vec<(u32, Option<u32>, bool)> = self.units[id]
             .abilities
             .iter()
             .filter_map(|&a| self.content.rules.abilities.try_get(a))
             .filter(|d| d.turn_wound > 0)
-            .map(|d| (d.turn_wound, d.turn_wound_percent))
+            .map(|d| (d.turn_wound, d.turn_wound_percent, d.turn_wound_drains))
             .collect();
-        let mut wound = 0;
-        for (points, percent) in wounds {
+        let (mut wound, mut drained) = (0, 0);
+        for (points, percent, drains) in wounds {
             if percent.is_none_or(|p| self.roll(100) <= p) {
                 wound += points;
+                drained += if drains { points } else { 0 };
             }
         }
         if wound == 0 {
@@ -287,6 +288,13 @@ impl Battle {
         let mut state = u.defender_state(&self.content.rules, Default::default());
         crate::attack::unblockable(&mut state, wound as i32);
         u.set_from(&state);
+        if drained > 0 {
+            u.record(crate::attack::Damage {
+                points: wound as i32,
+                drained: drained as i32,
+                ..Default::default()
+            });
+        }
     }
 
     pub fn has_field_either(&self, field: Field) -> bool {

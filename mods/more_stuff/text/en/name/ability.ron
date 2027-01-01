@@ -12,4 +12,5 @@
     2010: "Resistance to All",  // side_resistance_two
     2011: "Piracy",  // piracy
     2012: "Bounty Hunter",  // bounty_hunter
+    2013: "Buried",  // buried
 }

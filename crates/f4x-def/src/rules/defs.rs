@@ -643,6 +643,9 @@ pub struct AbilityDef {
     /// The percent chance that it loses them, each turn anew; always when not given.
     #[serde(default)]
     pub turn_wound_percent: Option<u32>,
+    /// That wound is of the kind that raises the dead: a unit it kills may come back as undead for the winner.
+    #[serde(default)]
+    pub turn_wound_drains: bool,
     /// The enchantments on the bearer's side cannot be dispelled.
     #[serde(default)]
     pub binds_enchantments: bool,
@@ -1260,6 +1263,15 @@ pub enum UnitGift {
     Channel,
     /// The gift, for a unit that sails.
     Afloat(Box<UnitGift>),
+    /// The gift, for a unit whose kind has nothing of the stat.
+    Lacks {
+        stat: Stat,
+        gift: Box<UnitGift>,
+    },
+    /// The unit starts so many levels higher.
+    Levels(u32),
+    /// The unit starts at the first level, whatever the city taught it.
+    FirstLevel,
     /// The unit enchantment, on the new unit.
     Enchant(Id<SpellDef>),
     /// The gift, for a unit the condition holds for.
@@ -2057,6 +2069,12 @@ pub struct SpellDef {
     /// The chance each turn that everybody in the city it lies on rebels until the next.
     #[serde(default)]
     pub riot_percent: u32,
+    /// What it takes off the feelings of all other wizards for the one whose fortress is in the city it is cast on.
+    #[serde(default)]
+    pub fortress_scorn: Option<i32>,
+    /// Gives a unit that does not shoot a ranged attack drawn by lot.
+    #[serde(default)]
+    pub random_shot: Option<RandomShot>,
     /// The casters who defend the city it lies on have 1 more mana for each so many turns of the game.
     #[serde(default)]
     pub garrison_mana_turns: Option<u32>,
@@ -2987,6 +3005,14 @@ pub struct RenownRules {
     /// Experience and fame by what the fallen cost, in place of `xp_per_kill`, `fame_kills` and `rare_foe_cost`.
     #[serde(default)]
     pub by_cost: Option<SpoilsByCost>,
+}
+
+/// One of these ranged attacks, each as likely as the others, with a strength from 1 to the most.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RandomShot {
+    pub kinds: Vec<Id<AbilityDef>>,
+    pub most: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

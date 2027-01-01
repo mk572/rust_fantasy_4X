@@ -273,6 +273,12 @@ pub enum DiplomacyEvent {
         /// What it takes off the lasting regard for the target.
         reputation: Option<i32>,
     },
+    /// The wizard is made a fool of: all others but the caster think less of it.
+    Mocked {
+        caster: PlayerId,
+        target: PlayerId,
+        penalty: i32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -1252,6 +1258,15 @@ impl Diplomacy {
             events.push(Event::Rejected(crate::world::Rejection::Diplomacy(e)));
         }
         events
+    }
+
+    /// The feelings are the wizards' own: they hear of it and change them.
+    pub(crate) fn mock(&mut self, caster: PlayerId, target: PlayerId, penalty: i32) {
+        self.queue.push(DiplomacyEvent::Mocked {
+            caster,
+            target,
+            penalty,
+        });
     }
 
     /// The original's code then overwrites the new relation with the old one, leaving only the peace ended.

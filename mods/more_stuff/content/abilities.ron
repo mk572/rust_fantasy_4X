@@ -2,7 +2,7 @@
 (
     add: [
         // `CombatEndTurn.CAS`, "enable auto-death with the Kiss of Death"; `RND(99)<66`.
-        (num: 2001, id: "kiss_of_death", help: Some(20102), description: "Each turn it loses a hit point with a chance of 66%.", unmeasured: true, turn_wound: 1, turn_wound_percent: Some(66), effects: []),
+        (num: 2001, id: "kiss_of_death", help: Some(20102), description: "Each turn it loses a hit point with a chance of 66%.", unmeasured: true, turn_wound: 1, turn_wound_percent: Some(66), turn_wound_drains: true, effects: []),
         // `UnitCalc.CAS`, "Rage against the machine".
         (num: 2002, id: "berserk_fury", help: Some(20103), description: "While it is wounded, its own melee and ranged attack count twice.", unmeasured: true, wounded_fury: true, effects: []),
         // `UnitCalc.CAS`, `EncStoneStrength`.
@@ -20,6 +20,8 @@
         (num: 2008, id: "lionhearted", help: Some(2140), description: "Has the strength the spell Lionheart gives.", effects: [(effect: Modify(stat: Melee, op: Add, value: 3)), (effect: Modify(stat: Resistance, op: Add, value: 3)), (effect: Modify(stat: UnitHits, op: Add, value: 8))]),
         // `UnitCalc.CAS`, `EncFortify`.
         (num: 2009, id: "fortifies", help: Some(20283), description: "While it defends outside a city, its side has +2 armor.", side_defense_afield: 2, unmeasured: true, effects: []),
+        // `CreateUnit.CAS`, Buried, of the Wheel of Fortune.
+        (num: 2013, id: "buried", help: Some(20300), description: "Cannot leave its square in a battle unless it flies.", rooted: true, unmeasured: true, effects: []),
         // `EndofCombat.CAS`.
         (num: 2011, id: "piracy", help: Some(20298), description: "Brings gold for every enemy ship sunk.", booty: Some(Ships(99)), unmeasured: true, effects: []),
         (num: 2012, id: "bounty_hunter", help: Some(20299), description: "Brings gold for every enemy hero killed.", booty: Some(HeroLevels(100)), unmeasured: true, effects: []),

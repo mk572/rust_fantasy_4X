@@ -363,6 +363,8 @@ pub struct OptionRules {
     pub all_against_human: bool,
     /// All wizards know each other from the start and are this to each other; what they make of it is theirs.
     pub start_relations: Option<StartRelations>,
+    /// What the computer wizards feel about every other wizard as the game starts, -100 to 100.
+    pub start_feeling: Option<i32>,
     /// The hero who serves the human from the start, by the race of the first city.
     pub human_start_hero: Vec<(RaceId, crate::rules::UnitId)>,
     pub final_war: Option<FinalWar>,
@@ -419,6 +421,7 @@ impl OptionRules {
         self.tribute_peace = more.tribute_peace.or(self.tribute_peace);
         self.all_against_human |= more.all_against_human;
         self.start_relations = more.start_relations.or(self.start_relations);
+        self.start_feeling = more.start_feeling.or(self.start_feeling);
         self.human_start_hero.extend(&more.human_start_hero);
         self.final_war = more.final_war.or(self.final_war);
         self.fortress.extend(more.fortress.iter().cloned());

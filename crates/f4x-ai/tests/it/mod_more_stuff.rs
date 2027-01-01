@@ -879,6 +879,176 @@ fn the_wheel_of_fortune_changes_some_new_units_and_not_others() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn a_gift_of_levels_raises_a_new_unit_or_sends_it_back_to_the_first() -> TestResult {
+    use f4x_core::world::Command;
+    use f4x_def::rules::UnitGift;
+    let mut level = Vec::new();
+    for gift in [
+        UnitGift::Levels(0),
+        UnitGift::Levels(1),
+        UnitGift::FirstLevel,
+    ] {
+        let mut content = more_stuff()?;
+        let wheel = 2258 /* wheel_of_fortune */;
+        let own = Arc::get_mut(&mut content).ok_or("a copy of its own")?;
+        let spells = &mut own.rules.spells;
+        spells.by_num_mut(wheel).ok_or("the wheel")?.trained = vec![gift];
+        let race = new_races(&content)?[0].num;
+        let (mut game, player, city) = game_of(&content, race)?;
+        let at = game.city_position(city).ok_or("the city")?;
+        let own = f4x_def::rules::RaceId::new(race);
+        let unit = (content.rules.units.iter())
+            .filter(|(_, d)| d.race == Some(own) && d.kind == UnitKind::Normal && d.is_fighter())
+            .map(|(u, _)| ProductionItem::Unit(u))
+            .find(|&item| game.economy().can_build(city, item).is_ok())
+            .ok_or("a unit it trains")?;
+        let world = game.world_mut();
+        world.scenario_add_global(player, SpellId::new(wheel));
+        let mut rng = f4x_core::world::rng::GameRng::new(1);
+        world.treasury_mut(player).ok_or("a treasury")?.gold += 1000;
+        world.apply(Command::SetProduction { city, item: unit }, 1, &mut rng);
+        world.apply(Command::BuyProduction { city }, 1, &mut rng);
+        let before = world.units().units_at(at);
+        world.end_player_turn(player, &mut rng);
+        let new = (world.units().units_at(at).into_iter())
+            .find(|u| !before.contains(u))
+            .ok_or("a new unit")?;
+        level.push(world.units().unit_xp_level(new));
+    }
+    assert_eq!(level[1], level[0] + 1);
+    assert_eq!(level[2], 0);
+    Ok(())
+}
+
+#[test]
+fn a_recharge_arms_a_unit_that_does_not_shoot_and_only_once() -> TestResult {
+    let content = more_stuff()?;
+    let recharge = SpellId::new(2253 /* recharge */);
+    let shot = content.rules.spells.get(recharge).random_shot.as_ref();
+    let shot = shot.ok_or("it draws a shot")?;
+    let mut kinds = BTreeSet::new();
+    for seed in 0..40 {
+        let fresh = ranks(&content, &[THROWS_NOT, THROWS_NOT], &[THROWS_NOT]);
+        let mut battle = f4x_battle::testutil::reseeded(&fresh, seed);
+        cast(&mut battle, recharge.num(), SpellAim::Unit(1))?;
+        let more =
+            (content.rules.spells.get(recharge).effects.iter()).find_map(|r| match r.effect {
+                f4x_def::rules::effects::Effect::Modify {
+                    stat: Stat::Ammo,
+                    value,
+                    ..
+                } => Some(value.floor()),
+                _ => None,
+            });
+        assert_eq!(Some(battle.units[1].ammo), more);
+        let unit = &battle.units[1];
+        let drawn: Vec<_> = shot.kinds.iter().filter(|&&a| unit.has(a)).collect();
+        assert_eq!(drawn.len(), 1);
+        kinds.insert(drawn[0].num());
+        assert!(unit.ammo > 0 && unit.ranged_kind != f4x_def::rules::damage_type::RangedKind::None);
+        assert!((1..=shot.most as i32).contains(&unit.own_ranged));
+        let before = unit.own_ranged;
+        battle.lay_enchantment(1, recharge, PlayerId(0));
+        assert_eq!(battle.units[1].own_ranged, before);
+    }
+    assert!(kinds.len() > 1);
+    Ok(())
+}
+
+#[test]
+fn who_dies_of_the_kiss_of_death_may_rise() -> TestResult {
+    use f4x_battle::unit::Fate;
+    let content = more_stuff()?;
+    let mut battle = facing(&content, 2001 /* kiss_of_death */);
+    for _ in 0..1000 {
+        if battle.units[0].hit_points() <= 0 {
+            break;
+        }
+        battle.side_turn_effects(Side::Attacker);
+    }
+    assert!(battle.units[0].hit_points() <= 0);
+    assert_eq!(battle.units[0].fate(), Fate::Drained);
+    Ok(())
+}
+
+#[test]
+fn a_start_option_sets_what_the_wizards_feel() -> TestResult {
+    let content = more_stuff()?;
+    let race = new_races(&content)?[0].num;
+    let (mut game, player, _) = game_of(&content, race)?;
+    let rival = (f4x_core::diplomacy::wizards(&game).into_iter())
+        .find(|&p| p != player)
+        .ok_or("a rival")?;
+    for option in &content.settings.score_options {
+        let Some(feeling) = option.rules.start_feeling else {
+            continue;
+        };
+        let num = option.num;
+        game.world_mut()
+            .scenario_change_settings(|s| s.score_options = s.score_options.with(num));
+        let view = f4x_core::player::view::PlayerView::new(&game, rival);
+        assert_eq!(Ai::new(rival).feeling(&view, player), feeling, "{num}");
+        game.world_mut()
+            .scenario_change_settings(|s| s.score_options = Default::default());
+    }
+    Ok(())
+}
+
+#[test]
+fn mockery_of_a_capital_is_heard_by_all_and_of_another_city_by_nobody() -> TestResult {
+    use f4x_core::diplomacy::DiplomacyEvent;
+    let content = more_stuff()?;
+    let race = new_races(&content)?[0].num;
+    let mockery = SpellId::new(2262 /* mockery */);
+    let (mut game, player, capital) = game_of(&content, race)?;
+    let rival = (f4x_core::diplomacy::wizards(&game).into_iter())
+        .find(|&p| p != player)
+        .ok_or("a rival")?;
+    let at = game.city_position(capital).ok_or("the capital")?;
+    let world = game.world_mut();
+    let beside = f4x_core::map::Position { x: at.x + 1, ..at };
+    let village = world.scenario_found_city(player, beside, "Village", None, 3);
+    let mut rng = f4x_core::world::rng::GameRng::new(1);
+    for (city, all_hear) in [(capital, true), (village, false)] {
+        let _ = world.drain_diplomacy_events();
+        let _ = world.scenario_cast_on_city(rival, mockery, city, &mut rng);
+        let heard = world.drain_diplomacy_events().iter().any(|e| {
+            use f4x_core::world::Event::Diplomacy;
+            matches!(e, Diplomacy(DiplomacyEvent::Mocked { target, .. }) if *target == player)
+        });
+        assert_eq!(heard, all_hear);
+    }
+    Ok(())
+}
+
+#[test]
+fn the_ai_raises_rocks_under_a_shooter_only_before_the_enemy_is_there() -> TestResult {
+    use f4x_battle::battle::BattleCommand;
+    let content = more_stuff()?;
+    let rocks = SpellId::new(2240 /* create_rocks */);
+    let reach = f4x_ai::setting::of(&content)
+        .battle
+        .ground_spells
+        .rock_reach as i32;
+    let bowmen = 106 /* high_men_bowmen */;
+    for (gap, raises) in [(reach, true), (reach + 3, false), (1, false)] {
+        let mut battle = ranks(&content, &[THROWS_NOT, bowmen], &[THROWS_NOT; 3]);
+        let (x, y) = battle.units[1].cell;
+        for (k, enemy) in battle.units[2..].iter_mut().enumerate() {
+            enemy.cell = (x + gap, y + k as i32 - 1);
+        }
+        battle.units[0].casting.abilities = vec![f4x_battle::unit::AbilityCast::once(rocks)];
+        let chosen = f4x_ai::battle::cast::unit_cast_choice(&battle);
+        let cast = matches!(
+            chosen,
+            Some(BattleCommand::UnitCast { spell, aim: SpellAim::Unit(1), .. }) if spell == rocks
+        );
+        assert_eq!(cast, raises, "an enemy {gap} squares away: {chosen:?}");
+    }
+    Ok(())
+}
+
 /// What is left of the attackers of a battle, what is left of the other side, and the gold it brought the human.
 struct Fought {
     game: Game,

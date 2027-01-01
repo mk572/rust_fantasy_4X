@@ -7,8 +7,8 @@ use f4x_def::rules::effects::{Effect, EffectRule, Trigger};
 use f4x_def::rules::mutation::Mutation;
 use f4x_def::rules::stats::{ModOp, Modifier, Source, Stat};
 use f4x_def::rules::unit_effect::UnitEffect;
-use f4x_def::rules::weapon::{focus_turns_thrown, has_magic_or_breath};
-use f4x_def::rules::{Realm, SpellId, SpellSave, UnitKind};
+use f4x_def::rules::weapon::{focus_turns_thrown, has_magic_or_breath, ranged_kind_of};
+use f4x_def::rules::{Ability, Realm, SpellId, SpellSave, UnitKind};
 
 use crate::battle::{Battle, BattleEvent, Side};
 use crate::battlemagic::spell_type::SpellType;
@@ -52,7 +52,33 @@ impl Battle {
             mods.extend(self.focus_mods(spell, target));
         }
         mods.extend(self.extra_mods(spell, target));
+        let (mut mods, mut grants) = (mods, grants);
+        self.draw_shot(spell, target, &mut mods, &mut grants);
         self.enchant_unit(target, spell, caster, &mods, &grants);
+    }
+
+    /// The ranged attack a spell draws for a unit that has none.
+    pub(crate) fn draw_shot(
+        &mut self,
+        spell: SpellId,
+        target: usize,
+        mods: &mut Vec<Modifier>,
+        grants: &mut Vec<Ability>,
+    ) {
+        let content = self.content.arc();
+        let Some(shot) = &content.rules.spells.get(spell).random_shot else {
+            return;
+        };
+        if self.units[target].own_ranged > 0 || shot.kinds.is_empty() {
+            return;
+        }
+        let kind = shot.kinds[self.roll(shot.kinds.len() as u32) as usize - 1];
+        let strength = self.roll(shot.most.max(1)) as i32;
+        let from = Source::Spell(spell);
+        mods.push(Modifier::new(Stat::Ranged, ModOp::Add, strength, from));
+        grants.push(kind);
+        let shoots = ranged_kind_of(&[kind], &content.rules);
+        self.units[target].put_ranged_kind(shoots);
     }
 
     /// What the conditions of an enchantment are asked of.

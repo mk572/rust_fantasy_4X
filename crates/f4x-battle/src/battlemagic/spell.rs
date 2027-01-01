@@ -581,7 +581,9 @@ impl Battle {
                 if let Some(refused) = self.curse_refusal(def, save.as_ref(), target) {
                     return refused;
                 }
-                self.enchant_unit(target, spell, player, &mods, grants);
+                let mut grants = grants.clone();
+                self.draw_shot(spell, target, &mut mods, &mut grants);
+                self.enchant_unit(target, spell, player, &mods, &grants);
                 if def.caster_skill != 0 {
                     if let Some(c) = self.casters[cast.side.index()].as_mut() {
                         c.skill += def.caster_skill;

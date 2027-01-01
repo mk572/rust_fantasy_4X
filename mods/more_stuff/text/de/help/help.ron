@@ -2,7 +2,7 @@
 [
     (index: 20024, title: "Bürger: Wikinger", text: "Städte der Wikinger wachsen schnell (+90 Einwohner je Runde), ihre Außenposten ebenso. Alle ihre Soldaten und Schiffe sind immun gegen Feuer und treffen um 5% öfter. Statt Trireme, Galeere und Kriegsschiff bauen sie Langschiffe, statt des Katapults Schlammwerfer. Sie können nicht bauen: Kolosseum, Weisengilde, Orakel, Parthenon, Kathedrale und Werft."),
     (index: 20101, title: "Steinkraft", text: "Eine Einheit in der Schlacht erhält +1 Nahkampf und +1 Rüstung, dazu +1 Wurfangriff, wenn sie einen hat."),
-    (index: 20102, title: "Kuss des Todes", text: "Eine feindliche Einheit, die mit -13 nicht widersteht, verliert jede Runde mit einer Chance von 66% einen Lebenspunkt."),
+    (index: 20102, title: "Kuss des Todes", text: "Eine feindliche Einheit, die mit -13 nicht widersteht, verliert jede Runde mit einer Chance von 66% einen Lebenspunkt. Stirbt sie daran, steht sie als Untote für den Sieger auf."),
     (index: 20103, title: "Berserkerzorn", text: "Solange die Einheit verwundet ist, zählen ihr eigener Nahkampf und Fernangriff doppelt."),
     (index: 20148, title: "Brauerei", text: "Dunkles Bier für Krieger und Bauern."),
     (index: 20160, title: "Hexenhaus", text: "Eine Hütte, um die Fremde besser einen Bogen machen."),
@@ -14,7 +14,7 @@
     (index: 20028, title: "Bürger: Atlanter", text: "Städte der Atlanter wachsen langsam (+20 Einwohner je Runde). Ihre Einheiten haben von jedem Wert 1 mehr und widerstehen Blitzen, kosten aber das Doppelte an Produktion, Gold und Nahrung. Barke, Unterseeboot, Kriegsbarke und Zeppelin treten an die Stelle der Schiffe der anderen, das Feuerkatapult an die des Katapults. Sie können fast alles bauen: ein Kloster, Goldene Mauern und an der Küste ein Seelabyrinth."),
     (index: 20104, title: "Keine Heilung", text: "Die Zeit schließt die Wunden dieser Einheit nicht, und kein Heiler und kein Zauber kann sie in einer Schlacht heilen."),
     (index: 20105, title: "Taucht", text: "In einer Schlacht auf See ist die Einheit unsichtbar."),
-    (index: 20106, title: "Nachladen", text: "Eine Einheit in der Schlacht erhält 4 Schüsse mehr."),
+    (index: 20106, title: "Nachladen", text: "Eine Einheit in der Schlacht erhält 4 Schüsse mehr. Eine, die nicht schießt, erhält einen zufälligen Fernangriff der Stärke 1 bis 5."),
     (index: 20107, title: "Kleiner Drache", text: "Ein kleiner Drache fliegt in die Schlacht und speit Feuer für den, der ihn rief."),
     (index: 20108, title: "Magisches Geschoss", text: "Ein Schlag der Stärke 6 auf jede Figur der Einheit. Sie und jede Einheit daneben, ob Freund oder Feind, verliert danach bis zu den Lebenspunkten einer Figur, gleich welche Rüstung sie hat."),
     (index: 20139, title: "Modrige Mauer", text: "Mauern, so modrig, dass kein Zauber der Elemente denen dahinter etwas anhat."),
@@ -90,7 +90,7 @@
     (index: 20284, title: "Teleportation", text: "Bis dein Zug endet, bewegt sich die Einheit sofort auf jedes freie Feld."),
     (index: 20285, title: "Refugium", text: "Deine Zauberkraft auf der Karte ist um 3 höher. Zauberkundige, die die Stadt verteidigen, haben 1 Mana mehr für jedes Jahr des Spiels."),
     (index: 20286, title: "Glücksrad", text: "Etwa ein Viertel deiner neuen normalen Einheiten hat eine zufällige Gabe, ein Zehntel einen zufälligen Makel. Mit einem Baum des Wissens gibt es größere Gaben, und Makel sind seltener."),
-    (index: 20287, title: "Spott", text: "Die Stadt hat 1 Rebellen mehr, und etwa alle zehn Züge rebellieren dort für einen Zug alle."),
+    (index: 20287, title: "Spott", text: "Die Stadt hat 1 Rebellen mehr, und etwa alle zehn Züge rebellieren dort für einen Zug alle. Ist sie eine Hauptstadt, denken alle anderen Zauberer schlechter über ihren Besitzer."),
     (index: 20289, title: "Vergessen", text: "Die Einheit widersteht mit -5 oder vergisst für die Schlacht ihre besonderen Fähigkeiten: Immunitäten, Berührungen, Blicke, Flug und Zauber. Ihre Wurfwaffen und ihr Odem sinken auf 0."),
     (index: 20290, title: "Zauberpilze", text: "Jeder Bürger gibt einen Viertelpunkt Macht. Das flache Land der Stadt wird zu Sumpf, und auf jedem Feld wächst mit einer Chance von 7% Nachtschatten."),
     (index: 20291, title: "Lagune", text: "Das flache Land neben der Stadt wird zu Meer, wo kein Bodenschatz liegt und niemand steht. Die Stadt kann um 7 größer werden, mindestens bis 18."),
@@ -102,4 +102,5 @@
     (index: 20297, title: "Taktiker", text: "Deine Helden gewinnen +1 auf Angriffe, Verteidigung, Widerstand und Trefferpunkte. Einheiten, die teleportieren, schlagen zuerst zu, und gegen körperlose schlägt niemand zuerst zu. Einheiten zu Fuß treffen und blocken 10% besser auf Boden, den sie kennen: Waldläufer im Wald, Bergsteiger auf Felsen, Wasserläufer im Sumpf, Trolle auf Eis und Nomaden auf Sand. Jeder Fernangriff von Felsen trifft 10% öfter. Held beschwören kennst du von Anfang an."),
     (index: 20298, title: "Piraterie", text: "Ist die Schlacht gewonnen und ein Pirat noch am Leben, bekommst du bis zu 99 {@gold} für jedes versenkte feindliche Schiff."),
     (index: 20299, title: "Kopfgeldjäger", text: "Ist die Schlacht gewonnen und ein Kopfgeldjäger noch am Leben, bekommst du 100 {@gold} für jede Stufe jedes getöteten feindlichen Helden."),
+    (index: 20300, title: "Verschüttet", text: "Die Einheit steckt im Boden fest. Sie kann ihr Feld in der Schlacht nicht verlassen, es sei denn, sie fliegt."),
 ]

@@ -803,6 +803,23 @@ impl Scene<'_> {
                     });
                     (v, 0.0)
                 }
+                Effect::Custom { .. } if own == Some(BattleEffect::Rocks) => {
+                    let g = self.levers().ground_spells;
+                    let v = aimed.filter(|u| u.side == self.side).map_or(0.0, |u| {
+                        let near = |reach: u32| {
+                            self.sum(self.enemies, |e| {
+                                e.on_the_ground() && map::distance(e.cell, u.cell) <= reach
+                            })
+                        };
+                        let shoots = u.own_ranged > 0 && u.ammo > 0;
+                        if shoots && near(1) == 0.0 {
+                            g.rock_share * near(g.rock_reach)
+                        } else {
+                            0.0
+                        }
+                    });
+                    (v, 0.0)
+                }
                 Effect::Custom { .. } if own == Some(BattleEffect::Teleport) => {
                     // For a fighter that no enemy is next to.
                     let v = aimed.filter(|u| u.side == self.side).map_or(0.0, |u| {
