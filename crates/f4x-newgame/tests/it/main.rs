@@ -10,6 +10,7 @@ mod c4_option_start;
 mod c4_outlander;
 mod c4_pick_rules;
 mod c4_score_option;
+mod c4_several;
 mod c4_start;
 mod c4_start_units;
 mod c4_without;

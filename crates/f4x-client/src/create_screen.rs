@@ -2,6 +2,7 @@
 
 use f4x_core::wizard::WizardBuild;
 use f4x_def::rules::{Rarity, Realm, SpellId};
+use f4x_newgame::setup::HumanChoice;
 
 use crate::view::App;
 
@@ -17,6 +18,8 @@ pub(crate) enum Step {
 }
 
 pub(crate) struct CreateState {
+    /// What the humans before this one chose.
+    pub humans: Vec<HumanChoice>,
     pub preset: Option<u16>,
     pub build: WizardBuild,
     pub step: Step,
@@ -154,9 +157,26 @@ impl CreateState {
         } else {
             build.name.trim().to_string()
         };
-        app.human_build = Some(build);
-        app.human_preset = self.preset;
+        let chosen = HumanChoice {
+            build,
+            preset: self.preset,
+            race: Some(app.race.num()),
+        };
+        let mut humans: Vec<HumanChoice> = self.humans.iter().cloned().chain([chosen]).collect();
+        if humans.len() < usize::from(app.options.humans()) {
+            *self = Self::empty();
+            self.humans = humans;
+            self.build.name = self.default_name(app);
+            return;
+        }
+        let here = app.race;
+        let first = humans.remove(0);
+        app.race = first.race.map_or(here, f4x_core::rules::RaceId::new);
+        app.human_build = Some(first.build);
+        app.human_preset = first.preset;
+        app.more_humans = humans;
         if let Err(why) = app.new_map(app.seed) {
+            app.race = here;
             self.warn = Some(why);
         }
     }
@@ -164,6 +184,11 @@ impl CreateState {
     pub(crate) fn confirm_banner(&mut self, app: &mut App) {
         if self.build.banner.is_none() {
             self.warn = Some(app.text("create.pick_banner"));
+            return;
+        }
+        let same = |h: &HumanChoice| h.build.banner == self.build.banner;
+        if self.humans.iter().any(same) {
+            self.warn = Some(app.text("hotseat.banner_taken"));
             return;
         }
         self.begin_game(app);

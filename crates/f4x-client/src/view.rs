@@ -14,7 +14,7 @@ use f4x_core::unit::Standby;
 use f4x_core::world::rng::GameRng;
 use f4x_def::content::Content;
 use f4x_newgame::mapgen::GenParams;
-use f4x_newgame::setup::{self, NewGame};
+use f4x_newgame::setup::{self, HumanChoice, NewGame};
 
 use crate::font::Style;
 use crate::gfx::{
@@ -22,7 +22,6 @@ use crate::gfx::{
     get_time, screen_dpi_scale, screen_height, screen_width,
 };
 use crate::input::Input;
-use f4x_core::wizard::WizardBuild;
 use f4x_core::world::{Command, Event, World};
 use macroquad::prelude::*;
 
@@ -145,6 +144,11 @@ pub struct App {
     pub(crate) test_dir: Option<f4x_def::testdir::TestDir>,
     /// The player at this screen.
     pub(crate) me: PlayerId,
+    /// The other humans of a game of several (`hotseat.rs`), and the one the screen waits for.
+    pub(crate) chairs: std::collections::BTreeMap<PlayerId, crate::hotseat::Chair>,
+    pub(crate) hand_over: Option<PlayerId>,
+    /// Each human names their capital as they first sit down.
+    pub(crate) names_capitals: bool,
     /// Runs the turns and holds the computer players.
     pub(crate) master: f4x_master::Master<'static>,
     pub(crate) seating: std::rc::Rc<crate::turn_seats::Seating>,
@@ -179,6 +183,8 @@ pub struct App {
     pub(crate) survey_probe: Option<Position>,
     pub(crate) human_build: Option<f4x_core::wizard::WizardBuild>,
     pub(crate) human_preset: Option<u16>,
+    /// What the humans after the first chose for the new game.
+    pub(crate) more_humans: Vec<HumanChoice>,
     pub(crate) slides: Vec<crate::map_slide::Slide>,
     pub(crate) item_pool_pending: bool,
     pub(crate) finished_cities:
@@ -310,12 +316,15 @@ impl App {
         let options = OptionsState::from_settings(&content.settings);
         let default_game = f4x_def::settings::DefaultGame::factory(&content.settings);
         let prefs = crate::preferences::Preferences::default();
-        let world = Self::new_game(seed, &options, &content, &names.bundle(), None, race, true)
+        let world = Self::new_game(seed, &options, &content, &names.bundle(), &[], race, true)
             .map_err(|e| e.to_string())?;
         let game = Self::played(world);
         let me = Self::player_here(&game);
         let mut app = Self {
             me,
+            chairs: Default::default(),
+            hand_over: None,
+            names_capitals: false,
             game: crate::revised::Revised::new(game),
             art,
             params,
@@ -384,6 +393,7 @@ impl App {
             survey_probe: None,
             human_build: None,
             human_preset: None,
+            more_humans: Vec::new(),
             slides: Vec::new(),
             test_sea: false,
             item_pool_pending: false,
@@ -417,9 +427,12 @@ impl App {
         game
     }
 
-    /// Who sits at this screen: the game's human, or its first player where it has none.
+    /// Who sits at this screen: the human whose turn it is, else the first one, or the first player where the game
+    /// has none.
     fn player_here(game: &Game) -> PlayerId {
-        game.human()
+        game.turn()
+            .filter(|&p| game.is_human(p))
+            .or_else(|| game.human())
             .or_else(|| game.turn_players().first().copied())
             .unwrap_or(f4x_core::player::MONSTERS)
     }
@@ -432,6 +445,8 @@ impl App {
         }
         self.me = me;
         self.game = crate::revised::Revised::new(game);
+        self.names_capitals = false;
+        self.place_chairs();
     }
 
     pub(crate) fn first_race(content: &Content) -> f4x_core::rules::RaceId {
@@ -443,18 +458,18 @@ impl App {
         options: &OptionsState,
         content: &std::sync::Arc<Content>,
         names: &f4x_def::names::NameBundle,
-        human: Option<(&WizardBuild, Option<u16>)>,
+        humans: &[HumanChoice],
         race: f4x_core::rules::RaceId,
         random_events: bool,
     ) -> Result<(World, GameRng), f4x_newgame::error::NewGameError> {
         let content = content.loaded.as_ref().unwrap_or(content);
-        let (human, preset) = human.map_or((None, None), |(b, p)| (Some(b), p));
-        let preset = human.filter(|b| b.preset).and(preset);
+        let first = humans.first();
         let spec = NewGame {
             seed,
-            preset,
-            build: human.cloned(),
+            preset: first.filter(|h| h.build.preset).and_then(|h| h.preset),
+            build: first.map(|h| h.build.clone()),
             race: Some(race.num()),
+            more_humans: humans.iter().skip(1).cloned().collect(),
             settings: {
                 let mut s = options.settings(&content.settings);
                 s.events.random_events &= random_events;
@@ -518,7 +533,9 @@ impl App {
     }
 
     fn next_city_name(&self) -> String {
-        let race = self.game.content().rules.races.get(self.race);
+        let capital = self.game.wizard(self.me).and_then(|w| w.capital_race());
+        let races = &self.game.content().rules.races;
+        let race = races.get(capital.unwrap_or(self.race));
         let used = self.game.economy().cities().len();
         self.game.names().city(race.num, &race.id, used)
     }
@@ -1391,10 +1408,17 @@ impl App {
     }
 
     pub(crate) fn seats(&self) -> Vec<f4x_master::PlayerSeat<'static>> {
-        let human = crate::turn_seats::HumanSeat {
-            seating: self.seating.clone(),
-        };
-        let mut seats = vec![f4x_master::PlayerSeat::new(self.me, Box::new(human))];
+        let mut humans = self.game.humans();
+        if humans.is_empty() {
+            humans.push(self.me);
+        }
+        let mut seats: Vec<_> = (humans.into_iter())
+            .map(|human| {
+                let seating = self.seating.clone();
+                let seat = crate::turn_seats::HumanSeat { seating };
+                f4x_master::PlayerSeat::new(human, Box::new(seat))
+            })
+            .collect();
         seats.extend(f4x_ai::computer_seats(&self.game));
         seats
     }
@@ -1432,6 +1456,8 @@ impl App {
             self.game
                 .apply(self.me, Command::BalanceFarmers { player: self.me });
         }
+        // They saw what happened on their own turn.
+        self.game.take_mail(self.me);
         self.seating.human_done.set(true);
         self.turn_events = Some(Vec::new());
         self.resume_turn();
@@ -1451,6 +1477,14 @@ impl App {
         self.game.set_undo(false);
         let progress = self.run_master();
         events.extend(progress.events);
+        if let f4x_master::Stopped::Waiting(other) = progress.stopped {
+            if other != self.me && self.is_hotseat() {
+                self.game.set_undo(undo);
+                self.turn_events = Some(Vec::new());
+                self.hand_over(other);
+                return;
+            }
+        }
         let waits = matches!(progress.stopped, f4x_master::Stopped::Waiting(_));
         let own_turn = self.master.state().phase == f4x_master::Phase::Acting(self.me);
         let helped = if waits && own_turn {
@@ -1460,12 +1494,21 @@ impl App {
         };
         self.game.set_undo(undo);
         self.master.tell(&self.game, &helped);
+        let told = helped.len();
         events.extend(helped);
         if waits && !own_turn {
             self.turn_events = Some(events);
             self.ask_defence();
             return;
         }
+        let events: Vec<Event> = if self.is_hotseat() {
+            let helped = events.split_off(events.len() - told);
+            let mut news = self.news_of_others();
+            news.extend(helped);
+            news
+        } else {
+            events
+        };
         let events: Vec<Event> = events
             .into_iter()
             .filter(|e| self.concerns_human(e))
@@ -1604,12 +1647,19 @@ impl App {
 
     pub(crate) fn new_map(&mut self, seed: u64) -> Result<(), String> {
         let content = self.game.content().clone();
+        let first = self.human_build.clone().map(|build| HumanChoice {
+            build,
+            preset: self.human_preset,
+            race: None,
+        });
+        let more = self.more_humans.iter().cloned();
+        let humans: Vec<HumanChoice> = first.into_iter().chain(more).collect();
         match Self::new_game(
             seed,
             &self.options,
             &content,
             &self.names.bundle(),
-            self.human_build.as_ref().map(|b| (b, self.human_preset)),
+            &humans,
             self.race,
             self.prefs.get(crate::preferences::Pref::RandomEvents),
         ) {
@@ -1624,6 +1674,7 @@ impl App {
                 self.selection.clear();
                 self.log.clear();
                 self.start_game();
+                self.names_capitals = true;
                 self.offer_capital_naming();
                 self.log
                     .push(self.text_with("log.new_map", &Args::new().count("seed", seed)));
@@ -1691,8 +1742,19 @@ impl App {
             && !self.game.in_battle()
     }
 
+    /// A battle is fought, or its last blows are still to be seen.
+    fn battle_is_shown(&self) -> bool {
+        let page = self.pages.get(&Screen::Battle);
+        self.game.in_battle()
+            || (matches!(self.screen, Screen::Battle) && page.is_some_and(|p| p.animating()))
+    }
+
     pub fn frame(&mut self, input: &Input) -> bool {
         self.update_audio(input);
+        if let Some(to) = self.hand_over.filter(|_| !self.battle_is_shown()) {
+            self.hand_over_frame(to, input);
+            return !self.quit;
+        }
         if self.turn_pending > 0 {
             self.run_pending_turn();
         }
@@ -1710,12 +1772,7 @@ impl App {
         if self.hotkeys.pressed("console", input) {
             self.toggle_console();
         }
-        let still_playing = matches!(self.screen, Screen::Battle)
-            && self
-                .pages
-                .get(&Screen::Battle)
-                .is_some_and(|p| p.animating());
-        if !self.game.in_battle() && !still_playing {
+        if !self.battle_is_shown() {
             if let Some(results) = self.combat_results.take() {
                 self.modals.open(results);
             }

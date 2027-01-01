@@ -905,7 +905,7 @@ impl World {
                 continue;
             }
             fled.sort_by_key(|&(e, _)| (self.units().serial_of(e), e.id()));
-            let human = outcome.player_of(side) == self.human().unwrap_or(PlayerId(u8::MAX));
+            let human = self.is_human(outcome.player_of(side));
             let safe = side == Side::Attacker && self.settings.rules.safe_flee.of(human);
             let mut lost = 0;
             for (unit, held) in fled {

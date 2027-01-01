@@ -21,7 +21,7 @@ pub(super) fn app_with_rivals(rivals: u8) -> App {
         &options,
         app.game.content(),
         &app.names.bundle(),
-        None,
+        &[],
         App::first_race(app.game.content()),
         true,
     )

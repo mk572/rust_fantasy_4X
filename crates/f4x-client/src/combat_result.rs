@@ -460,6 +460,16 @@ impl App {
     }
 }
 
+impl CombatResults {
+    /// The same read on a later turn, when the city taken can no longer be razed on the spot.
+    pub(crate) fn told_later(self) -> Self {
+        Self {
+            asking: false,
+            ..self
+        }
+    }
+}
+
 impl Modal for CombatResults {
     fn kind(&self) -> &'static str {
         kind::COMBAT_RESULT

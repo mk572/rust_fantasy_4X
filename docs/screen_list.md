@@ -78,7 +78,7 @@ and forth between them (Cancel goes back one step).
 
 | Step | Original | What it does | Status here |
 |---|---|---|---|
-| 0 Options | `Newgame_Screen_0` | Difficulty, opponents, land size, magic power (the game options). | **Done** (`options_screen.rs`, on `newgame.lbx`: four buttons cycling the choice, OK, Cancel). The map seed is still a launch option. |
+| 0 Options | `Newgame_Screen_0` | Difficulty, opponents, land size, magic power (the game options). | **Done** (`options_screen.rs`, on `newgame.lbx`: four buttons cycling the choice, OK, Cancel). The map seed is still a launch option. The last row, Players, is ours: how many people play at this screen (`turn-structure.md` 11). |
 | 1 Wizard | `Newgame_Screen_1__WIP` | Choose one of the 14 ready-made wizards, or "Custom". | **Done** (`newgame_flow.rs`: the two columns, hover shows portrait, books and retort; Custom). |
 | 2 Portrait | `Newgame_Screen_2__WIP` | Custom only: pick the wizard's picture. | **Done** (`newgame_flow.rs`: the same lists as Select Picture). |
 | 3 Name | `Newgame_Screen_3__WIP` | Type the wizard's name. | **Done** (the name box, ten characters, Enter keeps it). |

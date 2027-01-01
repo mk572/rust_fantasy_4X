@@ -394,3 +394,30 @@ There is no neutral seat. The players are the wizards, the independent race play
 - The saved phase names the player whose turn it is, not a position in a list.
 - A seat of the master (`PlayerSeat`) says who plays a player's turns: every player has one, a wizard, a race player and the monsters alike (task 908). `f4x_ai::computer_seats` makes them with AIs of their own for the client, `f4x_ai::seats` for a borrowed list of AIs: `AiController` over each player's own `Ai` (a wizard or a race player), `AiController` over the monsters' own `Ai` too (task 829), `Pass` for any other. When it asks a controller to play or to answer, the master hands it a `Seat` (`f4x-master/src/seat.rs`, task 906): the player, what it knows (`view`) and `send(Command)`, as a client of a game server has them.
 - One turn at a time changed the order of operations and of the random draws, so it came after the comparison of 10.8, as a change of its own.
+
+## 11. Several humans (1 January 2027)
+
+The first wizards of a new game are the humans (`NewGame::more_humans`); they count among its opponents. The save
+names each.
+
+### 11.1 In the rules
+
+- `World::is_human` asks about one player. `World::human` is the first human, for what needs just one, such as the
+  plane that the lair treasure is weighed against.
+- The game is over when every human has fallen. Until then it goes on with the others.
+- The options that set the computers against the human set them against each human. What two humans agree between
+  themselves is theirs, in the Final War too.
+- An attack on a human waits for their answer at the end of the attacker's turn (10.4), whoever attacks.
+- **Mail:** what happens to a human while another plays waits in the `Game` (`game/mail.rs`), filtered by what they
+  may know, until `Game::take_mail`. Nobody finds there what they did or a battle they led. It is not saved: who loads
+  a game in the middle of a round misses the news of that round.
+
+### 11.2 At one screen (hotseat)
+
+- `App::me` is the person at the screen; a `Chair` (`hotseat.rs`) keeps what the others see: camera, selection, log,
+  open questions.
+- Between two people stands a page that shows nothing of the game and names who is to come. It also comes up when
+  somebody has to answer an attack or a proposal on another's turn.
+- A battle between two people is led by the one whose side moves, with no page between: both are at the screen. Each
+  sees the other's mana and spells there.
+- There is no undo: the mail names units and cities, which an undo makes anew.

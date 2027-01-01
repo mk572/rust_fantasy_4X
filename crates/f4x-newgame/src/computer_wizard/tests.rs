@@ -10,6 +10,13 @@ fn shipped() -> std::sync::Arc<f4x_def::content::Content> {
     f4x_def::testdir::shipped().clone()
 }
 
+fn one(myrran: bool) -> Humans {
+    Humans {
+        count: 1,
+        myrrans: usize::from(myrran),
+    }
+}
+
 const SEEDS: std::ops::Range<u64> = 1..60;
 
 fn wizard_settings() -> f4x_core::world::setting::WizardSettings {
@@ -129,7 +136,7 @@ fn too_few_myrran_wizards_are_made_by_giving_up_three_books() {
         balance_planes(
             &mut w.world,
             &mut builds,
-            false,
+            one(false),
             6,
             picks(),
             true,
@@ -156,7 +163,7 @@ fn a_wizard_with_one_book_left_gives_up_no_more() {
         balance_planes(
             &mut w.world,
             &mut builds,
-            false,
+            one(false),
             4,
             picks(),
             true,
@@ -178,7 +185,7 @@ fn the_human_myrran_wizard_counts_toward_the_share() {
         balance_planes(
             &mut w.world,
             &mut builds,
-            true,
+            one(true),
             4,
             picks(),
             true,
@@ -190,6 +197,32 @@ fn the_human_myrran_wizard_counts_toward_the_share() {
 }
 
 #[test]
+fn each_myrran_among_several_humans_counts_toward_the_share() {
+    let (least, most) = myrran_range(6);
+    for seed in SEEDS {
+        for myrrans in 0..=3 {
+            let mut w = new_game(seed);
+            let mut builds = vec![build(&[(Realm::Life, 5)], &[]); 3];
+            let humans = Humans { count: 3, myrrans };
+            balance_planes(
+                &mut w.world,
+                &mut builds,
+                humans,
+                6,
+                picks(),
+                true,
+                &mut w.rng,
+            );
+            let all = myrrans + builds.iter().filter(|b| myrran(b)).count();
+            assert!(
+                (least..=most).contains(&all),
+                "seed {seed}: {all} Myrran of 6"
+            );
+        }
+    }
+}
+
+#[test]
 fn too_many_myrran_wizards_are_made_ordinary_and_refilled() {
     for seed in SEEDS {
         let mut w = new_game(seed);
@@ -197,7 +230,7 @@ fn too_many_myrran_wizards_are_made_ordinary_and_refilled() {
         balance_planes(
             &mut w.world,
             &mut builds,
-            false,
+            one(false),
             4,
             picks(),
             true,
@@ -345,7 +378,7 @@ fn the_ready_made_wizards_are_drawn_once_each() {
             &settings(2, 5),
             &mut taken,
             2,
-            false,
+            one(false),
             &plain,
             &mut w.rng,
         );
@@ -370,7 +403,7 @@ fn without_ready_made_wizards_the_fallback_builds_them() {
         &settings(2, 5),
         &mut taken,
         2,
-        true,
+        one(true),
         &plain,
         &mut w.rng,
     );
@@ -406,7 +439,7 @@ fn the_same_seed_draws_the_same_wizards() {
             &s,
             &mut Vec::new(),
             4,
-            false,
+            one(false),
             &plain,
             &mut w.rng,
         )
@@ -433,7 +466,7 @@ fn opposed_realms_are_merged_into_one() {
             &s,
             &mut Vec::new(),
             1,
-            false,
+            one(false),
             &plain,
             &mut w.rng,
         );
@@ -461,7 +494,7 @@ fn realms_the_content_does_not_pair_are_never_merged() {
             &s,
             &mut Vec::new(),
             1,
-            false,
+            one(false),
             &plain,
             &mut w.rng,
         );
@@ -486,7 +519,7 @@ fn no_merge_happens_at_zero_percent() {
             &settings(1, 5),
             &mut Vec::new(),
             1,
-            false,
+            one(false),
             &plain,
             &mut w.rng,
         );
@@ -515,7 +548,7 @@ fn the_erasure_dice_take_books_but_never_the_last_of_a_realm() {
             &s,
             &mut Vec::new(),
             1,
-            false,
+            one(false),
             &plain,
             &mut w.rng,
         );
@@ -563,7 +596,7 @@ fn the_myrran_rule_keeps_the_share_within_the_planes() {
             &s,
             &mut Vec::new(),
             3,
-            false,
+            one(false),
             &plain,
             &mut w.rng,
         );

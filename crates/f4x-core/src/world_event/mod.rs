@@ -341,6 +341,8 @@ pub enum Voice {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EventNotice {
+    /// The one person it is worded for. `None` where all read the same.
+    pub reader: Option<PlayerId>,
     pub kind: EventKind,
     pub voice: Voice,
     pub player: Option<PlayerId>,
@@ -361,6 +363,7 @@ pub struct EventNotice {
 impl EventNotice {
     pub fn new(kind: EventKind, voice: Voice) -> EventNotice {
         EventNotice {
+            reader: None,
             kind,
             voice,
             player: None,

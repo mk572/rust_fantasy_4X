@@ -54,7 +54,7 @@ impl World {
         if !retorts.contains(&outlander) {
             retorts.push(outlander);
         }
-        if self.option_rules().human_knows_spells && self.human() == Some(player) {
+        if self.option_rules().human_knows_spells && self.is_human(player) {
             let content = self.shared_content();
             if let Some(mut w) = self.wizard_mut(player) {
                 w.become_outlander(&content, outlander);

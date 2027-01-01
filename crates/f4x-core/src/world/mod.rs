@@ -423,21 +423,40 @@ impl World {
         self.player_component_mut(id)
     }
 
+    /// The first of the humans.
     pub fn human(&self) -> Option<player::PlayerId> {
-        self.ecs
-            .query::<(hecs::Entity, (&player::PlayerId, &player::PlayerKind))>()
+        self.humans().first().copied()
+    }
+
+    /// The people of the game, in the order of their numbers.
+    pub fn humans(&self) -> Vec<player::PlayerId> {
+        let mut humans: Vec<player::PlayerId> = self
+            .ecs
+            .query::<(&player::PlayerId, &player::PlayerKind)>()
             .iter()
-            .find(|(_, (_, k))| k.is_human())
-            .map(|(_, (&id, _))| id)
+            .filter(|(_, kind)| kind.is_human())
+            .map(|(&id, _)| id)
+            .collect();
+        humans.sort();
+        humans
+    }
+
+    pub fn is_human(&self, id: player::PlayerId) -> bool {
+        self.player_component::<player::PlayerKind>(id)
+            .is_some_and(|kind| kind.is_human())
     }
 
     pub fn set_human(&mut self, human: Option<player::PlayerId>) {
+        self.set_humans(human.as_slice());
+    }
+
+    pub fn set_humans(&mut self, humans: &[player::PlayerId]) {
         for (_, (&id, kind)) in self
             .ecs
             .query_mut::<(hecs::Entity, (&player::PlayerId, &mut player::PlayerKind))>()
         {
             if let player::PlayerKind::Wizard { human: h } = kind {
-                *h = Some(id) == human;
+                *h = humans.contains(&id);
             }
         }
     }

@@ -81,7 +81,6 @@ impl World {
             return Vec::new();
         }
         let lands = self.all_landmasses();
-        let human = self.human();
         let Some(map) = self.map.clone() else {
             return Vec::new();
         };
@@ -91,7 +90,7 @@ impl World {
                 continue;
             }
             let cities = self.economy().cities_of(player);
-            let times = if Some(player) == human {
+            let times = if self.is_human(player) {
                 1
             } else {
                 each.computer_times
@@ -191,10 +190,9 @@ impl World {
         let Some(realm) = self.guard_realm_of(&zone.guards) else {
             return Vec::new();
         };
-        let human = self.human();
         let on_land = |p: Position| Self::same_land(&lands, zone.pos, p);
-        let human_here = cities.iter().any(|&(o, p)| Some(o) == human && on_land(p));
-        let ai_here = cities.iter().any(|&(o, p)| Some(o) != human && on_land(p));
+        let human_here = cities.iter().any(|&(o, p)| self.is_human(o) && on_land(p));
+        let ai_here = cities.iter().any(|&(o, p)| !self.is_human(o) && on_land(p));
         self.send_monsters(
             zone.pos,
             zone.site,

@@ -1061,6 +1061,8 @@ impl DiploUi {
             }) => Some((*accepted, *lapsed)),
             _ => None,
         });
+        let waits = app.game.is_human(with)
+            && (app.game.diplomacy.proposals().iter()).any(|p| p.from == app.me && p.to == with);
         let countered = events.iter().any(|e| {
             matches!(e, Event::Diplomacy(f4x_core::diplomacy::DiplomacyEvent::ProposalCountered { new, .. })
                 if new.to == app.me)
@@ -1074,6 +1076,12 @@ impl DiploUi {
             self.message = self.diplo_rows(app).0;
             self.talk_since = get_time();
             self.mood = Mood::Neutral;
+            return;
+        }
+        if waits {
+            let args = Args::new().text("wizard", app.diplo_name(with));
+            let said = app.text_with("hotseat.offer_waits", &args);
+            self.diplo_say(said, Mood::Neutral, false);
             return;
         }
         match answer {

@@ -112,6 +112,7 @@ impl<'a> PlayerView<'a> {
     pub fn told(&self, event: &Event) -> bool {
         match event {
             Event::Rejected(_) | Event::Battle(_) | Event::BattleStarted { .. } => false,
+            Event::RandomEvent(notice) => notice.reader.is_none_or(|p| p == self.me),
             Event::CityFounded { city, .. } => {
                 self.world.economy().city_owner(*city) == Some(self.me)
             }

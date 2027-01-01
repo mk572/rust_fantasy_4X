@@ -142,6 +142,7 @@ setting that fills in the original's bonuses for computer wizards and sets how h
 - Multiplayer is meant for strangers: a server runs the game and sends each player only what they may know. The
   client plays the game's human whichever player that is (`App::me`), and changes the game in play only by commands;
   it still reads the whole world, which a client for remote play cannot.
+- Several people can play at one screen, and against each other (`turn-structure.md` 11).
 
 ## 12. Open questions
 

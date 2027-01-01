@@ -93,6 +93,7 @@ pub(crate) fn random_books() -> [u8; 11] {
 impl CreateState {
     pub fn empty() -> Self {
         Self {
+            humans: Vec::new(),
             preset: None,
             build: Default::default(),
             step: Step::Wizard,
@@ -415,6 +416,13 @@ impl CreateState {
             Step::Spells(i) => self.step_spells(app, &lay, i, input),
             Step::Race => self.step_race(app, &lay, input),
             Step::Banner => self.step_banner(app, &lay, input),
+        }
+        if app.options.humans() > 1 {
+            let n = self.humans.len() + 1;
+            let player = app.text_with("hotseat.player", &Args::new().count("n", n));
+            let view = (lay.origin.x, lay.origin.y, lay.scale);
+            let style = Style::inked(1, Ink::Set(crate::font_ramp::MENU_WORD)).shadow();
+            app.draw_styled(view, &style, &player, 4.0, 1.0);
         }
         if self.step == step {
             self.ng_back_button(app, &lay, input);

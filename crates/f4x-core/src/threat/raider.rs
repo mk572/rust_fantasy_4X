@@ -124,7 +124,6 @@ impl World {
             .map(|(e, c, p)| (e, c.owner, p))
             .collect();
         cities.sort_by_key(|&(e, ..)| (self.units().serial_of(e), e.id()));
-        let human = self.human();
         let mut out = Vec::new();
         for &(city, owner, pos) in &cities {
             if !self.is_raider_owner(owner) {
@@ -139,7 +138,7 @@ impl World {
             }
             let ai_fortress = cities.iter().any(|&(e, o, p)| {
                 !self.is_neutral_player(o)
-                    && Some(o) != human
+                    && !self.is_human(o)
                     && on_land(p)
                     && self.economy().is_fortress_city(e)
             });

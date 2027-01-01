@@ -961,7 +961,7 @@ impl<'a> PlayerView<'a> {
 
     /// What the options of the game add to a computer wizard's wish for war on a player.
     pub fn war_wish_against(&self, other: PlayerId) -> i32 {
-        if self.world.human() == Some(other) {
+        if self.world.is_human(other) {
             self.world.option_rules().ai_war_on_human
         } else {
             0
@@ -974,17 +974,23 @@ impl<'a> PlayerView<'a> {
 
     /// Whether the options of the game leave this player free to declare war on another.
     pub fn may_start_war_on(&self, other: PlayerId) -> bool {
-        !(self.world.human() == Some(other) && self.world.option_rules().ai_spares_human)
+        !(self.world.is_human(other)
+            && !self.world.is_human(self.me)
+            && self.world.option_rules().ai_spares_human)
     }
 
-    /// How far from the cities of the human the options of the game keep a computer wizard's own, and those cities.
+    /// How far from the cities of the humans the options of the game keep a computer wizard's own, and those cities.
     pub fn cities_to_keep_off(&self) -> (u32, Vec<Position>) {
         let far = self.world.option_rules().ai_keeps_off_human;
-        let human = self.world.human().filter(|&h| h != self.me && far > 0);
-        let cities = human.map_or_else(Vec::new, |h| {
-            let cities = self.world.economy().cities_of(h);
-            cities.into_iter().map(|(_, at)| at).collect()
-        });
+        if far == 0 {
+            return (far, Vec::new());
+        }
+        let humans = self.world.humans();
+        let cities = (humans.into_iter())
+            .filter(|&h| h != self.me)
+            .flat_map(|h| self.world.economy().cities_of(h))
+            .map(|(_, at)| at)
+            .collect();
         (far, cities)
     }
 

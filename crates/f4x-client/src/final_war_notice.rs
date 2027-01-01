@@ -15,7 +15,11 @@ impl Modal for FinalWarNotice {
         "final_war_notice"
     }
     fn frame(self: Box<Self>, app: &mut App, input: &Input) -> Option<Box<dyn Modal>> {
-        let text = app.text("diplomacy.final_war");
+        let text = app.text(if app.is_hotseat() {
+            "hotseat.final_war"
+        } else {
+            "diplomacy.final_war"
+        });
         let color = crate::event_popup::GREEN;
         let closed = app.notify2_box(&Layout::new(), TOP, color, &text, |_, _, _| {}, input);
         keep((!closed).then_some(*self))

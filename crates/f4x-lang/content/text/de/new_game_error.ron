@@ -3,6 +3,7 @@
     "new_game_error.content": "Mit den Dateien des Spiels lässt sich kein Spiel beginnen: {why}",
     "new_game_error.too_many_opponents": "{asked} Gegner sind mehr, als dieses Spiel erlaubt: {most}.",
     "new_game_error.choices_without_human": "In einem Spiel ohne menschlichen Spieler gibt es keinen Magier und kein Volk zu wählen.",
+    "new_game_error.too_many_humans": "{asked} Menschen sind zu viele für ein Spiel mit {most} Magiern.",
     "new_game_error.no_preset": "Es gibt keinen fertigen Magier mit der Nummer {num}.",
     "new_game_error.too_many_picks": "Der Magier verbraucht {spent} Wahlpunkte, mehr als es gibt.",
     "new_game_error.unspent_picks": "Der Magier hat noch {left} Wahlpunkte; alle müssen verbraucht sein.",

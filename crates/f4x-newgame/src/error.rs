@@ -10,6 +10,7 @@ pub enum NewGameError {
     Content(Vec<String>),
     TooManyOpponents { asked: u8, most: u8 },
     ChoicesWithoutHuman,
+    TooManyHumans { asked: usize, most: u8 },
     NoPreset { num: u16 },
     Wizard(BuildError),
     RaceNotOnPlane { race: u16, myrror: bool },
@@ -29,6 +30,7 @@ impl NewGameError {
             NewGameError::Content(_) => "new_game_error.content",
             NewGameError::TooManyOpponents { .. } => "new_game_error.too_many_opponents",
             NewGameError::ChoicesWithoutHuman => "new_game_error.choices_without_human",
+            NewGameError::TooManyHumans { .. } => "new_game_error.too_many_humans",
             NewGameError::NoPreset { .. } => "new_game_error.no_preset",
             NewGameError::Wizard(e) => match e {
                 BuildError::TooManyPicks { .. } => "new_game_error.too_many_picks",
@@ -69,6 +71,9 @@ impl NewGameError {
             NewGameError::TooManyOpponents { asked, most } => {
                 vec![("asked", asked.to_string()), ("most", most.to_string())]
             }
+            NewGameError::TooManyHumans { asked, most } => {
+                vec![("asked", asked.to_string()), ("most", most.to_string())]
+            }
             NewGameError::NoPreset { num } => vec![("num", num.to_string())],
             NewGameError::Wizard(e) => match e {
                 BuildError::TooManyPicks { spent } => vec![("spent", spent.to_string())],
@@ -88,6 +93,7 @@ impl NewGameError {
         "new_game_error.content",
         "new_game_error.too_many_opponents",
         "new_game_error.choices_without_human",
+        "new_game_error.too_many_humans",
         "new_game_error.no_preset",
         "new_game_error.too_many_picks",
         "new_game_error.unspent_picks",

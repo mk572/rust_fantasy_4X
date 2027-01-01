@@ -1,0 +1,12 @@
+// Several people at one screen.
+{
+    "hotseat.your_turn": "It is the turn of {wizard}.",
+    "hotseat.answer": "The turn of another wizard waits for {wizard}.",
+    "hotseat.player": "Player {n}",
+    "hotseat.banner_taken": "Another player has this banner.",
+    "hotseat.attack_waits": "Your attack waits for {wizard} to answer, at the end of your turn.",
+    "hotseat.offer_waits": "Your message will reach {wizard} at the end of your turn.",
+    "hotseat.offer_accepted": "{wizard} has accepted your offer.",
+    "hotseat.offer_refused": "{wizard} has refused your offer.",
+    "hotseat.final_war": "The final war has begun! The computer wizards are allied and at war with every player.",
+}

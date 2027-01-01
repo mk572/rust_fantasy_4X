@@ -1,0 +1,12 @@
+// Mehrere Menschen an einem Bildschirm.
+{
+    "hotseat.your_turn": "{wizard} ist am Zug.",
+    "hotseat.answer": "Der Zug eines anderen Magiers wartet auf {wizard}.",
+    "hotseat.player": "Spieler {n}",
+    "hotseat.banner_taken": "Ein anderer Spieler hat dieses Banner.",
+    "hotseat.attack_waits": "Dein Angriff wartet am Ende deines Zuges auf die Antwort von {wizard}.",
+    "hotseat.offer_waits": "Deine Nachricht erreicht {wizard} am Ende deines Zuges.",
+    "hotseat.offer_accepted": "{wizard} hat dein Angebot angenommen.",
+    "hotseat.offer_refused": "{wizard} hat dein Angebot abgelehnt.",
+    "hotseat.final_war": "Der letzte Krieg hat begonnen! Die Computermagier sind verbündet und führen Krieg gegen alle Spieler.",
+}

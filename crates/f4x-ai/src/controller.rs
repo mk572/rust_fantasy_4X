@@ -73,7 +73,7 @@ pub fn computer_players(game: &Game) -> Vec<PlayerId> {
     game.turn_players()
         .iter()
         .copied()
-        .filter(|&p| Some(p) != game.human())
+        .filter(|&p| !game.is_human(p))
         .filter(|&p| p == MONSTERS || game.is_wizard(p) || game.race_of_player(p).is_some())
         .collect()
 }

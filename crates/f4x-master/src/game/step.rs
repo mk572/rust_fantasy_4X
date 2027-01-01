@@ -105,6 +105,7 @@ impl Game {
         });
         self.open_reactions(&events);
         events.extend(self.check_end());
+        self.post(&events, &[]);
         events
     }
 }

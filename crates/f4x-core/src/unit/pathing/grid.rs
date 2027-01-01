@@ -183,7 +183,7 @@ impl World {
     pub(crate) fn ship_stops(&self, owner: PlayerId, units: &[hecs::Entity]) -> FastSet<Position> {
         let economy = self.economy();
         let traits = economy.stack_traits(units);
-        if self.human() == Some(owner)
+        if self.is_human(owner)
             || traits.flies
             || traits.sea_lift
             || !units.iter().any(|&u| economy.needs_ship(u, traits.flies))

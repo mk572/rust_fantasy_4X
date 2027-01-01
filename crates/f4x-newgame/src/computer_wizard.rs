@@ -43,10 +43,30 @@ pub(crate) fn myrran_range(total: usize) -> (usize, usize) {
     (total.saturating_sub(2).div_ceil(2), total.div_ceil(2))
 }
 
-/// The fewest and the most Myrran wizards, the human counted, that the options of the game and its size allow.
-pub(crate) fn myrrans_asked(world: &World, total: usize, human_myrran: bool) -> (usize, usize) {
-    let human = usize::from(human_myrran);
-    let others = total.saturating_sub(1);
+/// The people of a new game, and how many of them start on Myrror.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Humans {
+    pub count: usize,
+    pub myrrans: usize,
+}
+
+impl Humans {
+    /// Whether the computer wizards take Myrror for the people's plane: most of them start there.
+    pub(crate) fn on_myrror(self) -> bool {
+        self.myrrans * 2 > self.count
+    }
+
+    /// The rules count one human. What is left of their range for the computers, where there are more.
+    pub(crate) fn rest_of(self, (least, most): (usize, usize)) -> (usize, usize) {
+        let one = usize::from(self.on_myrror());
+        let rest = |n: usize| (n + one).saturating_sub(self.myrrans);
+        (rest(least), rest(most))
+    }
+}
+
+/// The fewest and the most Myrran wizards, the humans counted, that the options of the game and its size allow.
+pub(crate) fn myrrans_asked(world: &World, total: usize, humans: Humans) -> (usize, usize) {
+    let others = total.saturating_sub(humans.count.max(1));
     let (least, most) = match world.option_rules().start_planes {
         None if world
             .content()
@@ -55,21 +75,21 @@ pub(crate) fn myrrans_asked(world: &World, total: usize, human_myrran: bool) -> 
             .scratch_wizards
             .myrran_by_change =>
         {
-            usual_myrrans(world, total, human_myrran)
+            usual_myrrans(world, total, humans)
         }
         None => return myrran_range(total),
-        Some(StartPlanes::Even) if human_myrran => (others / 2, others / 2),
+        Some(StartPlanes::Even) if humans.on_myrror() => (others / 2, others / 2),
         Some(StartPlanes::Even) => (others.div_ceil(2), others.div_ceil(2)),
-        Some(StartPlanes::HumanAlone) if human_myrran => (0, 0),
+        Some(StartPlanes::HumanAlone) if humans.on_myrror() => (0, 0),
         Some(StartPlanes::HumanAlone) => (others, others),
-        Some(StartPlanes::Together) if human_myrran => (others, others),
+        Some(StartPlanes::Together) if humans.on_myrror() => (others, others),
         Some(StartPlanes::Together) => (0, 0),
         Some(StartPlanes::Inverted) => {
-            let (least, most) = usual_myrrans(world, total, human_myrran);
+            let (least, most) = usual_myrrans(world, total, humans);
             (others.saturating_sub(most), others.saturating_sub(least))
         }
     };
-    (least + human, most + human)
+    (least + humans.myrrans, most + humans.myrrans)
 }
 
 /// Whether the wizards are changed until the share of the planes fits, whatever way they were made.
@@ -83,27 +103,27 @@ pub(super) fn planes_are_balanced(world: &World) -> bool {
             .myrran_by_change
 }
 
-/// The same without an option, the human not counted: the table of the wizards made from nothing, where it has
+/// The same without an option, the humans not counted: the table of the wizards made from nothing, where it has
 /// the size of the game.
-fn usual_myrrans(world: &World, total: usize, human_myrran: bool) -> (usize, usize) {
+fn usual_myrrans(world: &World, total: usize, humans: Humans) -> (usize, usize) {
     let rows = &world.content().rules.config.scratch_wizards.myrran;
     if let Some(row) = rows.iter().find(|m| usize::from(m.wizards) == total) {
-        let (least, most) = if human_myrran {
+        let (least, most) = if humans.on_myrror() {
             row.human
         } else {
             row.human_not
         };
-        return (least.into(), most.into());
+        return humans.rest_of((least.into(), most.into()));
     }
     let (least, most) = myrran_range(total);
-    let human = usize::from(human_myrran);
-    (least.saturating_sub(human), most.saturating_sub(human))
+    let rest = |n: usize| n.saturating_sub(humans.myrrans);
+    (rest(least), rest(most))
 }
 
 pub(crate) fn balance_planes(
     world: &mut World,
     builds: &mut [WizardBuild],
-    human_myrran: bool,
+    humans: Humans,
     total: usize,
     picks: u8,
     ban: bool,
@@ -111,10 +131,9 @@ pub(crate) fn balance_planes(
 ) {
     let retort = world.content().rules.config.targets.myrran_retort;
     let myrran = |b: &WizardBuild| b.retorts.contains(&retort);
-    let (least, most) = myrrans_asked(world, total, human_myrran);
-    let count = |builds: &[WizardBuild]| {
-        builds.iter().filter(|b| myrran(b)).count() + usize::from(human_myrran)
-    };
+    let (least, most) = myrrans_asked(world, total, humans);
+    let count =
+        |builds: &[WizardBuild]| builds.iter().filter(|b| myrran(b)).count() + humans.myrrans;
     while count(builds) < least {
         let ordinary: Vec<usize> = (0..builds.len()).filter(|&k| !myrran(&builds[k])).collect();
         if ordinary.is_empty() {
@@ -160,7 +179,7 @@ pub(crate) fn make(
     settings: &GameSettings,
     taken: &mut Vec<u16>,
     count: usize,
-    human_myrran: bool,
+    humans: Humans,
     fallback: &dyn Fn(usize) -> WizardBuild,
     rng: &mut GameRng,
 ) -> Vec<WizardBuild> {
@@ -176,19 +195,12 @@ pub(crate) fn make(
             .is_empty()
     {
         let mut builds = scratch::make_all(
-            world,
-            presets,
-            settings,
-            taken,
-            count,
-            human_myrran,
-            fallback,
-            rng,
+            world, presets, settings, taken, count, humans, fallback, rng,
         );
         if planes_are_balanced(world) {
             let wizards = usize::from(settings.basic.opponents) + 1;
             let (picks, ban) = (settings.wizards.picks.ai, settings.rules.ban_life_and_death);
-            balance_planes(world, &mut builds, human_myrran, wizards, picks, ban, rng);
+            balance_planes(world, &mut builds, humans, wizards, picks, ban, rng);
         }
         return builds;
     }
@@ -202,9 +214,9 @@ pub(crate) fn make(
     };
 
     let mut builds: Vec<WizardBuild> = Vec::new();
-    let mut myrrans = usize::from(human_myrran);
+    let mut myrrans = humans.myrrans;
     let wizards = usize::from(settings.basic.opponents) + 1;
-    let (_, most) = myrrans_asked(world, wizards, human_myrran);
+    let (_, most) = myrrans_asked(world, wizards, humans);
     let asked = planes_are_balanced(world);
     for i in 0..count {
         let free: Vec<&u16> = ids
@@ -232,7 +244,7 @@ pub(crate) fn make(
 
     if rules.way == WizardWay::Ready {
         if asked {
-            balance_planes(world, &mut builds, human_myrran, wizards, picks, ban, rng);
+            balance_planes(world, &mut builds, humans, wizards, picks, ban, rng);
         }
         return builds;
     }
@@ -282,7 +294,7 @@ pub(crate) fn make(
         }
     }
 
-    balance_planes(world, &mut builds, human_myrran, wizards, picks, ban, rng);
+    balance_planes(world, &mut builds, humans, wizards, picks, ban, rng);
 
     for b in &mut builds {
         refill(world, b, picks, ban, rng);

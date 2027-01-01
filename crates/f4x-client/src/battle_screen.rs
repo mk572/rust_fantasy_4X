@@ -119,6 +119,8 @@ pub(crate) struct BattleUi {
     confirm_cast: Option<BattleCommand>,
     fallen_pick: Option<usize>,
     auto: bool,
+    /// The same of the other human, in a battle of two.
+    other_auto: bool,
     steering: Option<usize>,
     placing: Option<usize>,
     info_open: bool,
@@ -539,6 +541,7 @@ impl App {
         let sender = self.battle_sender(&command);
         let events = self.game.apply(sender, command);
         self.note(events);
+        self.tell_of_held_attack();
         if self.game.in_battle() {
             self.open_battle_screen();
         }
@@ -547,6 +550,7 @@ impl App {
     pub(crate) fn auto_battle(&mut self, command: Command) {
         let sender = self.battle_sender(&command);
         let events = self.game.apply(sender, command);
+        self.tell_of_held_attack();
         self.record_combat_results(&events);
         let won = events.iter().find_map(|e| match e {
             Event::BattleEnded { winner, .. } => Some(*winner == self.me),
@@ -983,6 +987,7 @@ impl App {
             },
         );
         let refused = events.iter().any(|e| matches!(e, Event::Rejected(_)));
+        self.end_duel(&events);
         self.record_combat_results(&events);
         if let Some(b) = self.game.battle() {
             if b.units.len() != ui.names.len() {
@@ -1400,6 +1405,11 @@ impl App {
         }
         ui.ai_timer -= dt;
 
+        if let Some(other) = self.other_fighter_to_move(&battle).filter(|_| !animating) {
+            self.sit_down(other);
+            std::mem::swap(&mut ui.auto, &mut ui.other_auto);
+            self.select_next(ui, None);
+        }
         let mine = self.human_side(&battle);
         let auto = ui.auto;
         let my_turn = mine == Some(battle.active) && !animating && !auto;

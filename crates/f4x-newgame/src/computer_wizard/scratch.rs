@@ -260,7 +260,7 @@ pub(super) fn make_all(
     settings: &GameSettings,
     taken: &mut Vec<u16>,
     count: usize,
-    human_myrran: bool,
+    humans: super::Humans,
     fallback: &dyn Fn(usize) -> WizardBuild,
     rng: &mut GameRng,
 ) -> Vec<WizardBuild> {
@@ -280,7 +280,14 @@ pub(super) fn make_all(
         .iter()
         .find(|m| u32::from(m.wizards) == wizards)
         .filter(|_| !super::planes_are_balanced(world))
-        .map(|m| if human_myrran { m.human } else { m.human_not });
+        .map(|m| {
+            if humans.on_myrror() {
+                m.human
+            } else {
+                m.human_not
+            }
+        })
+        .map(|(least, most)| humans.rest_of((least.into(), most.into())));
     let myrran = world.content().rules.config.targets.myrran_retort;
     let mut builds = Vec::new();
     let mut used = taken.clone();
@@ -305,7 +312,7 @@ pub(super) fn make_all(
         let n = builds
             .iter()
             .filter(|b| b.retorts.contains(&myrran))
-            .count() as u8;
+            .count();
         if limit.is_none_or(|(least, most)| (least..=most).contains(&n)) {
             break;
         }

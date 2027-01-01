@@ -77,6 +77,50 @@ fn the_final_war_waits_for_its_turn_and_for_a_human_far_above_the_others() {
 }
 
 #[test]
+fn the_final_war_is_the_computers_against_the_humans_who_still_talk_to_each_other() {
+    games(
+        |r| r.final_war.is_some(),
+        &[4],
+        |w, option, of| {
+            let rivals = computers(w);
+            let (friend, rest) = rivals.split_first().expect("rivals");
+            w.set_humans(&[HUMAN, *friend]);
+            w.make_contact(HUMAN, *friend);
+            let spells: Vec<_> = w.content().rules.spells.iter().map(|(id, _)| id).collect();
+            for spell in spells {
+                if !w.spell_has_hook(spell, f4x_core::spell::special::SPELL_OF_MASTERY) {
+                    w.scenario_learn(HUMAN, spell);
+                }
+            }
+            let before = w.diplomacy.treaty(HUMAN, *friend);
+            w.set_round(option.rules.final_war.expect("asked for").from_turn);
+            w.start_round(&mut GameRng::new(1));
+            assert!(w.diplomacy_is_over(), "{of}");
+            assert_eq!(w.diplomacy.treaty(HUMAN, *friend), before, "{of}");
+            for (i, &a) in rest.iter().enumerate() {
+                for human in [HUMAN, *friend] {
+                    assert_eq!(w.diplomacy.treaty(human, a), Treaty::War, "{of}");
+                    assert!(!send(w, peace_offer(human, a)), "{of}");
+                }
+                for &b in &rest[i + 1..] {
+                    assert_eq!(w.diplomacy.treaty(a, b), Treaty::Alliance, "{of}");
+                }
+            }
+            let (from, to) = (HUMAN, *friend);
+            let kind = if before == Treaty::War {
+                ProposalKind::Peace
+            } else {
+                ProposalKind::Alliance
+            };
+            assert!(
+                send(w, DiplomacyCommand::Propose { from, to, kind }),
+                "{of}"
+            );
+        },
+    );
+}
+
+#[test]
 fn spells_are_given_but_not_traded() {
     games(
         |r| r.no_spell_trade,

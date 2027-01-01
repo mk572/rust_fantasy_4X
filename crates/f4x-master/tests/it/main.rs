@@ -19,6 +19,7 @@ mod save;
 mod score_option;
 mod sender;
 mod setting;
+mod several;
 mod start;
 mod step;
 mod support;

@@ -146,7 +146,7 @@ impl World {
             + of(crate::rules::Stat::OutpostGrowth);
         let people = people * (100 + from_spells(&rules.spell_growth)).max(0) / 100
             + from_spells(&rules.spell_people);
-        let people = if owner.is_some() && owner == self.human() {
+        let people = if owner.is_some_and(|o| self.is_human(o)) {
             people
         } else {
             people.max(steady.least_people)

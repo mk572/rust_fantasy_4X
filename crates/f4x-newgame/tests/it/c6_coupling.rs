@@ -68,6 +68,7 @@ fn every_error() -> Vec<f4x_newgame::error::NewGameError> {
             myrror: true,
         },
         E::NoRaces,
+        E::TooManyHumans { asked: 3, most: 2 },
         E::NoRace { race: 4 },
         E::Map(f4x_newgame::mapgen::GenError::BadParams("x".into())),
         E::NoMap,

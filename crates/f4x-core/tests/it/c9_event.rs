@@ -744,6 +744,23 @@ fn news_of_another_wizard_reaches_only_those_who_have_met_it() {
     }
 }
 
+#[test]
+fn each_of_several_humans_reads_an_event_from_their_own_side() {
+    for mut g in games() {
+        g.w.set_humans(&[g.p, g.other]);
+        g.w.make_contact(g.p, g.other);
+        let events =
+            g.w.cheat_event(EventKind::Donation, g.other)
+                .expect("a donation");
+        for (reader, voice) in [(g.p, Voice::Elsewhere), (g.other, Voice::Started)] {
+            let view = f4x_core::player::view::PlayerView::new(&g.w, reader);
+            let told: Vec<Event> = events.iter().filter(|e| view.told(e)).cloned().collect();
+            let voices: Vec<Voice> = notices(&told).iter().map(|n| n.voice).collect();
+            assert_eq!(voices, [voice], "{}: {reader:?}", g.name);
+        }
+    }
+}
+
 fn drawn(g: &mut Game, rounds: u32, mut each: impl FnMut(&Table, u32, &[EventNotice])) {
     g.w.scenario_change_settings(|s| {
         s.events.random_events = true;

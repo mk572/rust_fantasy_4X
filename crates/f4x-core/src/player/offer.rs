@@ -270,7 +270,7 @@ impl World {
             m.stat(&self.content.rules, Stat::OfferChancePercent, 100)
         });
         let fame = self.fame(player);
-        let computer = self.human() != Some(player);
+        let computer = !self.is_human(player);
         let mercenary_percent = self.mercenary_percent(player, percent);
 
         let heroes_on = self.settings.world.heroes_enabled;

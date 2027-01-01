@@ -5,6 +5,7 @@
     "new_game_error.content": "The game's files are not fit to start a game: {why}",
     "new_game_error.too_many_opponents": "{asked} opponents is more than this game allows, {most}.",
     "new_game_error.choices_without_human": "A game with no human player has no wizard or race to choose.",
+    "new_game_error.too_many_humans": "{asked} people are too many for a game of {most} wizards.",
     "new_game_error.no_preset": "There is no ready-made wizard number {num}.",
     "new_game_error.too_many_picks": "The wizard spends {spent} picks, more than there are.",
     "new_game_error.unspent_picks": "The wizard has {left} picks left; all of them must be spent.",

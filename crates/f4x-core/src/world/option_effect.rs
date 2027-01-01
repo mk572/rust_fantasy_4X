@@ -107,26 +107,27 @@ impl World {
         }
     }
 
+    /// The computer wizards ally against the humans. What the humans agree among themselves stays theirs.
     fn fix_diplomacy(&mut self) {
-        let Some(human) = self.human() else {
+        if self.human().is_none() {
             return;
-        };
+        }
         let wizards: Vec<PlayerId> = (crate::diplomacy::wizards(self).into_iter())
             .filter(|&p| !self.out_of_diplomacy(p))
             .collect();
         for (i, &a) in wizards.iter().enumerate() {
             for &b in &wizards[i + 1..] {
                 self.make_contact(a, b);
-                let wanted = if a == human || b == human {
-                    Treaty::War
-                } else {
-                    Treaty::Alliance
+                let wanted = match (self.is_human(a), self.is_human(b)) {
+                    (true, true) => continue,
+                    (false, false) => Treaty::Alliance,
+                    _ => Treaty::War,
                 };
                 if self.diplomacy.treaty(a, b) == wanted {
                     continue;
                 }
                 match wanted {
-                    Treaty::War if a == human => self.declare_war(b, a),
+                    Treaty::War if self.is_human(a) => self.declare_war(b, a),
                     Treaty::War => self.declare_war(a, b),
                     _ => self.start_treaty(a, b, wanted),
                 }
@@ -135,7 +136,7 @@ impl World {
         self.diplomacy.fix();
     }
 
-    /// The Final War starts when the human stands far enough above the others.
+    /// The Final War starts when a human stands far enough above the others.
     pub(crate) fn check_final_war(&mut self) -> Vec<Event> {
         let round = self.round();
         let Some(rules) = self.option_rules().final_war else {
@@ -151,10 +152,11 @@ impl World {
     /// By the astrologer's shares of power, armies, research and people. A wizard who could cast the Spell of
     /// Mastery holds the war off: nobody needs to ally against the human then.
     fn human_dominates(&self, rules: FinalWar) -> bool {
-        let Some(human) = self.human() else {
-            return false;
-        };
         let standing = self.standing();
+        (self.humans().into_iter()).any(|h| self.dominates(h, &standing, rules))
+    }
+
+    fn dominates(&self, human: PlayerId, standing: &[(PlayerId, i32)], rules: FinalWar) -> bool {
         let of = |p| standing.iter().find(|(q, _)| *q == p).map_or(0, |s| s.1);
         let others: Vec<i32> = (standing.iter())
             .filter(|(p, _)| *p != human && !self.out_of_diplomacy(*p))

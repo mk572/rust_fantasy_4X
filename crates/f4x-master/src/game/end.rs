@@ -14,12 +14,15 @@ pub struct GameOver {
     pub turn: u32,
 }
 
-/// Of two conditions met at once the first counts: human fallen, Spell of Mastery, one wizard left.
+/// Of two conditions met at once the first counts: every human fallen, Spell of Mastery, one wizard left.
 fn verdict(world: &World) -> Option<(PlayerId, EndKind)> {
     let defeated = |p: PlayerId| world.player(p).is_some_and(|pl| pl.is_defeated());
     let beaten_by = |p: PlayerId| world.player(p).and_then(|pl| pl.defeated_by());
-    if let Some(human) = world.human().filter(|&h| defeated(h)) {
-        return Some((beaten_by(human).unwrap_or(MONSTERS), EndKind::Conquest));
+    let humans = world.humans();
+    if !humans.is_empty() && humans.iter().all(|&h| defeated(h)) {
+        let victors = || humans.iter().filter_map(|&h| beaten_by(h));
+        let winner = victors().find(|&v| !defeated(v)).or(victors().next());
+        return Some((winner.unwrap_or(MONSTERS), EndKind::Conquest));
     }
     if let Some(caster) = world.mastered_by() {
         return Some((caster, EndKind::SpellOfMastery));

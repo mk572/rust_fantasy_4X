@@ -4,6 +4,7 @@
 
 pub mod attack;
 pub mod end;
+mod mail;
 pub mod reaction;
 pub mod replay;
 pub mod save;
@@ -56,6 +57,7 @@ pub struct Game {
     state: save::GameState,
     recording: Option<replay::Recording>,
     history: undo::History,
+    mail: mail::Mail,
 }
 
 pub trait BattleBrain {
@@ -80,6 +82,7 @@ impl Game {
             state,
             recording: None,
             history: undo::History::default(),
+            mail: mail::Mail::default(),
         }
     }
 
@@ -198,6 +201,22 @@ impl Game {
 
     /// An attack on the human is held until answered (`game/attack.rs`): such a command has no events.
     pub fn apply(&mut self, player: PlayerId, command: Command) -> Vec<Event> {
+        if !self.keeps_mail() {
+            return self.apply_command(player, command);
+        }
+        let mut witnesses = self.fighters();
+        witnesses.push(player);
+        self.mail.depth += 1;
+        let events = self.apply_command(player, command);
+        self.mail.depth -= 1;
+        if self.mail.depth == 0 {
+            witnesses.extend(self.fighters());
+            self.post(&events, &witnesses);
+        }
+        events
+    }
+
+    fn apply_command(&mut self, player: PlayerId, command: Command) -> Vec<Event> {
         if let Some(why) = self.refusal(player, &command) {
             return vec![Event::Rejected(why)];
         }
@@ -235,7 +254,7 @@ impl Game {
         if let Some((order, confirmed)) = battle_order(&command) {
             return self.play_battle(order, confirmed);
         }
-        let auto = auto_fights(&command, self.world.human() == Some(player))
+        let auto = auto_fights(&command, self.world.is_human(player))
             || (starts_battle(&command) && self.world.option_rules().battles_automatic);
         let mut events = self.run_undoable(command);
         if !auto {

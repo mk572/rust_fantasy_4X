@@ -170,7 +170,7 @@ impl World {
         self.settings()
             .rules
             .spell_of_mastery
-            .allows(self.human() == Some(player))
+            .allows(self.is_human(player))
             && self
                 .wizard(player)
                 .is_none_or(|w| w.total_books() >= books_needed)
@@ -180,7 +180,7 @@ impl World {
         self.settings()
             .rules
             .spell_of_return
-            .allows(self.human() == Some(player))
+            .allows(self.is_human(player))
     }
 
     pub fn mastery_casters(&self) -> Vec<(PlayerId, i32)> {

@@ -35,16 +35,19 @@ impl World {
                 self.open_bookless_spell(player, *realm, spells, rng);
             }
         }
-        self.start_with_hero(&options.human_start_hero);
+        for human in self.humans() {
+            self.start_with_hero(human, &options.human_start_hero);
+        }
         if let Some(master) = &options.master_wizard {
             self.make_master(master, rng);
         }
-        if let Some(human) = self.human().filter(|&h| {
+        for human in self.humans() {
             // An Outlander got its spells as it became one.
             let outlander = self.content.rules.config.wizard.outlander;
             let is_one = |w: crate::wizard::entity::Wizard| outlander.is_some_and(|r| w.has(r));
-            options.human_knows_spells && !self.wizard(h).is_some_and(is_one)
-        }) {
+            if !options.human_knows_spells || self.wizard(human).is_some_and(is_one) {
+                continue;
+            }
             let content = self.shared_content();
             if let Some(mut w) = self.wizard_mut(human) {
                 w.know_the_library(&content);
@@ -53,10 +56,11 @@ impl World {
         }
     }
 
-    fn start_with_hero(&mut self, heroes: &[(crate::rules::RaceId, crate::rules::UnitId)]) {
-        let Some(human) = self.human().filter(|_| !heroes.is_empty()) else {
-            return;
-        };
+    fn start_with_hero(
+        &mut self,
+        human: PlayerId,
+        heroes: &[(crate::rules::RaceId, crate::rules::UnitId)],
+    ) {
         let Some(at) = self.wizard(human).and_then(|w| w.fortress()) else {
             return;
         };
@@ -112,7 +116,7 @@ impl World {
 
     /// What the options give a wizard's fortress, at the start or when the wizard has come back.
     pub(crate) fn give_to_fortress(&mut self, player: PlayerId, returned: bool, rng: &mut GameRng) {
-        let human = self.human() == Some(player);
+        let human = self.is_human(player);
         let gifts: Vec<FortressGift> = (self.content.rules.config.city.fortress_gifts.iter())
             .filter(|g| g.is_for(human) && (g.after_return || !returned))
             .cloned()
@@ -251,7 +255,7 @@ impl World {
         let rules = &content.rules;
         let outlander = rules.config.wizard.outlander;
         let computers: Vec<PlayerId> = (self.wizards().into_iter())
-            .filter(|&p| self.human() != Some(p))
+            .filter(|&p| !self.is_human(p))
             .collect();
         let bookish = |&p: &PlayerId| {
             let w = self.wizard(p);

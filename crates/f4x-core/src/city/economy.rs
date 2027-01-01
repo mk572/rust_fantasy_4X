@@ -2286,19 +2286,19 @@ impl<'a> Economy<'a> {
         }
         let rules = &self.content.rules;
         let myrran = rules.config.targets.myrran_retort;
-        let human = (self.ecs)
-            .query::<(&PlayerId, &crate::player::PlayerKind)>()
-            .iter()
-            .find(|(_, kind)| **kind == crate::player::PlayerKind::Wizard { human: true })
-            .and_then(|(&id, _)| self.wizard(id))
-            .map(|w| w.has(myrran));
-        let (Some(human), Some(race)) = (human, self.city_race(city)) else {
+        let Some(race) = self.city_race(city) else {
             return 0;
         };
         let rival = self.wizard(owner).is_some_and(|w| w.has(myrran));
-        match (rival, human, rules.races.get(race).myrror) {
-            (true, false, true) => bonus.myrran_growth,
-            (false, true, false) => bonus.arcanian_growth,
+        let other_plane = (self.ecs)
+            .query::<(&PlayerId, &crate::player::PlayerKind)>()
+            .iter()
+            .filter(|(_, kind)| kind.is_human())
+            .filter_map(|(&id, _)| self.wizard(id))
+            .any(|w| w.has(myrran) != rival);
+        match (other_plane, rival, rules.races.get(race).myrror) {
+            (true, true, true) => bonus.myrran_growth,
+            (true, false, false) => bonus.arcanian_growth,
             _ => 0,
         }
     }

@@ -201,7 +201,7 @@ impl App {
             &options,
             &loaded.content,
             &loaded.tables.names.bundle(),
-            None,
+            &[],
             race,
             true,
         )

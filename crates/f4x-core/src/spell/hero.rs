@@ -201,8 +201,7 @@ impl World {
                 return None;
             }
         }
-        if matches!(summon, Some(HeroSummon::Hero | HeroSummon::Champion))
-            && self.human() == Some(player)
+        if matches!(summon, Some(HeroSummon::Hero | HeroSummon::Champion)) && self.is_human(player)
         {
             if let Some(kind) = kind {
                 let champion = summon == Some(HeroSummon::Champion);

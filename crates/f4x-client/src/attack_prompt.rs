@@ -161,7 +161,7 @@ impl App {
         });
     }
 
-    fn run_auto_battle(&mut self, attack: PendingAttack, mana: Option<u32>) {
+    pub(crate) fn run_auto_battle(&mut self, attack: PendingAttack, mana: Option<u32>) {
         self.auto_battle(if attack.defending {
             Command::Defend {
                 attackers: attack.attackers,

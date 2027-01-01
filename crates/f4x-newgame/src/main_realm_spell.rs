@@ -44,7 +44,7 @@ pub(crate) fn choose_main_realm_spell(world: &World, build: &mut WizardBuild) {
 }
 
 pub fn give_main_realm_spell(world: &mut World, player: PlayerId, rng: &mut GameRng) {
-    if world.human() == Some(player) {
+    if world.is_human(player) {
         return;
     }
     let guaranteed = world.settings().ai.wizards.guaranteed_summoning_spell;

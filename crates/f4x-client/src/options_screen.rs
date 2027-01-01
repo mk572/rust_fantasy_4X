@@ -51,6 +51,8 @@ const OPPONENT_NAMES: &[&str] = &[
 pub(crate) struct OptionsState {
     pub difficulty: u8,
     pub opponents: u8,
+    /// The people at this screen, who count among the wizards of the game.
+    pub people: u8,
     pub land: u8,
     pub magic: u8,
     pub minerals: u8,
@@ -81,6 +83,7 @@ impl OptionsState {
             mineral_bonus: world.2,
             difficulty: b.difficulty.min(settings.last_level()),
             opponents: b.opponents.clamp(1, settings.max_opponents),
+            people: 1,
             land: land as u8,
             magic: b.magic_strength,
             map: (0..settings.map_sizes.len())
@@ -94,6 +97,10 @@ impl OptionsState {
             set: settings.base_set().clone(),
             score: ChosenOptions::default(),
         }
+    }
+
+    pub fn humans(&self) -> u8 {
+        self.people.clamp(1, self.opponents.saturating_add(1))
     }
 
     pub fn settings(&self, settings: &SettingsDef) -> GameSettings {
@@ -286,6 +293,9 @@ impl Page for OptionsPage {
                 names.push(app.text("options.mineral_bonus"));
             }
         }
+        let players = labels.len();
+        labels.push(o.humans().to_string());
+        names.push(app.text("options.players"));
         let game = app.text("options.game_name");
         app.draw_name_plaque(&lay, &game);
         let title = app.text("options.title");
@@ -337,7 +347,9 @@ impl Page for OptionsPage {
                 app.draw_styled(view, &ng_ink(1, 201), line, x, top + 8.0 * i as f32);
             }
         }
-        if let Some(button) = changed {
+        if changed == Some(players) {
+            app.options.people = o.humans() % (o.opponents + 1) + 1;
+        } else if let Some(button) = changed {
             let settings = app.game.content().as_loaded().settings.clone();
             let config = &app.game.content().as_loaded().rules.config;
             let levels = config.magic_level_count();

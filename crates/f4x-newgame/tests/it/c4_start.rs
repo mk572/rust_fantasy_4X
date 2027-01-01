@@ -148,7 +148,7 @@ pub fn start_problems(w: &World, case: WorldCase) -> Vec<String> {
                 say("life-and-death", format!("{id:?} has both"));
             }
         }
-        let human = w.human() == Some(id);
+        let human = w.is_human(id);
         let purse = w.player(id).map(|p| p.treasury());
         let (gold, mana) = (
             HalfInt::from_int(s.wizards.starting_gold.of(human)),

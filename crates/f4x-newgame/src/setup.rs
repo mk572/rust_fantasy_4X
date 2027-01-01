@@ -15,6 +15,7 @@ use f4x_core::world::rng::GameRng;
 use f4x_core::world::setting::GameSettings;
 use f4x_def::content::Content;
 
+use crate::computer_wizard::Humans;
 use f4x_core::wizard::magic::Retort;
 use f4x_core::wizard::WizardBuild;
 use f4x_core::world::{Command, World};
@@ -37,6 +38,14 @@ pub fn parse_retort(rules: &f4x_core::rules::Rules, text: &str) -> Option<Retort
         .map(|(id, _)| id)
 }
 
+/// What a person after the first chose, in a game of several.
+#[derive(Debug, Clone)]
+pub struct HumanChoice {
+    pub build: WizardBuild,
+    pub preset: Option<u16>,
+    pub race: Option<u16>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct NewGame {
     pub seed: u64,
@@ -48,6 +57,8 @@ pub struct NewGame {
     pub retorts: BTreeSet<Retort>,
     pub race: Option<u16>,
     pub build: Option<WizardBuild>,
+    /// The people after the first, who play the wizards after it and count among its opponents.
+    pub more_humans: Vec<HumanChoice>,
     pub settings: GameSettings,
     pub names: f4x_def::names::NameBundle,
 }
@@ -57,6 +68,22 @@ impl NewGame {
         let mut spec = Self::default();
         spec.settings.basic.opponents = wizards.saturating_sub(1);
         spec
+    }
+
+    /// How many of the wizards people play: the first ones.
+    pub fn humans(&self) -> usize {
+        if self.all_ai {
+            0
+        } else {
+            1 + self.more_humans.len()
+        }
+    }
+
+    fn race_of(&self, k: usize) -> Option<u16> {
+        match k.checked_sub(1) {
+            None => self.race,
+            Some(more) => self.more_humans.get(more)?.race,
+        }
     }
 }
 
@@ -140,12 +167,20 @@ pub fn new_game(
             || spec.race.is_some()
             || spec.name.is_some()
             || !spec.books.is_empty()
-            || !spec.retorts.is_empty())
+            || !spec.retorts.is_empty()
+            || !spec.more_humans.is_empty())
     {
         return Err(NewGameError::ChoicesWithoutHuman);
     }
     let settings = spec.settings;
     let wizards = settings.basic.opponents + 1;
+    let humans = spec.humans();
+    if humans > usize::from(wizards) {
+        return Err(NewGameError::TooManyHumans {
+            asked: humans,
+            most: wizards,
+        });
+    }
     let options = content.settings.option_rules(&settings);
     let mut params = gen_params(&settings);
     if let Some(percent) = options.tower_guard_percent {
@@ -195,8 +230,20 @@ pub fn new_game(
     let mut made: Option<std::collections::VecDeque<WizardBuild>> = None;
     let myrran_retort = world.content().rules.config.targets.myrran_retort;
     let myrran_build = |b: &WizardBuild| b.retorts.contains(&myrran_retort);
+    let sides = |builds: &[WizardBuild]| Humans {
+        count: humans,
+        myrrans: builds
+            .iter()
+            .take(humans)
+            .filter(|b| myrran_build(b))
+            .count(),
+    };
     for k in 0..wizards as usize {
-        let build = if k == 0 && !spec.all_ai {
+        let more = k.checked_sub(1).and_then(|k| spec.more_humans.get(k));
+        let build = if let Some(human) = more {
+            taken.extend(human.preset.filter(|_| human.build.preset));
+            human.build.clone()
+        } else if k == 0 && !spec.all_ai {
             if let Some(build) = &spec.build {
                 if let Some(id) = build.preset.then_some(spec.preset).flatten() {
                     taken.push(id);
@@ -229,14 +276,13 @@ pub fn new_game(
             .randomise
             .then(|| {
                 made.get_or_insert_with(|| {
-                    let computers = usize::from(wizards) - usize::from(!spec.all_ai);
-                    let first = usize::from(!spec.all_ai);
+                    let computers = usize::from(wizards) - humans;
                     let content = world.content().clone();
                     let rules = &content.rules;
                     let plain: Vec<WizardBuild> = (0..computers)
-                        .map(|i| plain_computer_build(rules, &spec.names, &mut rng, first + i))
+                        .map(|i| plain_computer_build(rules, &spec.names, &mut rng, humans + i))
                         .collect();
-                    let human_myrran = !spec.all_ai && builds.first().is_some_and(myrran_build);
+                    let sides = sides(&builds);
                     let presets = world.content().rules.wizards.defs().to_vec();
                     crate::computer_wizard::make(
                         &mut world,
@@ -244,7 +290,7 @@ pub fn new_game(
                         &settings,
                         &mut taken,
                         computers,
-                        human_myrran,
+                        sides,
                         &|i| plain[i].clone(),
                         &mut rng,
                     )
@@ -272,12 +318,11 @@ pub fn new_game(
         builds.push(build);
     }
     if !settings.ai.wizards.randomise {
-        let first = usize::from(!spec.all_ai);
-        let human_myrran = first == 1 && builds.first().is_some_and(myrran_build);
+        let sides = sides(&builds);
         crate::computer_wizard::balance_planes(
             &mut world,
-            &mut builds[first..],
-            human_myrran,
+            &mut builds[humans..],
+            sides,
             usize::from(wizards),
             settings.wizards.picks.ai,
             settings.rules.ban_life_and_death,
@@ -285,7 +330,7 @@ pub fn new_game(
         );
     }
     for (k, build) in builds.iter_mut().enumerate() {
-        if k > 0 || spec.all_ai {
+        if k >= humans {
             crate::main_realm_spell::choose_main_realm_spell(&world, build);
         }
         world.create_wizard(PlayerId(k as u8), build, &mut rng)?;
@@ -318,9 +363,9 @@ pub fn new_game(
             w.put(Some(f4x_core::wizard::entity::Portrait(portrait)));
         }
     }
-    world.set_human((!spec.all_ai).then_some(HUMAN));
-    let human = world.human();
-    crate::outlander::make_outlanders(&mut world, human, &mut rng)
+    let people: Vec<PlayerId> = (0..wizards).take(humans).map(PlayerId).collect();
+    world.set_humans(&people);
+    crate::outlander::make_outlanders(&mut world, &people, &mut rng)
         .map_err(|e| NewGameError::Content(vec![format!("the outlanders: {e:?}")]))?;
     world.apply_wizard_settings();
     for k in 0..wizards {
@@ -328,7 +373,7 @@ pub fn new_game(
     }
     for k in 0..wizards {
         let id = PlayerId(k);
-        let human = world.human() == Some(id);
+        let human = world.is_human(id);
         let (gold, mana) = (
             settings.wizards.starting_gold.of(human),
             settings.wizards.starting_mana.of(human),
@@ -343,22 +388,22 @@ pub fn new_game(
     for k in 0..wizards as usize {
         let myrran = is_myrran(&world, PlayerId(k as u8));
         let on_plane = |r: &&f4x_core::rules::RaceDef| r.myrror == myrran;
-        let id = match spec.race.as_ref().filter(|_| k == 0) {
+        let id = match spec.race_of(k) {
             Some(want) => {
-                let ok = race_defs.iter().filter(on_plane).any(|r| r.num == *want);
+                let ok = race_defs.iter().filter(on_plane).any(|r| r.num == want);
                 if !ok {
                     return Err(NewGameError::RaceNotOnPlane {
-                        race: *want,
+                        race: want,
                         myrror: myrran,
                     });
                 }
-                *want
+                want
             }
             None => {
                 let limited = settings.rules.limit_ai_races
                     && !myrran
                     && world.difficulty() >= world.content().rules.config.limited_ai_races_from;
-                let computer = world.human() != Some(PlayerId(k as u8));
+                let computer = k >= humans;
                 let banned = |r: &&f4x_core::rules::RaceDef| {
                     computer && options.ai_races_banned.contains(&r.num)
                 };
@@ -405,8 +450,10 @@ pub fn new_game(
                 }
             })
             .collect();
-        let land = human_land(&world, planes[0]);
-        original::fortress_sites(&mut world, &planes, land.as_ref(), &mut rng)
+        let lands: Vec<_> = (planes.iter().take(humans))
+            .map(|&plane| human_land(&world, plane))
+            .collect();
+        original::fortress_sites(&mut world, &planes, &lands, &mut rng)
     });
     for k in 0..wizards {
         let site = rolled.clone().flatten().map(|v| v[k as usize]);
@@ -594,7 +641,7 @@ fn build_out_start_island(world: &mut World, player: PlayerId, rng: &mut GameRng
     crate::island::build_out(world, at, rng);
 }
 
-/// The land the human is to start on, where the options of the game say so.
+/// The land a human is to start on, where the options of the game say so.
 fn human_land(world: &World, plane: Plane) -> Option<std::collections::HashSet<(u32, u32)>> {
     let asked = world.human().is_some() && world.option_rules().human_on_largest_land;
     asked.then_some(())?;
@@ -618,7 +665,7 @@ fn start_player(
     let race_id = rules.races.id_numbered(race_def.num);
     let name = world.names().city(race_def.num, &race_def.id, 0);
     let mut army = race_def.start_army.clone();
-    if world.human() != Some(player) {
+    if !world.is_human(player) {
         if let Some(&first) = race_def.start_army.first() {
             army.extend(std::iter::repeat_n(
                 first,
@@ -704,7 +751,7 @@ fn start_player(
         spots = vec![(site.x, site.y)];
     }
     let mut tries = vec![spots];
-    if world.human() == Some(player) {
+    if world.is_human(player) {
         if let Some(land) = human_land(world, plane) {
             let on_it = |at: &(u32, u32)| land.contains(at);
             let first = tries[0].iter().copied().filter(on_it).collect();

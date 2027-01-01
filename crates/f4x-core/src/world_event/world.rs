@@ -499,32 +499,8 @@ impl World {
         victim: PlayerId,
         out: &mut Vec<Event>,
     ) {
-        let world = notice.kind.is_world() || notice.kind.is_for_all();
-        let human = self.human();
-        if !world {
-            notice.player = Some(victim);
-            notice.player_name = self.player(victim).map_or_else(String::new, |p| p.name());
-            let heard = match human {
-                Some(h) if h == victim => {
-                    if notice.voice != Voice::Ended {
-                        notice.voice = Voice::Started;
-                    }
-                    true
-                }
-                Some(h) => {
-                    notice.voice = if notice.voice == Voice::Ended {
-                        return;
-                    } else {
-                        Voice::Elsewhere
-                    };
-                    self.diplomacy.have_met(h, victim)
-                }
-                None => false,
-            };
-            if !heard {
-                return;
-            }
-        } else if human.is_none() {
+        let humans = self.humans();
+        if humans.is_empty() {
             return;
         }
         let city = notice.city.or(city);
@@ -534,7 +510,26 @@ impl World {
             let people = self.ecs.get::<&Population>(c).map_or(0, |p| p.figures);
             notice.city_size = city_size_class(&self.content.rules, people);
         }
-        out.push(Event::RandomEvent(notice));
+        if notice.kind.is_world() || notice.kind.is_for_all() {
+            out.push(Event::RandomEvent(notice));
+            return;
+        }
+        notice.player = Some(victim);
+        notice.player_name = self.player(victim).map_or_else(String::new, |p| p.name());
+        for reader in humans {
+            let voice = match notice.voice {
+                Voice::Ended if reader == victim => Voice::Ended,
+                _ if reader == victim => Voice::Started,
+                Voice::Ended => continue,
+                _ if !self.diplomacy.have_met(reader, victim) => continue,
+                _ => Voice::Elsewhere,
+            };
+            out.push(Event::RandomEvent(EventNotice {
+                reader: Some(reader),
+                voice,
+                ..notice.clone()
+            }));
+        }
     }
 
     fn strike_city(

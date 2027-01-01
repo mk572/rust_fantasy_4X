@@ -410,7 +410,7 @@ pub struct Diplomacy {
     proposals: Vec<Proposal>,
     picks: Vec<(PlayerId, PlayerId, crate::world::serial::Serial)>,
     queue: Vec<DiplomacyEvent>,
-    /// All are allied against the human for good (an option of the game).
+    /// The computer wizards are allied against the humans for good (an option of the game).
     fixed: bool,
 }
 
@@ -781,9 +781,7 @@ impl Diplomacy {
                 && self.have_met(to, third)
         };
         let spared = |who: PlayerId, third: PlayerId| {
-            view.option_rules().ai_spares_human
-                && view.human() == Some(third)
-                && view.human() != Some(who)
+            view.option_rules().ai_spares_human && view.is_human(third) && !view.is_human(who)
         };
         let ok = match kind {
             ProposalKind::Pact => status == Treaty::None,
@@ -1150,7 +1148,7 @@ impl Diplomacy {
     ) {
         let rules = view.option_rules().tribute_peace;
         if let Some(rules) = rules.filter(|_| {
-            view.human() != Some(to) && view.is_wizard(to) && self.treaty(from, to) != Treaty::War
+            !view.is_human(to) && view.is_wizard(to) && self.treaty(from, to) != Treaty::War
         }) {
             let turns = turns(view, rules);
             self.stance_mut(to, from).peace_duration += turns;
@@ -1186,7 +1184,8 @@ impl Diplomacy {
             ))];
         }
         let talk = !matches!(command, DiplomacyCommand::Greeted { .. });
-        if self.fixed && talk {
+        let among_humans = command.parties().iter().all(|&p| ctx.view.is_human(p));
+        if self.fixed && talk && !among_humans {
             return vec![Event::Rejected(crate::world::Rejection::Diplomacy(
                 DiplomacyError::NoDiplomacy,
             ))];

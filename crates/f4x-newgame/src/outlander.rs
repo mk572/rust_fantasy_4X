@@ -9,7 +9,7 @@ use f4x_def::settings::score_option::OutlanderOdds;
 
 pub fn make_outlanders(
     world: &mut World,
-    human: Option<PlayerId>,
+    humans: &[PlayerId],
     rng: &mut GameRng,
 ) -> Result<(), MagicError> {
     let Some(retort) = world.content().rules.config.wizard.outlander else {
@@ -17,7 +17,7 @@ pub fn make_outlanders(
     };
     let ask = world.settings().wizards.outlanders;
     if ask.human > 0 {
-        if let Some(h) = human {
+        for &h in humans {
             world.make_outlander(h, &[], &[], rng)?;
         }
     }
@@ -33,7 +33,7 @@ pub fn make_outlanders(
     let computers: Vec<PlayerId> = world
         .player_ids()
         .into_iter()
-        .filter(|&p| Some(p) != human && world.wizard(p).is_some())
+        .filter(|&p| !humans.contains(&p) && world.wizard(p).is_some())
         .collect();
     let mut made = match world.option_rules().outlander_odds {
         Some(odds) => by_odds(world, &odds, &computers, &excluded, rng)?,

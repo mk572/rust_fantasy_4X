@@ -92,6 +92,9 @@ pub struct Snapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mastery: Option<u8>,
     pub human: Option<u8>,
+    /// The people after the first, in a game of several.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_humans: Vec<u8>,
     pub diplomacy: crate::diplomacy::DiplomacySave,
     pub events: crate::world_event::EventsSave,
     #[serde(default)]
@@ -1145,6 +1148,7 @@ impl World {
             round: self.round(),
             mastery: self.mastery.map(|p| p.0),
             human: self.human().map(|h| h.0),
+            more_humans: self.humans().iter().skip(1).map(|h| h.0).collect(),
             diplomacy: self.diplomacy_to_save(),
             events: self.events.to_save(|e| crate::player::id_of(&self.ecs, e)),
             threat: self.threat.clone(),
@@ -1549,7 +1553,10 @@ impl Snapshot {
                 "a wizard plays as the missing player {id}"
             )));
         }
-        world.set_human(self.human.map(PlayerId));
+        let humans: Vec<PlayerId> = (self.human.iter().chain(&self.more_humans))
+            .map(|&h| PlayerId(h))
+            .collect();
+        world.set_humans(&humans);
 
         let mut serials = std::collections::BTreeSet::new();
         let next_serial = world.next_serial;

@@ -63,9 +63,8 @@ impl Game {
             let first = stack.first()?;
             self.world.units().unit_owner(*first)
         };
-        let human = self.world.human()?;
-        (owner(defenders) == Some(human) && owner(attackers) != Some(human))
-            .then_some((attackers, defenders))
+        let defender = owner(defenders).filter(|&d| self.world.is_human(d))?;
+        (owner(attackers) != Some(defender)).then_some((attackers, defenders))
     }
 
     pub(super) fn hold_attack(

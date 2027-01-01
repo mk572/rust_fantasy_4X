@@ -76,9 +76,8 @@ impl World {
             sky: self.events.sky(&self.content.rules.config.events),
             attackers_flee_safely: false,
             taken_units_die: self.settings.rules.taken_units_die,
-            computer_difficulty: (!self.human().is_some_and(|h| h == d_owner))
-                .then(|| u32::from(self.difficulty())),
-            computer_turns_percent: (!self.human().is_some_and(|h| h == d_owner))
+            computer_difficulty: (!self.is_human(d_owner)).then(|| u32::from(self.difficulty())),
+            computer_turns_percent: (!self.is_human(d_owner))
                 .then(|| u32::from(self.settings.ai.lightning_turns_percent)),
             eternal_night: self
                 .held_global_effect(crate::spell::global_enchantment::GlobalEffect::EternalNight),
@@ -104,7 +103,7 @@ impl World {
         abroad.dedup();
         facts.attackers.wizard.globals_of_bystanders = abroad.clone();
         facts.defenders.wizard.globals_of_bystanders = abroad;
-        let human = self.human() == Some(a_owner);
+        let human = self.is_human(a_owner);
         facts.attackers_flee_safely = self.settings.rules.safe_flee.of(human);
         self.gather_missions(&mut facts, a_owner, site);
         self.gather_revivals(&mut facts, &attackers, &defenders);
@@ -567,7 +566,7 @@ impl World {
         self.wizard(player)
             .map(|m| WizardSheet {
                 is_wizard: true,
-                is_human: self.human() == Some(player),
+                is_human: self.is_human(player),
                 globals: m.global(),
                 retorts: m.retorts().into_iter().collect(),
                 known: m.known().into_iter().collect(),
