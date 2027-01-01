@@ -2197,7 +2197,10 @@ fn saved_order<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Order
     use serde::de::IgnoredAny;
     #[derive(serde::Deserialize)]
     #[serde(rename = "Order")]
-    #[allow(dead_code)]
+    #[expect(
+        dead_code,
+        reason = "the fields of the dropped orders are read past, never used"
+    )]
     enum Saved {
         GoTo(Vec<Position>),
         Road(crate::map::road::RoadWork),

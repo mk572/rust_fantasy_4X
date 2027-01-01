@@ -1447,7 +1447,7 @@ mod figure_tests {
                 .and_then(|v| v.parse().ok())
                 .expect("scaleH");
             let sets = if n < 6 {
-                16 + crate::font_ramp::COUNT
+                16 + crate::font_ramp::tests::ramp_names().len()
             } else {
                 16
             };

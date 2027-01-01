@@ -9,11 +9,11 @@ use std::collections::HashMap;
 use crate::frame::Layout;
 use crate::view::App;
 
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Portrait,
     Gem,
+    #[expect(dead_code, reason = "no screen draws the hall picture yet")]
     Hall,
 }
 

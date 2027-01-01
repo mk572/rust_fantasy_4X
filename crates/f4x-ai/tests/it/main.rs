@@ -24,7 +24,7 @@ mod setting;
 mod ships;
 mod start_units;
 mod support;
-#[allow(dead_code)]
+#[expect(dead_code, reason = "shared with the unit tests, which use all of it")]
 #[path = "../../src/testworld.rs"]
 mod testworld;
 mod without;
