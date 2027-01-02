@@ -4419,6 +4419,12 @@ impl BuildingDef {
 }
 
 impl Rules {
+    /// Whether a race starts and has independent cities on a plane. Where a mod leaves a plane no race of its own,
+    /// those of the other plane live there too.
+    pub fn race_lives_on(&self, race: &RaceDef, myrror: bool) -> bool {
+        race.myrror == myrror || self.races.defs().iter().all(|r| r.myrror != myrror)
+    }
+
     pub fn buildings_tagged(&self, tag: BuildingTag) -> Vec<BuildingId> {
         self.buildings
             .iter()

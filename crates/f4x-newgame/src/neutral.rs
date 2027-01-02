@@ -91,7 +91,7 @@ fn neutral_races(world: &World, plane: Plane) -> Vec<RaceId> {
         .races
         .defs()
         .iter()
-        .filter(|r| r.myrror == (plane == Plane::Myrror))
+        .filter(|r| rules.race_lives_on(r, plane == Plane::Myrror))
         .filter_map(|r| rules.races.id_numbered(r.num))
         .collect()
 }

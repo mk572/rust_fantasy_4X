@@ -43,6 +43,15 @@ impl PartialEq for dyn Attachment {
 }
 
 impl Content {
+    /// Whether the bans of the chosen score options leave the computer wizards a race to be.
+    pub fn leaves_a_race(&self, chosen: crate::settings::score_option::ChosenOptions) -> bool {
+        let banned = |race: u16| {
+            (self.settings.score_options.iter())
+                .any(|o| chosen.has(o.num) && o.rules.ai_races_banned.contains(&race))
+        };
+        self.rules.races.defs().iter().any(|r| !banned(r.num))
+    }
+
     /// A copy of all of it, for one that is then changed.
     pub fn copy_to_change(&self) -> Content {
         let Content {

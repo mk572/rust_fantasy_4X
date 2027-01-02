@@ -74,7 +74,8 @@ and `num` cannot change. Unknown fields, ids or duplicate rows are issues naming
 
 - **disable** keeps the row (saves and names still find it) but no list offers, rolls or chooses it, the AI
   included. It cascades: buildings, units and heroes depending on it go off, and lists drop it. A race left
-  unable to build anything, or a rule naming a disabled row it needs, is an issue. `terrain.ron` refuses it.
+  unable to build anything, or a rule naming a disabled row it needs, is an issue. At least one race stays on; a
+  plane left without a race of its own takes those of the other (`Rules::race_lives_on`). `terrain.ron` refuses it.
 - **remove** takes a row out; its number stays empty, and a removal still referred to is refused.
 - Patchable tables: `races`, `units`, `abilities`, `buildings`, `spells`, `items`, `item_powers`,
   `level_paths`, `retorts`, `wizards`, `terrain`, `features`. `heroes.ron` is keyed by `unit` and `realms.ron`

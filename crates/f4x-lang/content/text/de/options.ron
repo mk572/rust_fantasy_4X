@@ -51,6 +51,7 @@
     "options.score_times": "{n}x",
     "options.score_total": "Wertung: {times}",
     "options.score_excludes": "Nicht zusammen mit: {others}.",
+    "options.score_last_race": "Mindestens ein Volk muss erlaubt bleiben.",
     "options.score_unbuilt": "Noch nicht im Spiel.",
     "options.sandbox": "Sandkasten: die Inhalte aller Versionen zugleich. Für ein normales Spiel schalte eine Versions-Mod an (Mods, Startmenü).",
 }

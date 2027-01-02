@@ -534,7 +534,14 @@ impl CreateState {
                 .map(|r| r.num)
                 .collect();
         let on_myrror = |r: RaceId| myrror.contains(&r.num());
-        self.race_pick = self.race_pick.filter(|&r| on_myrror(r) == myrran);
+        let open: std::collections::BTreeSet<u16> = {
+            let rules = &app.game.content().rules;
+            (rules.races.defs().iter())
+                .filter(|r| rules.race_lives_on(r, myrran))
+                .map(|r| r.num)
+                .collect()
+        };
+        self.race_pick = self.race_pick.filter(|r| open.contains(&r.num()));
         let live = self.ng_input();
         let clicked = input.mouse_pressed(MouseButton::Left) && live;
         let columns = [
@@ -567,7 +574,7 @@ impl CreateState {
             };
             for (row, n) in window.rows().enumerate() {
                 let race = list[n];
-                let allowed = on_myrror(race) == myrran;
+                let allowed = open.contains(&race.num());
                 let y = RACE_TOP + step * row as f32;
                 let cell = lay.rect((left, y, RACE_WIDTH - bar, step));
                 let hot = ui::hit(cell, live, input).hovered();
@@ -869,6 +876,32 @@ pub(crate) mod tests {
         assert_eq!(state.first_race, [list.len() - places.shown, 0]);
         state.step_race(&mut app, &lay, &Input::click(MouseButton::Left, at.x, at.y));
         assert_eq!(state.race_pick, list.last().copied());
+    }
+
+    #[test]
+    fn the_only_race_left_can_be_picked_on_either_plane() {
+        use f4x_def::rules::Registry;
+        let lay = Layout::new();
+        let races = crate::test_app::shipped::content().rules.races.defs();
+        for myrror in [false, true] {
+            let only = races.iter().find(|r| r.myrror == myrror).expect("a race");
+            let mut content = crate::test_app::shipped::content().copy_to_change();
+            content.rules.races = Registry::new(vec![only.clone()]);
+            let mut app = App::for_test_with(content);
+            let retort = app.game.content().rules.config.targets.myrran_retort;
+            for myrran in [false, true] {
+                let mut state = CreateState::empty();
+                if myrran {
+                    state.build.retorts.insert(retort);
+                }
+                let left = RACE_COLUMNS[usize::from(myrror)] + 20.0;
+                let at = lay.rect((left, RACE_TOP + 3.0, 0.0, 0.0));
+                state.step_race(&mut app, &lay, &Input::default());
+                state.step_race(&mut app, &lay, &Input::click(MouseButton::Left, at.x, at.y));
+                let pick = state.race_pick.map(|r| r.num());
+                assert_eq!(pick, Some(only.num), "{}, myrran {myrran}", only.id);
+            }
+        }
     }
 
     #[test]

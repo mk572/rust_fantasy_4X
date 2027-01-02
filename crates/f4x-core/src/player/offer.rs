@@ -165,11 +165,8 @@ pub fn mercenary_pool(rules: &Rules, arcanus: bool, myrror: bool) -> Vec<&UnitDe
                 && (!u.is_settler() || u.never_built)
                 && u.hireable
                 && u.race.map(|r| rules.races.get(r)).is_some_and(|race| {
-                    if race.myrror {
-                        myrror
-                    } else {
-                        arcanus
-                    }
+                    (arcanus && rules.race_lives_on(race, false))
+                        || (myrror && rules.race_lives_on(race, true))
                 })
         })
         .collect()

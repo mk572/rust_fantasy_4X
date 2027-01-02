@@ -387,7 +387,8 @@ pub fn new_game(
     let mut races: Vec<u16> = Vec::new();
     for k in 0..wizards as usize {
         let myrran = is_myrran(&world, PlayerId(k as u8));
-        let on_plane = |r: &&f4x_core::rules::RaceDef| r.myrror == myrran;
+        let on_plane =
+            |r: &&f4x_core::rules::RaceDef| world.content().rules.race_lives_on(r, myrran);
         let id = match spec.race_of(k) {
             Some(want) => {
                 let ok = race_defs.iter().filter(on_plane).any(|r| r.num == want);
@@ -415,22 +416,17 @@ pub fn new_game(
                 if open.is_empty() {
                     open = race_defs.iter().filter(on_plane).collect();
                 }
-                let all: Vec<u16> = open
-                    .into_iter()
-                    .map(|r| r.num)
-                    .filter(|n| {
-                        !limited
-                            || elsewhere
-                            || !computer
-                            || world
-                                .content()
-                                .rules
-                                .config
-                                .limited_ai_races
-                                .iter()
-                                .any(|r| r.num() == *n)
-                    })
-                    .collect();
+                let mut all: Vec<u16> = open.into_iter().map(|r| r.num).collect();
+                if limited && computer && !elsewhere {
+                    let few = &world.content().rules.config.limited_ai_races;
+                    let kept: Vec<u16> = (all.iter().copied())
+                        .filter(|n| few.iter().any(|r| r.num() == *n))
+                        .collect();
+                    // With all of them switched off the limit has nothing to choose from.
+                    if !kept.is_empty() {
+                        all = kept;
+                    }
+                }
                 let free: Vec<u16> = all.iter().copied().filter(|r| !races.contains(r)).collect();
                 let pool = if free.is_empty() { all } else { free };
                 pool.get(seed_offset(spec.seed, k * 3) % pool.len().max(1))

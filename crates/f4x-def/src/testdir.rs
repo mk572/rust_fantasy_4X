@@ -38,19 +38,21 @@ pub fn test_mod() -> Option<(String, PathBuf)> {
     Some((name, dir))
 }
 
+/// The content folders of [`shipped`], the topmost first.
+pub fn shipped_layers() -> Vec<PathBuf> {
+    let test = test_mod().map(|(_, dir)| dir);
+    (test.into_iter())
+        .chain([shipped_version_dir(), shipped_dir()])
+        .collect()
+}
+
 /// The game most tests play: the original's version mod on the base, under the test mod if one is on.
 pub fn shipped() -> &'static std::sync::Arc<crate::content::Content> {
     static SHIPPED: std::sync::OnceLock<std::sync::Arc<crate::content::Content>> =
         std::sync::OnceLock::new();
     SHIPPED.get_or_init(|| {
-        let base = shipped_dir();
-        let version = shipped_version_dir();
-        let test = test_mod().map(|(_, dir)| dir);
-        let layers: Vec<&Path> = test
-            .iter()
-            .chain([&version, &base])
-            .map(PathBuf::as_path)
-            .collect();
+        let dirs = shipped_layers();
+        let layers: Vec<&Path> = dirs.iter().map(PathBuf::as_path).collect();
         std::sync::Arc::new(
             crate::load::load_content_layers(&layers).expect("the shipped content loads"),
         )

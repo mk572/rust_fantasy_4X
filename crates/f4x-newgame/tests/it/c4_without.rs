@@ -128,3 +128,60 @@ fn without_lairs_the_map_has_towers_and_nodes_but_no_encounter_sites() -> TestRe
     }
     Ok(())
 }
+
+/// The shipped game with one race switched on.
+fn with_only(race: u16) -> std::sync::Arc<Content> {
+    let dir = f4x_def::testdir::TestDir::new("only-one-race");
+    let races = shipped().rules.races.defs();
+    let off: Vec<String> = (races.iter().map(|r| r.num))
+        .filter(|&n| n != race)
+        .map(|n| n.to_string())
+        .collect();
+    let patch = format!("(disable: [{}])", off.join(", "));
+    std::fs::write(dir.join("races.ron"), patch).expect("written");
+    let below = f4x_def::testdir::shipped_layers();
+    let layers: Vec<&std::path::Path> = (std::iter::once(&*dir))
+        .chain(below.iter().map(|d| d.as_path()))
+        .collect();
+    let content = f4x_def::load::load_content_layers(&layers);
+    std::sync::Arc::new(content.unwrap_or_else(|e| panic!("only race {race}: {e}")))
+}
+
+#[test]
+fn with_one_race_left_every_wizard_and_every_city_on_both_planes_is_of_it() -> TestResult {
+    use f4x_core::map::Plane;
+    for race in shipped().rules.races.defs() {
+        let content = with_only(race.num);
+        for mixed in [false, true] {
+            for level in [0, content.settings.last_level()] {
+                let mut spec = NewGame {
+                    seed: u64::from(race.num) + 1,
+                    all_ai: true,
+                    ..NewGame::with_wizards(5)
+                };
+                let opponents = spec.settings.basic.opponents;
+                spec.settings =
+                    f4x_def::settings::GameSettings::for_difficulty(&content.settings, level);
+                spec.settings.basic.opponents = opponents;
+                spec.settings.rules.limit_ai_races = true;
+                spec.settings.rules.mix_neutral_races = mixed;
+                let of = format!("only {}, level {level}, mixed {mixed}", race.id);
+                let (w, _) = new_game(&content, &spec).map_err(|e| format!("{of}: {e}"))?;
+                let cities = w.economy().cities();
+                for plane in [Plane::Arcanus, Plane::Myrror] {
+                    let neutral = (cities.iter())
+                        .filter(|(_, c, at)| at.plane == plane && w.is_neutral_player(c.owner));
+                    assert!(
+                        neutral.count() > 0,
+                        "{of}: no independent city on {plane:?}"
+                    );
+                }
+                for (city, ..) in cities {
+                    let is = w.city_race(city).map(|r| r.num());
+                    assert_eq!(is, Some(race.num), "{of}");
+                }
+            }
+        }
+    }
+    Ok(())
+}

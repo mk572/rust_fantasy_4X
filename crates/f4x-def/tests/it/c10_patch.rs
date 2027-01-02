@@ -1013,6 +1013,35 @@ fn a_race_that_is_switched_off_takes_its_units_and_leaves_the_building_lists() {
 }
 
 #[test]
+fn one_race_may_be_left_on_but_not_none() {
+    let root = TestDir::new("c10-one-race");
+    let races = shipped().rules.races.defs();
+    let off = |keep: Option<u16>| {
+        let nums: Vec<String> = (races.iter().map(|r| r.num))
+            .filter(|&n| Some(n) != keep)
+            .map(|n| n.to_string())
+            .collect();
+        format!("(disable: [{}])", nums.join(", "))
+    };
+    for race in races {
+        let m = layer(
+            &root,
+            &format!("only{}", race.num),
+            &[("races.ron", &off(Some(race.num)))],
+        );
+        let c = load(&[&m]).unwrap_or_else(|e| panic!("only {}: {e}", race.id));
+        let left: Vec<u16> = c.rules.races.defs().iter().map(|r| r.num).collect();
+        assert_eq!(left, [race.num]);
+        for myrror in [false, true] {
+            assert!(c.rules.race_lives_on(&c.rules.races.defs()[0], myrror));
+        }
+    }
+    let m = layer(&root, "none", &[("races.ron", &off(None))]);
+    let e = load(&[&m]).expect_err("a game without races");
+    assert!(e.issues.iter().any(|i| i.file == "races.ron"), "{e}");
+}
+
+#[test]
 fn a_hero_whose_unit_is_switched_off_has_no_template() {
     let root = TestDir::new("c10-cascade-hero");
     let sc = shipped();

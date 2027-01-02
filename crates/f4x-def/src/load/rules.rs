@@ -1496,6 +1496,13 @@ pub fn validate_rules(r: &Rules) -> Vec<ContentIssue> {
 
 fn check_races(r: &Rules, p: &mut Issues) {
     const F: &str = "races.ron";
+    if r.races.defs().is_empty() {
+        p.conflict(
+            F,
+            "",
+            "no race is switched on, and a game needs at least one",
+        );
+    }
     for race in r.races.defs() {
         let at = format!("race {:?}", race.id);
         let this = crate::rules::RaceId::new(race.num);

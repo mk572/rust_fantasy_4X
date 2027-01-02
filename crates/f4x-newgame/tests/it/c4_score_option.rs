@@ -149,6 +149,33 @@ fn with_every_race_of_a_plane_banned_the_wizards_there_take_one_of_the_other() {
 }
 
 #[test]
+fn with_all_races_but_one_banned_every_computer_wizard_is_of_that_one() {
+    let content = with_mod("warlord");
+    let bans: Vec<&ScoreOption> = (content.settings.score_options.iter())
+        .filter(|o| !o.rules.ai_races_banned.is_empty())
+        .collect();
+    for race in content.rules.races.defs() {
+        let chosen = (bans.iter())
+            .filter(|o| !o.rules.ai_races_banned.contains(&race.num))
+            .fold(ChosenOptions::default(), |c, o| c.with(o.num));
+        assert!(content.leaves_a_race(chosen));
+        for level in [0, content.settings.last_level()] {
+            let settings = GameSettings::for_difficulty(&content.settings, level);
+            let mut spec = NewGame::with_wizards(5);
+            spec.seed = u64::from(race.num) + 1;
+            spec.settings = content.settings.with_score_options(settings, chosen);
+            spec.settings.basic.opponents = 4;
+            spec.settings.rules.limit_ai_races = true;
+            let w = new_game(&content, &spec).expect("a game").0;
+            for p in computers(&w) {
+                let is = w.wizard(p).and_then(|w| w.capital_race()).expect("a race");
+                assert_eq!(is.num(), race.num, "only {}, level {level}", race.id);
+            }
+        }
+    }
+}
+
+#[test]
 fn the_human_starts_on_the_largest_land_of_its_plane() {
     games(
         |r| r.human_on_largest_land,

@@ -14,9 +14,11 @@ use crate::ui;
 use crate::view::{App, Screen};
 use f4x_core::world::setting::score_option::{ChosenOptions, ScoreOption};
 use f4x_core::world::setting::{SettingsDef, DEFAULT_GAME_FILE};
+use f4x_def::content::Content;
 use macroquad::prelude::*;
 
 const GREY: Color = rgb(116, 102, 88);
+const WARN: Color = rgb(255, 96, 84);
 const FRAME: Color = Color::new(0.65, 0.5, 0.35, 1.0);
 const HOVER: Color = Color::new(0.5, 0.38, 0.26, 1.0);
 
@@ -61,6 +63,8 @@ pub(crate) struct ScoreOptionPage {
     tab: usize,
     /// The option whose help is shown: the last one under the mouse, at first the first of the tab.
     told: Option<u8>,
+    /// The option just refused, since it would ban the last race.
+    refused: Option<u8>,
     first_row: usize,
     first_line: usize,
 }
@@ -72,6 +76,7 @@ impl ScoreOptionPage {
             mode,
             tab: 0,
             told: None,
+            refused: None,
             first_row: 0,
             first_line: 0,
         }
@@ -85,6 +90,7 @@ impl ScoreOptionPage {
     fn show(&mut self, tab: usize) {
         self.tab = tab;
         self.told = None;
+        self.refused = None;
         self.first_row = 0;
         self.first_line = 0;
     }
@@ -92,13 +98,22 @@ impl ScoreOptionPage {
     fn tell(&mut self, num: u8) {
         if self.told != Some(num) {
             self.told = Some(num);
+            self.refused = None;
             self.first_line = 0;
         }
     }
 
-    pub(crate) fn click(&mut self, def: &SettingsDef, num: u8) {
-        if self.mode != Mode::Running {
-            self.chosen = def.choose_option(self.chosen, num);
+    pub(crate) fn click(&mut self, content: &Content, num: u8) {
+        if self.mode == Mode::Running {
+            return;
+        }
+        let next = content.settings.choose_option(self.chosen, num);
+        let allowed = content.leaves_a_race(next);
+        self.refused = (!allowed).then_some(num);
+        if allowed {
+            self.chosen = next;
+        } else {
+            self.first_line = 0;
         }
     }
 
@@ -190,6 +205,9 @@ impl ScoreOptionPage {
         let mut add = |ink, text: &str| {
             lines.extend(app.bm_wrap(1, text, width).into_iter().map(|l| (ink, l)));
         };
+        if self.refused == Some(option.num) {
+            add(Ink::Flat(WARN), &app.text("options.score_last_race"));
+        }
         add(light, &app.text(&help_key(option.num)));
         let names: Vec<String> = def
             .excluded_by(option.num)
@@ -244,7 +262,9 @@ impl Page for ScoreOptionPage {
         let view = (lay.origin.x, lay.origin.y, lay.scale);
         let top = crate::resolution::DESIGN_H - HEIGHT - 1.0;
         let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
-        let def = &app.game.content().as_loaded().settings.clone();
+        let content = app.game.content().clone();
+        let content = content.as_loaded();
+        let def = &content.settings;
         let tabs = &def.score_option_tabs;
         self.tab = self.tab.min(tabs.len().saturating_sub(1));
         let names: Vec<(String, usize)> = (tabs.iter())
@@ -267,7 +287,7 @@ impl Page for ScoreOptionPage {
         let options = (tabs.get(self.tab)).map_or_else(Vec::new, |t| def.options_of_tab(t));
         self.told = self.told.or(options.first().map(|o| o.num));
         if let Some(num) = self.draw_list(app, &lay, list, &options, input) {
-            self.click(def, num);
+            self.click(content, num);
         }
         let help = (middle + 10.0, top + TOP, width / 2.0 - EDGE - 12.0);
         self.draw_help(app, &lay, help, def, input);
@@ -413,7 +433,7 @@ mod tests {
             assert!(!built.is_empty(), "{dir}: no option is built");
             for &num in &built {
                 page.chosen = ChosenOptions::default();
-                page.click(&def, num);
+                page.click(app.game.content().as_loaded(), num);
                 page.keep(&mut app);
                 let made = app.options.settings(&def);
                 assert_eq!(made.score_options.nums().collect::<Vec<_>>(), [num]);
@@ -421,19 +441,47 @@ mod tests {
             }
             for option in def.score_options.iter().filter(|o| !o.is_built()) {
                 let before = page.chosen;
-                page.click(&def, option.num);
+                page.click(app.game.content().as_loaded(), option.num);
                 assert_eq!(page.chosen, before, "{dir}: {} is not built", option.num);
             }
         }
     }
 
     #[test]
+    fn the_last_race_cannot_be_banned_until_another_is_allowed_again() {
+        let mut banning = 0;
+        for (dir, content, _) in with_options() {
+            let bans: Vec<u8> = (content.settings.score_options.iter())
+                .filter(|o| !o.rules.ai_races_banned.is_empty())
+                .map(|o| o.num)
+                .collect();
+            let every = (bans.iter()).fold(ChosenOptions::default(), |c, &n| c.with(n));
+            if content.leaves_a_race(every) {
+                continue;
+            }
+            banning += 1;
+            let mut page = ScoreOptionPage::new(Mode::NewGame, ChosenOptions::default());
+            for &num in &bans {
+                page.click(&content, num);
+                assert!(content.leaves_a_race(page.chosen), "{dir}: {num}");
+            }
+            let last = page.refused.expect("the last ban is refused");
+            assert!(!page.chosen.has(last));
+            assert_eq!(page.chosen.nums().count(), bans.len() - 1, "{dir}");
+            page.click(&content, bans[0]);
+            assert!(!page.chosen.has(bans[0]), "a ban can be lifted");
+            page.click(&content, last);
+            assert!(page.chosen.has(last) && page.refused.is_none(), "{dir}");
+        }
+        assert!(banning > 0, "no mod can ban every race");
+    }
+
+    #[test]
     fn a_running_game_shows_its_options_and_changes_none() {
         for (dir, content, _) in with_options() {
-            let def = content.settings.clone();
             let mut page = ScoreOptionPage::new(Mode::Running, ChosenOptions::default());
-            for option in &def.score_options {
-                page.click(&def, option.num);
+            for option in &content.settings.score_options {
+                page.click(&content, option.num);
             }
             assert!(page.chosen.is_empty(), "{dir}");
         }

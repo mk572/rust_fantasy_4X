@@ -53,5 +53,6 @@
     "options.score_times": "{n}x",
     "options.score_total": "Score: {times}",
     "options.score_excludes": "Not together with: {others}.",
+    "options.score_last_race": "At least one race must stay allowed.",
     "options.score_unbuilt": "Not in the game yet.",
 }
