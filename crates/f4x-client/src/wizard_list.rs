@@ -4,7 +4,7 @@
 
 use crate::create_screen::{CreateState, Step};
 use crate::frame::Layout;
-use crate::gfx::{draw_rectangle, draw_rectangle_lines, draw_texture_ex};
+use crate::gfx::{draw_rectangle, draw_texture_ex};
 use crate::input::Input;
 use crate::newgame_button_art::Board;
 use crate::newgame_flow::{ng_ink, ng_title, SHELF_ORDER};
@@ -170,8 +170,6 @@ impl CreateState {
                     area.h,
                     Color::new(1.0, 0.85, 0.5, 0.2),
                 );
-                let edge = Color::new(1.0, 0.95, 0.6, 0.9);
-                draw_rectangle_lines(area.x, area.y, area.w, area.h, lay.scale, edge);
             }
             let ink = if picked == n || state.hovered() {
                 176

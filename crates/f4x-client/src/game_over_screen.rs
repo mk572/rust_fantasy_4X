@@ -4,7 +4,7 @@
 //! Spell of Mastery), the final score and a bar of `score / 40` up to 200.
 
 use crate::font::{rgb, Style};
-use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::{Args, Texts};
@@ -194,14 +194,7 @@ impl Page for GameOverPage {
             180.0,
         );
         let frame = lay.rect((47.0, 189.0, 205.0, 9.0));
-        draw_rectangle_lines(
-            frame.x,
-            frame.y,
-            frame.w,
-            frame.h,
-            1.0,
-            Color::new(0.5, 0.4, 0.3, 1.0),
-        );
+        lay.outline(frame, Color::new(0.5, 0.4, 0.3, 1.0));
         let fill = lay.rect((49.0, 191.0, bar_width(total) as f32 + 1.0, 5.0));
         draw_rectangle(
             fill.x,

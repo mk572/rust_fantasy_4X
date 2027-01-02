@@ -7,7 +7,7 @@ use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
 use crate::frame::Align;
 use crate::frame::Layout;
-use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::scroll::{self, Window, BAR_WIDTH};
@@ -474,7 +474,7 @@ impl App {
             Color::new(0.16, 0.11, 0.09, 1.0)
         };
         draw_rectangle(r.x, r.y, r.w, r.h, fill);
-        draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.65, 0.5, 0.35, 1.0));
+        at.lay.outline(r, Color::new(0.65, 0.5, 0.35, 1.0));
         let gold = Ink::Set(font_ramp::NOTIFY_TEXT);
         self.stone_text(at.view(), 1, gold, text, x + 4.0, y + 2.0, Align::Left);
         state.clicked()
@@ -524,7 +524,7 @@ impl App {
                 Color::new(0.16, 0.11, 0.09, 1.0)
             };
             draw_rectangle(r.x, r.y, r.w, r.h, fill);
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.65, 0.5, 0.35, 1.0));
+            lay.outline(r, Color::new(0.65, 0.5, 0.35, 1.0));
             let ink = Ink::Set(if on {
                 font_ramp::NOTIFY_TEXT
             } else {

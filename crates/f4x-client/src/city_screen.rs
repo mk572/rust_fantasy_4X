@@ -3,8 +3,8 @@
 use crate::font::{rgb, Effect, Style};
 use crate::frame::Disabled;
 use crate::gfx::{
-    clear_background, clip, draw_rectangle, draw_rectangle_lines, draw_texture_ex, draw_triangle,
-    get_time, screen_dpi_scale, screen_height, screen_width, Texture2D,
+    clear_background, clip, draw_rectangle, draw_texture_ex, draw_triangle, get_time,
+    screen_dpi_scale, screen_height, screen_width, Texture2D,
 };
 use crate::input::Input;
 use crate::page::Page;
@@ -1495,7 +1495,7 @@ impl App {
             self.draw_unit_picture(&lay, u, spot, true, WHITE);
             if self.selection.contains(&u) {
                 let frame = lay.rect((spot.0, spot.1, 20.0, 18.0));
-                draw_rectangle_lines(frame.x, frame.y, frame.w, frame.h, 2.0, GOLD);
+                lay.outline(frame, GOLD);
             }
         }
     }

@@ -3,7 +3,7 @@
 
 use crate::font::Style;
 use crate::frame::{Align, Disabled, Layout};
-use crate::gfx::{draw_rectangle, draw_rectangle_lines};
+use crate::gfx::draw_rectangle;
 use crate::input::Input;
 use crate::modal::Modal;
 use crate::scroll::{self, Window};
@@ -150,7 +150,7 @@ impl App {
         } else {
             let r = lay.rect((X, top, PANEL_W, panel_height(rows)));
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.08, 0.06, 0.04, 0.95));
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, GOLD);
+            lay.outline(r, GOLD);
         }
     }
 

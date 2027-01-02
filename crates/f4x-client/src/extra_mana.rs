@@ -4,7 +4,7 @@
 
 use crate::font::Style;
 use crate::frame::{Align, Disabled, Layout};
-use crate::gfx::{draw_rectangle, draw_rectangle_lines, get_time};
+use crate::gfx::{draw_rectangle, get_time};
 use crate::input::Input;
 use crate::modal::Modal;
 use crate::ui::{self, GOLD};
@@ -93,7 +93,7 @@ impl Modal for ExtraMana {
         {
             let r = lay.rect((x - 4.0, y + 1.0, bw, bh));
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.08, 0.06, 0.04, 0.95));
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, GOLD);
+            lay.outline(r, GOLD);
         }
 
         let bar = lay.rect((x + BAR_X, y + BAR_Y - 3.0, BAR_W, 9.0));

@@ -2918,7 +2918,8 @@ impl App {
             ),
         }
         if units.iter().any(|u| self.selection.contains(u)) && blink {
-            draw_rectangle_lines(at.x, at.y, t.x, t.y, 3.0, GOLD);
+            // One pixel of the map's pictures: the library draws a frame half as thick as it is told.
+            draw_rectangle_lines(at.x, at.y, t.x, t.y, 2.0 * k, GOLD);
         }
         if units.len() > 1 {
             let view = (at.x, at.y, k);

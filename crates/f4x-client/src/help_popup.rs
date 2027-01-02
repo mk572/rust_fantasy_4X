@@ -4,8 +4,8 @@
 use crate::font::{Ink, Style};
 use crate::font_ramp;
 use crate::gfx::{
-    clear_background, draw_line, draw_rectangle, draw_rectangle_lines, draw_texture_ex,
-    draw_triangle, get_screen_data, get_time, screen_height, screen_width, Texture2D,
+    clear_background, draw_line, draw_rectangle, draw_texture_ex, draw_triangle, get_screen_data,
+    get_time, screen_height, screen_width, Texture2D,
 };
 use crate::input::Input;
 use f4x_lang::symbol::stat;
@@ -414,7 +414,7 @@ impl App {
         } else {
             let r = lay.rect((x, y, w, h));
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.86, 0.76, 0.55, 1.0));
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::new(0.35, 0.22, 0.1, 1.0));
+            lay.outline(r, Color::new(0.35, 0.22, 0.1, 1.0));
         }
         if grown < 1.0 {
             let from = lay.rect((fx, fy, fw, fh));
@@ -429,7 +429,7 @@ impl App {
                     vec2(r.right(), r.bottom()),
                 ),
             ] {
-                draw_line(a.x, a.y, b.x, b.y, 1.0, rim);
+                draw_line(a.x, a.y, b.x, b.y, lay.scale, rim);
             }
         }
         if grown >= 1.0 {

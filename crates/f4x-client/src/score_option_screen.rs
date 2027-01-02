@@ -1,11 +1,12 @@
 //! The score options of a new game, in the place of the Custom screen where a mod has them
 //! (`docs/game-settings.md` section 5.4).
 
+use crate::check_box;
 use crate::custom_screen::{Mode, TAB_GAP, TAB_WIDTH};
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
 use crate::frame::{Align, Layout};
-use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::scroll::{self, Window, BAR_WIDTH};
@@ -19,7 +20,6 @@ use macroquad::prelude::*;
 
 const GREY: Color = rgb(116, 102, 88);
 const WARN: Color = rgb(255, 96, 84);
-const FRAME: Color = Color::new(0.65, 0.5, 0.35, 1.0);
 const HOVER: Color = Color::new(0.5, 0.38, 0.26, 1.0);
 
 const MARGIN: f32 = 3.0;
@@ -28,7 +28,6 @@ const TOP: f32 = 10.0;
 const FOOT: f32 = 27.0;
 const ROW: f32 = 9.0;
 const HEIGHT: f32 = 184.0;
-const CHECK: f32 = 6.0;
 const EDGE: f32 = 9.0;
 
 pub(crate) fn name_key(num: u8) -> String {
@@ -170,13 +169,8 @@ impl ScoreOptionPage {
             let name = app.text(&name_key(option.num));
             let built = option.is_built();
             let ink = if built { light } else { Ink::Flat(GREY) };
-            let b = lay.rect((x + 2.0, y, CHECK, CHECK));
-            let frame = if built { FRAME } else { GREY };
-            draw_rectangle_lines(b.x, b.y, b.w, b.h, 1.0, frame);
-            if self.chosen.has(option.num) {
-                let m = lay.rect((x + 3.5, y + 1.5, CHECK - 3.0, CHECK - 3.0));
-                draw_rectangle(m.x, m.y, m.w, m.h, ui::GOLD);
-            }
+            let on = self.chosen.has(option.num);
+            check_box::draw(lay, (x + 1.0, y - 1.0), on, built);
             app.stone_text(view, 1, ink, &name, x + 11.0, y, Align::Left);
             let score = factor(app.texts(), i32::from(option.score_percent));
             app.stone_text(view, 1, ink, &score, x + width - 2.0, y, Align::Right);

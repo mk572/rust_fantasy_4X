@@ -4,7 +4,7 @@
 
 use crate::font::Style;
 use crate::frame::{Align, Layout};
-use crate::gfx::{draw_rectangle, draw_rectangle_lines};
+use crate::gfx::draw_rectangle;
 use crate::input::Input;
 use crate::modal::{keep, kind, Modal};
 use crate::view::App;
@@ -142,7 +142,7 @@ impl App {
         } else {
             let r = lay.rect((PAPER_X, top, PAPER_W, height + ROLL));
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.55, 0.4, 0.2, 1.0));
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::new(0.3, 0.2, 0.1, 1.0));
+            lay.outline(r, Color::new(0.3, 0.2, 0.1, 1.0));
         }
         let city = self.game.city_name(window.city).unwrap_or_default();
         let title = self.text_with(

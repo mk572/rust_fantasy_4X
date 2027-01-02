@@ -4,7 +4,7 @@
 
 use crate::font::Style;
 use crate::frame::Layout;
-use crate::gfx::{draw_rectangle, draw_rectangle_lines};
+use crate::gfx::draw_rectangle;
 use crate::input::Input;
 use crate::text::Args;
 use crate::ui;
@@ -104,14 +104,7 @@ impl App {
             panel.h,
             Color::new(0.1, 0.08, 0.07, 0.97),
         );
-        draw_rectangle_lines(
-            panel.x,
-            panel.y,
-            panel.w,
-            panel.h,
-            2.0 * lay.scale,
-            Color::new(0.75, 0.6, 0.3, 1.0),
-        );
+        lay.outline(panel, Color::new(0.75, 0.6, 0.3, 1.0));
         let title = self.text(if pick.attacking {
             "attack.pick_attackers"
         } else {
@@ -152,17 +145,7 @@ impl App {
             if state.clicked() {
                 toggled = Some(i);
             }
-            let boxr = lay.rect((LEFT + 8.0, y + 5.0, 9.0, 9.0));
-            draw_rectangle_lines(boxr.x, boxr.y, boxr.w, boxr.h, lay.scale, light);
-            if pick.picked[i] {
-                draw_rectangle(
-                    boxr.x + 2.0 * lay.scale,
-                    boxr.y + 2.0 * lay.scale,
-                    boxr.w - 4.0 * lay.scale,
-                    boxr.h - 4.0 * lay.scale,
-                    GOLD_CHECK,
-                );
-            }
+            crate::check_box::draw(&lay, (LEFT + 8.0, y + 5.0), pick.picked[i], true);
             self.draw_army_unit(&lay, unit, LEFT + 22.0, y);
             let Some(sheet) = self.overland_sheet(unit) else {
                 continue;
@@ -288,8 +271,6 @@ fn outcome(pick: FighterPick, ok: bool, back: bool, input: &Input) -> PickStep {
         PickStep::Picking(pick)
     }
 }
-
-const GOLD_CHECK: Color = Color::new(0.95, 0.8, 0.3, 1.0);
 
 #[cfg(test)]
 mod tests {

@@ -3,7 +3,7 @@
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
-use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
@@ -163,7 +163,7 @@ impl Page for SettingsPage {
             let entry = if on { 13 + n } else { 16 + n };
             if app.draw_pic(&lay, "load", entry, 0, x, y).is_none() {
                 let r = lay.rect((x, y, 9.0, 9.0));
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, GOLD);
+                lay.outline(r, GOLD);
                 if on {
                     draw_rectangle(
                         r.x + r.w * 0.25,
@@ -238,14 +238,7 @@ impl App {
             let fraction = f32::from(*volume) / 100.0;
             draw_rectangle(bar.x, bar.y, bar.w, bar.h, Color::new(0.0, 0.0, 0.0, 0.7));
             draw_rectangle(bar.x, bar.y, bar.w * fraction, bar.h, GOLD);
-            draw_rectangle_lines(
-                bar.x,
-                bar.y,
-                bar.w,
-                bar.h,
-                1.0,
-                Color::new(0.8, 0.65, 0.3, 1.0),
-            );
+            lay.outline(bar, Color::new(0.8, 0.65, 0.3, 1.0));
         }
     }
 

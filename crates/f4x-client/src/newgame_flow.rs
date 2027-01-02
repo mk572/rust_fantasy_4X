@@ -3,7 +3,7 @@
 //! the picks (`newgame_picks.rs`), the spells (`newgame_picks.rs`), Select Race and Select Banner.
 
 use crate::font::{Ink, Style};
-use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines, get_time};
+use crate::gfx::{clear_background, draw_rectangle, get_time};
 use crate::input::Input;
 use crate::newgame_button_art::Board;
 use crate::page::Page;
@@ -139,7 +139,7 @@ impl App {
     pub(crate) fn dark_box(lay: &Layout, area: (f32, f32, f32, f32)) {
         let r = lay.rect(area);
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.07, 0.05, 0.75));
-        draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.35, 0.25, 0.15, 1.0));
+        lay.outline(r, Color::new(0.35, 0.25, 0.15, 1.0));
     }
 
     /// The lines that say what retorts do, and for the line each begins with its name.
@@ -656,14 +656,14 @@ impl CreateState {
                 self.build.banner = Some(banner);
             }
             let frame = if self.build.banner == Some(banner) {
-                Some((2.0 * lay.scale, Color::new(1.0, 0.95, 0.6, 1.0)))
+                Some(Color::new(1.0, 0.95, 0.6, 1.0))
             } else if state.hovered() {
-                Some((lay.scale, Color::new(1.0, 0.95, 0.6, 0.6)))
+                Some(Color::new(1.0, 0.95, 0.6, 0.6))
             } else {
                 None
             };
-            if let Some((thickness, colour)) = frame {
-                draw_rectangle_lines(area.x, area.y, area.w, area.h, thickness, colour);
+            if let Some(colour) = frame {
+                lay.outline(area, colour);
             }
         }
         app.draw_small_ok(lay, input, (286.0, 182.0), self.build.banner.is_some());

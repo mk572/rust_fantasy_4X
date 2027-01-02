@@ -5,7 +5,7 @@
 use crate::audio::{music, Track};
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
-use crate::gfx::{clear_background, draw_rectangle_lines};
+use crate::gfx::clear_background;
 use crate::input::Input;
 use crate::modal::{keep, Modal};
 use crate::page::Page;
@@ -148,7 +148,7 @@ impl App {
             );
         });
         let f = lay.rect(SCAPE);
-        draw_rectangle_lines(f.x, f.y, f.w, f.h, 1.0, BLACK);
+        lay.outline(f, BLACK);
     }
 
     pub(crate) fn name_box(

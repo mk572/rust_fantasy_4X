@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use crate::font::Style;
-use crate::gfx::{clear_background, draw_rectangle, draw_rectangle_lines};
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::modal::Modal;
 use crate::page::Page;
@@ -351,10 +351,10 @@ impl Page for SlotsPage {
                     draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.2, 0.15, 0.1, 1.0));
                 }
             } else if app.art.picture("load", 9, 0).is_none() {
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.4, 0.3, 0.2, 1.0));
+                lay.outline(r, Color::new(0.4, 0.3, 0.2, 1.0));
             }
             if picked && app.draw_pic(&lay, "load", 10, 0, 36.0, y).is_none() {
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, GOLD);
+                lay.outline(r, GOLD);
             }
             let color = if picked {
                 WHITE

@@ -4,7 +4,7 @@
 //! commons are chosen up to `books - 1`, and with eleven books two uncommon and one rare).
 
 use crate::create_screen::CreateState;
-use crate::gfx::{draw_rectangle, draw_rectangle_lines, draw_texture_ex};
+use crate::gfx::{draw_rectangle, draw_texture_ex};
 use crate::input::Input;
 use crate::text::{Args, Texts};
 use crate::ui;
@@ -99,7 +99,7 @@ impl App {
         }
         let r = lay.rect((x, top + 2.0, w, bottom - top - 2.0));
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.1, 0.07, 0.05, 0.75));
-        draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, Color::new(0.35, 0.25, 0.15, 1.0));
+        lay.outline(r, Color::new(0.35, 0.25, 0.15, 1.0));
         let Some((name, topic)) = hovered else {
             let hint = self.text(hint);
             let lines = self.bm_wrap(0, &hint, w - 8.0);

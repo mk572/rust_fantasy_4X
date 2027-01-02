@@ -57,14 +57,6 @@ pub fn bar(rect: Rect, fraction: f32, fill: Color) {
         rect.h,
         fill,
     );
-    draw_rectangle_lines(
-        rect.x,
-        rect.y,
-        rect.w,
-        rect.h,
-        1.0,
-        Color::new(0.8, 0.65, 0.3, 1.0),
-    );
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -37,6 +37,7 @@ mod building_help;
 mod built_popup;
 mod cast_anyway;
 mod chancellor;
+mod check_box;
 mod city_border;
 mod city_list_screen;
 mod city_pick;

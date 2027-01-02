@@ -71,6 +71,12 @@ impl Layout {
         )
     }
 
+    /// A frame one pixel of the original's screen thick, inside the edge of `r` (a place on the real screen).
+    pub(crate) fn outline(&self, r: Rect, color: Color) {
+        // The library draws a frame half as thick as it is told.
+        crate::gfx::draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0 * self.scale, color);
+    }
+
     pub fn point(&self, x: f32, y: f32) -> Vec2 {
         vec2(
             self.origin.x + x * self.scale,
