@@ -825,6 +825,16 @@ the wins of a group if all wizards of a game were alike, +- two standard errors.
 - Settlers from the city of the fastest-growing race won 258 of 480 mixed games against the AI without it (chance 240 +-22). High elves stay weak:
   6 of 79 seats (4 without it). Seven changes of settler and building settings (`economy`, `building`, `cities_wanted`) moved nothing beyond chance.
 
+### The same 400 games after the fix
+
+Commit `b4a4f0b1`, same seeds and seats.
+
+- Games end sooner: the middle win comes 22 to 39 turns earlier for each number of wizards. Conquest (110 of 400) and defeats by
+  independent cities (183 of 554, 70 before turn 100) are about as before.
+- Races are closer: barbarians 35% (50% before), halflings 39% (46%), klackons 29% (36%); beastmen 32% (19%), draconians 27% (19%).
+  Still below chance: high elves 14% (chance 30%), trolls 6% (25%), dwarves 6% (25%).
+- Myrror 82 wins (63 before), chance 100 +-17: still low, but only just. Warlord 48% and Alchemy 39% stay the strong retorts.
+
 ### The same with Caster of Magic II
 
 `--rules caster_of_magic_2`, same seeds and build.
