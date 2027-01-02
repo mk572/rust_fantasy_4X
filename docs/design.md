@@ -146,5 +146,6 @@ setting that fills in the original's bonuses for computer wizards and sets how h
 
 ## 12. Open questions
 
-- Multiplayer (task 811): when, and with which network protocol?
+- Multiplayer (task 811): when, and with which network protocol? A proposal that runs the client on the server too and
+  sends browsers only draws and sounds: `multiplayer-plan-b.md`.
 - Source of final art.
