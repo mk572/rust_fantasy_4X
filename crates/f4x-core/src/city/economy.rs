@@ -2691,11 +2691,13 @@ impl<'a> Economy<'a> {
                 housing_tens = formula.tens(land, race_tens, figures, at_work);
             }
         }
+        // The farmers are counted with the bonus (`food_at`), so the city goes hungry by the same food.
+        let fed = crate::player::Bonus::of_half(bonus.food, food);
         let growth_tens = growth_rate(
             city_rules,
             self.max_city_size,
             figures,
-            food,
+            fed,
             max_size,
             &mods,
             (housing_percent, housing_tens + surplus_tens),
@@ -2745,7 +2747,7 @@ impl<'a> Economy<'a> {
             workers,
             rebels,
             max_size,
-            food: crate::player::Bonus::of_half(bonus.food, food),
+            food: fed,
             production: crate::player::Bonus::of_half(bonus.production, production),
             gold: crate::player::Bonus::of_half(bonus.gold, gold)
                 + HalfInt::from_int(self.fortress_gifts(city).map(|g| g.gold).sum()),

@@ -248,6 +248,8 @@
         settlers_middle: 2,
         // The fewest citizens a city builds a settler from.
         settler_size: 3,
+        // A city leaves the settlers to one of a race that grows faster, if that makes at least this share of its production.
+        settler_origin_share: 0.5,
         // The gold on hand counts as income, spread over this many turns (above 0).
         gold_spread_turns: 100,
         // With net gold below 0 and less gold than this the treasury is broke.

@@ -815,6 +815,16 @@ the wins of a group if all wizards of a game were alike, +- two standard errors.
 - 48 of the original's 214 spells were never cast by a wizard, Sprites and Mana Leak among the common ones. Web is a fifth of all battle casts.
 - Winners also train and cast more of nearly everything, because they live longer: a unit's or spell's share of wins shows nothing about its worth.
 
+### Why the high elves lose, and the food bonus that starved cities
+
+- It is their growth (-20 people a turn), not their starts: the same 104 games with growth 0 gave the elf seats 24 wins instead of 9 (chance 31),
+  with the high men's growth, units and buildings 17. Their attacks succeed as often as others'; they have too few cities and soldiers from turn 75 on.
+- The difficulty's food bonus counted for the farmers a city needs (`food_at`) but not for its hunger (`growth_rate`): a tenth of the city-turns
+  of computer wizards shrank though the city showed food enough. Fixed on 2 January 2027; production of a computer wizard by turn 100 at
+  difficulty 4 rose by 57 to 85%. Only the base game and 1.31 have such a bonus. The baseline above is from before the fix.
+- Settlers from the city of the fastest-growing race won 258 of 480 mixed games against the AI without it (chance 240 +-22). High elves stay weak:
+  6 of 79 seats (4 without it). Seven changes of settler and building settings (`economy`, `building`, `cities_wanted`) moved nothing beyond chance.
+
 ### The same with Caster of Magic II
 
 `--rules caster_of_magic_2`, same seeds and build.

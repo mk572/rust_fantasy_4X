@@ -117,6 +117,9 @@ there; `attack.rs` **when**.
   player's auto-builder; its plan per city is its own (`economy::plan_for`).
 - **Settlers** (`city_site.rs`, `expand.rs`, `escort.rs`): one ranked list of sites on the explored map (land,
   growth, closeness, danger, crossing cost), rebuilt when cities change and every few turns.
+  A city has the race of its settlers, so they come from the cities of the race that grows fastest
+  (`economy.rs::leave_settling`), as long as such a city is out of danger, big enough and makes `settler_origin_share`
+  of what the other makes.
 - **Taxes and split** (`economy.rs`, `phase.rs`): the lowest tax with a small surplus; the smallest mana share
   covering upkeep, the rest research, a fifth skill; on the way to the Spell of Mastery see section 7.
 - **Shortfall**: chooses what to give up (what costs most of the missing resource, then cheapest to replace);

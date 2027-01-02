@@ -174,6 +174,37 @@ fn a_computer_wizards_city_has_the_food_and_its_wizard_the_skill_of_the_level() 
     });
 }
 
+/// On every level, and with the food of a computer wizard's cities doubled too: not every version has a level
+/// that gives any.
+#[test]
+fn a_computer_wizards_city_with_the_farmers_it_needs_does_not_starve() {
+    let judged = std::cell::Cell::new(0);
+    games(false, |name, w, _, city| {
+        w.scenario_clear_production(city);
+        let largest = w.economy().city_economy(city).expect("a city").max_size;
+        for times in [1, 2] {
+            change(w, |s| s.ai.food_percent *= times);
+            for figures in 1..=largest {
+                w.scenario_set_citizens(city, figures);
+                let eco = w.economy();
+                let with = |farmers| eco.city_economy_with(city, farmers).expect("a city");
+                let (least, most) = (with(eco.city_min_farmers(city)), with(figures));
+                if least.food < HalfInt::from_int(figures as i32) || most.growth_tens < 0 {
+                    continue;
+                }
+                judged.set(judged.get() + 1);
+                assert!(
+                    least.growth_tens >= 0,
+                    "{name}, food {times} times: {figures} citizens with food {:?} change by {} tens",
+                    least.food,
+                    least.growth_tens
+                );
+            }
+        }
+    });
+    assert!(judged.get() > 0);
+}
+
 #[test]
 fn a_rival_of_the_other_plane_grows_faster_in_the_cities_of_its_own_races() {
     let compared = std::cell::Cell::new(0);

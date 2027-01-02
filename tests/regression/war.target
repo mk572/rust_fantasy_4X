@@ -5,7 +5,7 @@ units 355
 spells 0
 items 0
 player 0 cities 1 citizens 5 buildings 3 units 2 hits 14/14 squares x 70 y 22 spells 11 gold 401.5 mana 258
-player 1 cities 1 citizens 8 buildings 3 units 2 hits 14/14 squares x 112 y 34 spells 9 gold 607.5 mana 220
+player 1 cities 1 citizens 9 buildings 3 units 2 hits 14/14 squares x 112 y 34 spells 9 gold 609.5 mana 220
 player 100 cities 2 citizens 13 buildings 8 units 0 hits 0/0 squares x 0 y 0 spells 0 gold 283 mana 0
 player 101 cities 4 citizens 26 buildings 10 units 1 hits 12/12 squares x 50 y 7 spells 0 gold 866 mana 567
 player 102 cities 5 citizens 29 buildings 17 units 2 hits 12/12 squares x 72 y 45 spells 0 gold 615 mana 1448

@@ -1009,14 +1009,16 @@ fn trace_turn(
             .map(|i| f4x_master::console::describe::item(world, i));
         let eco = world.economy().city_economy(c);
         println!(
-            "  [t{}] {} (p{}): {:?} {}/{} eco {:?}",
+            "  [t{}] {} (p{}): {:?} {}/{} eco {:?} size {:?}",
             round,
             city.name,
             city.owner.0,
             item,
             prod.progress,
             prod.item.map_or(0, |i| world.economy().item_cost(c, i)),
-            eco.map(|e| (e.figures, e.farmers, e.production, e.food))
+            eco.as_ref()
+                .map(|e| (e.figures, e.farmers, e.production, e.food)),
+            eco.map(|e| (e.max_size, e.growth_tens, world.city_population(c).tens))
         );
     }
     for e in turns.iter().flat_map(|(_, events)| events).chain(rest) {

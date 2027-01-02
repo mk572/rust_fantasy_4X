@@ -55,6 +55,8 @@ fn ships_wanted(ai: &Ai, view: &PlayerView) -> usize {
 struct Growth {
     free_sites: usize,
     wide: f32,
+    /// Whether this city is one the settlers come from.
+    settles: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -137,6 +139,44 @@ struct Pressure {
     roster: Roster,
 }
 
+/// What the race of a city adds to the growth of every city its settlers found.
+fn race_growth(view: &PlayerView, city: hecs::Entity) -> i32 {
+    use f4x_def::rules::stats::{compute, passive_modifiers, Source};
+    let Some(race) = view.city_race(city) else {
+        return 0;
+    };
+    let effects = &view.content().rules.races.get(race).effects;
+    let mods = passive_modifiers(effects, Source::Other);
+    compute(f4x_def::rules::Stat::CityGrowth, 0, &mods)
+}
+
+/// The cities that leave the settlers to another one: a city is founded by people of its settlers' race, so they
+/// come from the race that grows fastest, as long as its city makes them in reasonable time.
+fn leave_settling(
+    view: &PlayerView,
+    mine: &[(hecs::Entity, Position)],
+    threatened: &[Position],
+) -> Vec<hecs::Entity> {
+    let levers = &view.levers().economy;
+    let able: Vec<(hecs::Entity, i32, f32)> = mine
+        .iter()
+        .filter(|(_, p)| !threatened.contains(p))
+        .filter_map(|&(c, _)| {
+            let e = view.city_economy(c)?;
+            (e.figures >= levers.settler_size && settler_item(view, c).is_some())
+                .then(|| (c, race_growth(view, c), e.production.as_f32()))
+        })
+        .collect();
+    able.iter()
+        .filter(|&&(_, growth, makes)| {
+            able.iter().any(|&(_, other, other_makes)| {
+                other > growth && other_makes >= makes * levers.settler_origin_share
+            })
+        })
+        .map(|&(c, _, _)| c)
+        .collect()
+}
+
 fn more_settlers(levers: &EconomyLevers, wide: f32) -> usize {
     if wide <= levers.tall_below {
         0
@@ -174,6 +214,7 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
         )
     };
     let wide = crate::phase::width(&game.view(), room);
+    let leaves = { leave_settling(&game.view(), &mine, &ai.threatened) };
     let war_force = ai.campaign.map(|target| {
         let view = game.view();
         let strength = crate::war_plan::strength_wanted(&view, &ai.city_memory, target);
@@ -288,7 +329,11 @@ pub fn cities(ai: &mut Ai, game: &mut Seat, events: &mut Vec<Event>) {
                             roster,
                         },
                         &mut settlers_planned,
-                        Growth { free_sites, wide },
+                        Growth {
+                            free_sites,
+                            wide,
+                            settles: !leaves.contains(&city),
+                        },
                     )
                 });
                 let mut port_item = port_item;
@@ -473,7 +518,11 @@ fn plan_for(
         temper,
         ref known,
     } = *empire;
-    let Growth { free_sites, wide } = growth;
+    let Growth {
+        free_sites,
+        wide,
+        settles,
+    } = growth;
     let room = free_sites > 0;
     let size = view.city_economy(city).map_or(0, |e| e.figures);
     let garrison = view
@@ -543,7 +592,8 @@ fn plan_for(
     } else {
         free_sites.min(more_settlers(&view.levers().economy, wide).max(1))
     };
-    let settlers = !threatened
+    let settlers = settles
+        && !threatened
         && *settlers_planned < cap
         && size >= levers.settler_size
         && !broke
@@ -678,6 +728,7 @@ mod tests {
                     &view,
                 ),
                 wide: crate::phase::width(&view, crate::city_site::has_sites(&view)),
+                settles: true,
             },
         ))
     }
@@ -1003,6 +1054,7 @@ mod tests {
                 Growth {
                     free_sites: 1,
                     wide: 0.0,
+                    settles: true,
                 },
             )
         };
@@ -1036,8 +1088,50 @@ mod tests {
             Growth {
                 free_sites: free,
                 wide: 1.0,
+                settles: true,
             },
         ))
+    }
+
+    #[test]
+    fn settlers_come_from_the_race_that_grows_fastest_unless_its_city_is_slow_or_in_danger(
+    ) -> TestResult {
+        let races = &crate::testworld::content().rules.races;
+        let growth = |r: f4x_def::rules::RaceId| {
+            use f4x_def::rules::stats::{compute, passive_modifiers, Source};
+            let mods = passive_modifiers(&races.get(r).effects, Source::Other);
+            compute(f4x_def::rules::Stat::CityGrowth, 0, &mods)
+        };
+        let all = || races.iter().map(|(r, _)| r);
+        let slow = all().min_by_key(|&r| growth(r)).ok_or("races")?;
+        let fast = all().max_by_key(|&r| growth(r)).ok_or("races")?;
+        assert!(growth(fast) > growth(slow));
+        let mut w = game(COAST_CITY, slow.num());
+        let (home, other_at) = (capital(&w)?, crate::testworld::at(6, 9));
+        let other = w.scenario_found_city(P0, other_at, "Other", Some(fast), 8);
+        w.balance_farmers(P0);
+        let leaves = |w: &World, threatened: &[Position]| {
+            let view = PlayerView::new(w, P0);
+            leave_settling(&view, &view.my_cities(), threatened)
+        };
+        assert_eq!(leaves(&w, &[]), vec![home]);
+        assert!(leaves(&w, &[other_at]).is_empty(), "the other is in danger");
+        let size = w.levers().economy.settler_size;
+        w.scenario_set_citizens(other, size - 1);
+        assert!(leaves(&w, &[]).is_empty(), "the other is too small");
+        w.scenario_set_citizens(other, size);
+        let made = |w: &World, c| {
+            w.economy()
+                .city_economy(c)
+                .map_or(0.0, |e| e.production.as_f32())
+        };
+        let enough = made(&w, other) >= made(&w, home) * w.levers().economy.settler_origin_share;
+        assert_eq!(
+            !leaves(&w, &[]).is_empty(),
+            enough,
+            "by what the other makes"
+        );
+        Ok(())
     }
 
     #[test]

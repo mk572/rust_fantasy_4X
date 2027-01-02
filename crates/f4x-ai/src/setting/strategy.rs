@@ -140,6 +140,7 @@ levers!(
     settlers_wide: usize,
     settlers_middle: usize,
     settler_size: u32,
+    settler_origin_share: f32,
     gold_spread_turns: i32,
     poor_gold: i32,
     cities_per_strike_fighter: usize,
