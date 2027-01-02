@@ -322,7 +322,6 @@ impl CreateState {
         let mouse: Vec2 = input.mouse_position().into();
         let live = self.ng_input();
         let dragging = live && !self.ignore_drag;
-        let left = self.picks_left(app);
 
         let most = app
             .options
@@ -394,19 +393,8 @@ impl CreateState {
             let x = 175.0 + 74.0 * col as f32;
             let y = RETORT_TOP + 3.0 + 7.0 * row as f32;
             let known = self.build.retorts.contains(&retort);
-            let rules = &app.game.content().as_loaded().rules;
-            let open = self.retort_in_game(app, retort)
-                && retort_available(rules, retort, &self.build.books)
-                && !retort_excluded(rules, retort, &self.build.retorts)
-                && left >= i16::from(self.retort_cost(app, retort))
-                && self.build.retorts.len() < rules.config.wizard.max_chosen_retorts;
-            let ink = if known {
-                178
-            } else if open {
-                50
-            } else {
-                22
-            };
+            // The colours of the spells to choose from (`step_spells`).
+            let ink = if known { 178 } else { 50 };
             let name = app.retort_name(retort);
             app.draw_styled(view, &ng_ink(0, 16), &name, x + 1.0, y + 1.0);
             app.draw_styled(view, &ng_ink(0, ink), &name, x, y);

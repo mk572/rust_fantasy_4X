@@ -5,7 +5,6 @@
     "ui.accept": "Annehmen",
     "ui.hire": "Anheuern",
 
-    "ui.esc_cancel": "Esc: abbrechen",
     "ui.arcanus": "Arcanus",
     "ui.myrror": "Myrror",
     "ui.status_line": "{date}   Runde {turn}   {plane}",

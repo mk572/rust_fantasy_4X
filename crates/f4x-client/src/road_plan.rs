@@ -1,7 +1,7 @@
 //! Road-building mode.
 
 use crate::font::Style;
-use crate::gfx::{draw_line, get_time, screen_width};
+use crate::gfx::{draw_rectangle, get_time, screen_width};
 use crate::input::Input;
 use crate::text::Args;
 use f4x_core::map::Position;
@@ -20,6 +20,8 @@ pub struct RoadPlan {
     pub path: Vec<Position>,
 }
 
+/// So many pixels of the way have one shade.
+const SHADE_PIXELS: usize = 3;
 const MAX_TURNS: u32 = 120;
 
 const OK_AT: (f32, f32) = (246.0, 181.0);
@@ -177,7 +179,7 @@ impl App {
             ]
         };
         let phase = 4 - (get_time() * 10.0) as usize % 4;
-        let step = (t.x / 8.0).max(2.0);
+        let k = t.x / crate::art::TILE_W;
         let mut n = 0;
         let centre = |p: Position| screen_of(p.x, p.y) + t / 2.0;
         let mut from = plan.start;
@@ -187,20 +189,11 @@ impl App {
             if (b - a).length() > t.x * 2.0 || to.plane != self.plane {
                 continue;
             }
-            let pieces = ((b - a).length() / step).ceil().max(1.0) as usize;
-            for k in 0..pieces {
-                let (p, q) = (
-                    a.lerp(b, k as f32 / pieces as f32),
-                    a.lerp(b, (k + 1) as f32 / pieces as f32),
-                );
-                draw_line(
-                    p.x,
-                    p.y,
-                    q.x,
-                    q.y,
-                    (t.x / 12.0).max(2.0),
-                    shades[(n + phase) % 4],
-                );
+            let way = ((b - a) / k).round();
+            for (x, y) in crate::pixel::points((0, 0), (way.x as i32, way.y as i32)) {
+                let shade = shades[(n / SHADE_PIXELS + phase) % 4];
+                let at = a + vec2(x as f32, y as f32) * k;
+                draw_rectangle(at.x, at.y, 2.0 * k, 2.0 * k, shade);
                 n += 1;
             }
         }

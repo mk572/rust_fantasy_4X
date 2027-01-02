@@ -69,7 +69,6 @@ pub(super) fn finite(draws: &[Draw]) -> bool {
     let ok = |v: f32| v.is_finite();
     draws.iter().all(|d| match d {
         Draw::Rect { rect, .. } => ok(rect.0) && ok(rect.1) && ok(rect.2) && ok(rect.3),
-        Draw::Line { from, to, .. } => ok(from.0) && ok(from.1) && ok(to.0) && ok(to.1),
         Draw::Circle { at, radius, .. } => ok(at.0) && ok(at.1) && ok(*radius),
         Draw::Texture { at, size } => ok(at.0) && ok(at.1) && ok(size.0) && ok(size.1),
         Draw::Text { at, .. } => ok(at.0) && ok(at.1),

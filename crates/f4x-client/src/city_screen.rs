@@ -3,11 +3,12 @@
 use crate::font::{rgb, Effect, Style};
 use crate::frame::Disabled;
 use crate::gfx::{
-    clear_background, clip, draw_rectangle, draw_texture_ex, draw_triangle, get_time,
-    screen_dpi_scale, screen_height, screen_width, Texture2D,
+    clear_background, clip, draw_rectangle, draw_texture_ex, get_time, screen_dpi_scale,
+    screen_height, screen_width, Texture2D,
 };
 use crate::input::Input;
 use crate::page::Page;
+use crate::pixel::Way;
 use crate::spell_art::Role;
 use crate::spell_art::Show;
 use crate::text::Args;
@@ -1474,12 +1475,8 @@ impl App {
                 } else {
                     Color::new(0.4, 0.35, 0.3, 1.0)
                 };
-                let (l, m, t) = (r.x, r.x + r.w / 2.0, r.x + r.w);
-                if pointing_up {
-                    draw_triangle(vec2(l, r.y + r.h), vec2(t, r.y + r.h), vec2(m, r.y), shade);
-                } else {
-                    draw_triangle(vec2(l, r.y), vec2(t, r.y), vec2(m, r.y + r.h), shade);
-                }
+                let way = if pointing_up { Way::Up } else { Way::Down };
+                crate::pixel::arrow(r, lay.scale, way, shade);
             }
         }
         for (i, u) in all

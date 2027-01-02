@@ -115,7 +115,7 @@ fn escape_and_the_cancel_button_close_the_language_box_and_change_nothing() {
         let input = if how == "escape" {
             Input::key(KeyCode::Escape)
         } else {
-            click_on(find(&drawn, &app.text("ui.button_cancel")))
+            click_on(find(&drawn, &app.text("ui.cancel")))
         };
         frame(&mut app, &input);
         assert!(!app.modals.has("language"), "{how} left the box open");

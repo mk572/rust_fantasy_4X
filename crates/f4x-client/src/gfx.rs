@@ -18,11 +18,6 @@ pub(crate) enum Draw {
         outline: bool,
     },
     Triangle(Color),
-    Line {
-        from: (f32, f32),
-        to: (f32, f32),
-        color: Color,
-    },
     Circle {
         at: (f32, f32),
         radius: f32,
@@ -157,18 +152,6 @@ pub(crate) fn draw_triangle(v1: Vec2, v2: Vec2, v3: Vec2, color: Color) {
         record(Draw::Triangle(color));
     } else {
         mq::draw_triangle(v1, v2, v3, color);
-    }
-}
-
-pub(crate) fn draw_line(x1: f32, y1: f32, x2: f32, y2: f32, thickness: f32, color: Color) {
-    if is_headless() {
-        record(Draw::Line {
-            from: (x1, y1),
-            to: (x2, y2),
-            color,
-        });
-    } else {
-        mq::draw_line(x1, y1, x2, y2, thickness, color);
     }
 }
 

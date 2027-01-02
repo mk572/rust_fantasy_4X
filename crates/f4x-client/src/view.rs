@@ -25,6 +25,7 @@ use f4x_core::world::{Command, Event, World};
 use macroquad::prelude::*;
 
 use crate::art::{Art, TILE_H, TILE_W};
+use crate::city_pick::Step;
 use crate::frame::spot;
 use crate::modal::{keep, Modal};
 use crate::options_screen::OptionsState;
@@ -233,6 +234,8 @@ pub(crate) struct Ward {
     pub(crate) spell: f4x_def::rules::SpellId,
     pub(crate) city: hecs::Entity,
     pub(crate) resolve: bool,
+    /// The realm the list points at.
+    pub(crate) row: usize,
 }
 
 impl Modal for Ward {
@@ -1924,6 +1927,7 @@ impl App {
             spell,
             city,
             resolve,
+            row,
         } = ward;
         const KEYS: &[(KeyCode, Realm)] = &[
             (KeyCode::N, Realm::Nature),
@@ -1937,16 +1941,15 @@ impl App {
             .copied()
             .filter(|&(_, r)| !self.game.economy().city_warded_against(city, r))
             .collect();
-        let mut left = Some(Ward {
-            spell,
-            city,
-            resolve,
-        });
-        if input.key_pressed(KeyCode::Escape) || open.is_empty() {
-            left = None;
-            self.log.push(self.text("log.cast_cancelled"));
-        } else if let Some(&(_, realm)) = open.iter().find(|(k, _)| input.key_pressed(*k)) {
-            left = None;
+        let names: Vec<String> = (open.iter())
+            .map(|&(_, r)| self.names.realm(r).to_string())
+            .collect();
+        let name = self.city_name(city);
+        let prompt = self.text_with("spell.ward_select", &Args::new().text("city", &name));
+        let (row, step) = self.pick_list(&prompt, &names, row, input);
+        let by_key = open.iter().find(|(k, _)| input.key_pressed(*k));
+        let picked = by_key.or(open.get(row).filter(|_| step == Step::Pick));
+        if let Some(&(_, realm)) = picked {
             {
                 let target = f4x_core::rules::exec::Target::CityRealm(city, realm);
                 let cmd = if resolve {
@@ -1966,41 +1969,19 @@ impl App {
                 self.note(events);
             }
         }
-        let (w, h) = (screen_width(), screen_height());
-        draw_rectangle(
-            w / 2.0 - 260.0,
-            h / 2.0 - 70.0,
-            520.0,
-            140.0,
-            Color::new(0.08, 0.06, 0.04, 0.95),
-        );
-        draw_rectangle_lines(w / 2.0 - 260.0, h / 2.0 - 70.0, 520.0, 140.0, 3.0, GOLD);
-        let name = self.city_name(city);
-        crate::frame::text_centered(
-            &self.text_with("spell.ward_select", &Args::new().text("city", &name)),
-            w / 2.0,
-            h / 2.0 - 25.0,
-            22.0,
-            WHITE,
-        );
-        let choices: Vec<String> = open
-            .iter()
-            .map(|&(_, r)| {
-                let r = self.realm_alias(r);
-                let mut c = r.chars();
-                let first = c.next().map(|f| f.to_ascii_uppercase()).unwrap_or(' ');
-                format!("{first}: {r}")
-            })
-            .collect();
-        crate::frame::text_centered(&choices.join("   "), w / 2.0, h / 2.0 + 15.0, 22.0, GOLD);
-        crate::frame::text_centered(
-            &self.text("ui.esc_cancel"),
-            w / 2.0,
-            h / 2.0 + 50.0,
-            18.0,
-            WHITE,
-        );
-        left
+        match (picked, step) {
+            (None, Step::Stay) => Some(Ward {
+                spell,
+                city,
+                resolve,
+                row,
+            }),
+            (None, _) => {
+                self.log.push(self.text("log.cast_cancelled"));
+                None
+            }
+            _ => None,
+        }
     }
 
     fn no_target_frame(&mut self, no_target: NoTarget, input: &Input) -> Option<NoTarget> {
@@ -2047,12 +2028,16 @@ impl App {
         true
     }
 
+    fn resign(&mut self) {
+        let events = self
+            .game
+            .apply(self.me, Command::Resign { player: self.me });
+        self.note(events);
+    }
+
     pub(crate) fn resign_answer(&mut self, input: &Input) -> bool {
         if input.key_pressed(KeyCode::Y) {
-            let events = self
-                .game
-                .apply(self.me, Command::Resign { player: self.me });
-            self.note(events);
+            self.resign();
             return false;
         }
         !(input.key_pressed(KeyCode::Enter)
@@ -2063,32 +2048,18 @@ impl App {
     fn resign_prompt_frame(&mut self, input: &Input) -> Option<Resign> {
         let casting = self.game.wizard(self.me).and_then(|m| m.casting());
         let casting = casting.filter(|_| self.game.casting_return(self.me))?;
-        let left = self.resign_answer(input).then_some(Resign);
-        let (w, h) = (screen_width(), screen_height());
-        draw_rectangle(
-            w / 2.0 - 300.0,
-            h / 2.0 - 60.0,
-            600.0,
-            120.0,
-            Color::new(0.08, 0.06, 0.04, 0.95),
-        );
-        draw_rectangle_lines(w / 2.0 - 300.0, h / 2.0 - 60.0, 600.0, 120.0, 3.0, GOLD);
         let turns = self.turns_to_return(casting.remaining);
-        crate::frame::text_centered(
-            &self.text_with("log.resign_question", &Args::new().count("turns", turns)),
-            w / 2.0,
-            h / 2.0 - 15.0,
-            20.0,
-            WHITE,
-        );
-        crate::frame::text_centered(
-            &self.text("log.resign_keys"),
-            w / 2.0,
-            h / 2.0 + 30.0,
-            22.0,
-            GOLD,
-        );
-        left
+        let text = self.text_with("log.resign_question", &Args::new().count("turns", turns));
+        let lay = crate::frame::Layout::new();
+        let buttons = &crate::sell_prompt::RAZE_OR_SPARE;
+        match self.question_box(&lay, &text, buttons, input) {
+            Some(true) => {
+                self.resign();
+                None
+            }
+            Some(false) => None,
+            None => self.resign_answer(input).then_some(Resign),
+        }
     }
 
     fn toggle_plane(&mut self) {

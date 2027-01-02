@@ -1,10 +1,15 @@
 //! One list for choosing a city: the cities it may pick come in, the city picked (or none, on
 //! cancel) goes out through a callback.
 
-use crate::gfx::{draw_rectangle, draw_rectangle_lines, screen_height, screen_width};
+use crate::action_button_art::Slab;
+use crate::font::Ink;
+use crate::font_ramp;
+use crate::frame::{Align, Layout};
+use crate::gfx::draw_rectangle;
 use crate::input::Input;
 use crate::modal::{keep, Modal};
-use crate::ui::{self, GOLD};
+use crate::scroll::{self, Window};
+use crate::ui;
 use crate::view::{App, Screen};
 use f4x_core::rules::exec::Target;
 use f4x_def::rules::SpellId;
@@ -14,6 +19,13 @@ use crate::spellbook::Targeting;
 use crate::text::Args;
 
 const ROWS: usize = 9;
+const ROW: f32 = 11.0;
+/// The stone box: where it stands and how wide its picture is.
+const LEFT: f32 = 68.0;
+const WIDTH: f32 = 186.0;
+const PICKED: Color = Color::new(0.5, 0.38, 0.26, 1.0);
+const POINTED: Color = Color::new(0.5, 0.38, 0.26, 0.5);
+const POINTED_INK: Color = Color::new(1.0, 0.94, 0.75, 1.0);
 
 pub(crate) type Answer = Box<dyn FnOnce(&mut App, Option<hecs::Entity>)>;
 
@@ -83,6 +95,31 @@ impl App {
         });
     }
 
+    pub fn open_test_question(&mut self, kind: &str) {
+        if kind == "language" {
+            return self.open_language_list();
+        }
+        let cities: Vec<hecs::Entity> = (self.game.economy().cities().into_iter())
+            .map(|c| c.0)
+            .collect();
+        let rules = &self.game.content().rules;
+        let ward = (rules.spells.iter())
+            .find(|(_, d)| f4x_core::spell::city::CityEffect::SpellWard.is_in(d))
+            .map(|(id, _)| id);
+        match (kind, ward, cities.first()) {
+            ("ward", Some(spell), Some(&city)) => self.modals.open(crate::view::Ward {
+                spell,
+                city,
+                resolve: false,
+                row: 0,
+            }),
+            _ => {
+                let prompt = self.text("offer.choose_circle");
+                self.pick_city(prompt, cities, |_, _| {});
+            }
+        }
+    }
+
     pub(crate) fn city_choices(&self, spell: SpellId) -> Option<Vec<hecs::Entity>> {
         use f4x_core::spell::special;
         use f4x_def::rules::SpellTarget;
@@ -150,6 +187,7 @@ impl App {
                     spell: t.spell,
                     city,
                     resolve: t.resolve,
+                    row: 0,
                 });
             }
             Some(city) => app.cast_on(t, Target::City(city)),
@@ -187,6 +225,7 @@ impl App {
         }
     }
 
+    /// A list in the stone box of the game's questions: a click or Enter picks a line.
     pub(crate) fn pick_list(
         &mut self,
         prompt: &str,
@@ -194,50 +233,58 @@ impl App {
         row: usize,
         input: &Input,
     ) -> (usize, Step) {
-        let row = row.min(lines.len().saturating_sub(1));
-        let (w, h) = (screen_width(), screen_height());
-        let step = 30.0;
+        let lay = Layout::new();
+        let view = (lay.origin.x, lay.origin.y, lay.scale);
+        let wheel = scroll::step(input.mouse_wheel().1, false, false);
+        let last = lines.len().saturating_sub(1);
+        let row = (row.min(last) as i32 + wheel).clamp(0, last as i32) as usize;
+
+        let line = self.art.text_height(4) + 2.0;
+        let title: Vec<(f32, String)> = (self.bm_wrap(4, prompt, WIDTH - 20.0).into_iter())
+            .map(|l| (0.0, l))
+            .collect();
         let shown = lines.len().min(ROWS);
-        let first = window(row, lines.len());
-        let top = h / 2.0 - 20.0;
-        let clicked = (0..shown).find_map(|n| {
-            let y = top + step * n as f32;
-            ui::hit(
-                Rect::new(w / 2.0 - 260.0, y - 20.0, 520.0, 28.0),
-                true,
-                input,
-            )
-            .clicked()
-            .then_some(first + n)
-        });
-        let (pick_row, step_taken) = decide(row, clicked, lines.len(), input);
-        let height = 110.0 + step * shown as f32;
-        draw_rectangle(
-            w / 2.0 - 280.0,
-            h / 2.0 - 80.0,
-            560.0,
-            height,
-            Color::new(0.08, 0.06, 0.04, 0.95),
-        );
-        draw_rectangle_lines(w / 2.0 - 280.0, h / 2.0 - 80.0, 560.0, height, 3.0, GOLD);
-        crate::frame::text_centered(prompt, w / 2.0, h / 2.0 - 45.0, 22.0, WHITE);
-        for n in 0..shown {
-            let color = if first + n == pick_row { GOLD } else { WHITE };
-            crate::frame::text_centered(
-                &lines[first + n],
-                w / 2.0,
-                top + step * n as f32,
-                22.0,
-                color,
-            );
+        let head = 9.0 + line * title.len() as f32 + 3.0;
+        let foot = head + ROW * shown as f32 + 4.0;
+        let height = foot + 21.0;
+        let y = ((crate::resolution::DESIGN_H - height) / 2.0).floor();
+        self.draw_stone_box(&lay, LEFT, y, height);
+        self.draw_box_text(view, &title, LEFT + 9.0, y + 9.0, line);
+
+        let list = (LEFT + 8.0, y + head, WIDTH - 20.0, ROW * shown as f32);
+        let window = Window::new(window(row, lines.len()), ROWS, lines.len());
+        let mut clicked = None;
+        for (n, i) in window.rows().enumerate() {
+            let top = list.1 + ROW * n as f32;
+            let r = lay.rect((list.0, top, list.2, ROW));
+            let state = ui::hit(r, true, input);
+            let hovered = state.hovered();
+            if i == row || hovered {
+                let fill = if i == row { PICKED } else { POINTED };
+                draw_rectangle(r.x, r.y, r.w, r.h, fill);
+            }
+            let ink = if hovered {
+                Ink::Flat(POINTED_INK)
+            } else if i == row {
+                Ink::Set(font_ramp::NOTIFY_TEXT)
+            } else {
+                Ink::Set(font_ramp::DIALOG_TEXT)
+            };
+            let at = (list.0 + 4.0, top + 2.0);
+            self.stone_text(view, 2, ink, &lines[i], at.0, at.1, Align::Left);
+            if state.clicked() {
+                clicked = Some(i);
+            }
         }
-        crate::frame::text_centered(
-            &self.text("spell.global_keys"),
-            w / 2.0,
-            top + step * shown as f32 + 10.0,
-            18.0,
-            WHITE,
-        );
+        if window.scrolls() {
+            scroll::draw_bar(&lay, list, &window);
+        }
+        let cancel = (LEFT + 59.0, y + foot);
+        let cancelled = self.slab_button(&lay, (Slab::No, "ui.cancel"), cancel, input);
+        if cancelled.clicked() {
+            return (row, Step::Cancel);
+        }
+        let (pick_row, step_taken) = decide(row, clicked, lines.len(), input);
         (pick_row, step_taken)
     }
 }

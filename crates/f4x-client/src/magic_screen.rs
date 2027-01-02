@@ -3,10 +3,7 @@
 
 use crate::font::{rgb, Ink, Style};
 use crate::font_ramp;
-use crate::gfx::{
-    clear_background, draw_rectangle, draw_rectangle_lines, draw_texture_ex, screen_height,
-    screen_width,
-};
+use crate::gfx::{clear_background, draw_rectangle, draw_texture_ex};
 use crate::input::Input;
 use crate::page::Page;
 use crate::panel_button_art::Panel;
@@ -19,7 +16,6 @@ use f4x_def::rules::{Resource, SpellId};
 use macroquad::prelude::*;
 
 use crate::frame::{Disabled, Layout};
-use crate::ui::button;
 use crate::view::{App, Screen};
 
 const EDGE_FIGURES: Color = rgb(0x51, 0x3C, 0x30);
@@ -227,32 +223,11 @@ impl App {
         );
     }
 
+    /// A yes or no question that a click beside it does not answer; Enter says yes.
     pub(crate) fn confirm_box(&mut self, text: &str, input: &Input) -> Option<bool> {
-        let (w, h) = (screen_width(), screen_height());
-        let (bw, bh) = (w.min(560.0), 130.0);
-        let (x, y) = ((w - bw) / 2.0, (h - bh) / 2.0);
-        draw_rectangle(x, y, bw, bh, Color::new(0.08, 0.06, 0.04, 0.96));
-        draw_rectangle_lines(x, y, bw, bh, 3.0, crate::ui::GOLD);
-        crate::frame::text_centered(text, w / 2.0, y + 45.0, 22.0, WHITE);
-        let yes = button(
-            Rect::new(x + bw / 2.0 + 10.0, y + 70.0, 100.0, 36.0),
-            &self.text("ui.yes"),
-            true,
-            input,
-        );
-        let no = button(
-            Rect::new(x + bw / 2.0 - 110.0, y + 70.0, 100.0, 36.0),
-            &self.text("ui.no"),
-            true,
-            input,
-        );
-        if yes || input.key_pressed(KeyCode::Y) || input.key_pressed(KeyCode::Enter) {
-            return Some(true);
-        }
-        if no || input.key_pressed(KeyCode::N) || input.key_pressed(KeyCode::Escape) {
-            return Some(false);
-        }
-        None
+        let lay = Layout::new();
+        let answer = self.question_box(&lay, text, &crate::sell_prompt::RAZE_OR_SPARE, input);
+        answer.or(input.key_pressed(KeyCode::Enter).then_some(true))
     }
 }
 impl MagicUi {

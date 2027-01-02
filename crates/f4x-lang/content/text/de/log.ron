@@ -132,7 +132,6 @@
     "log.resign_question": "Es dauert noch mindestens {turns} Runden, bis du zurückkehren darfst. Willst du aufgeben?",
     "log.banished_spells": "Solange du verbannt bist, darfst du keine Zauber wirken. Es dauert noch mindestens {turns} Runden, bis du zurückkehren darfst.",
     "log.banished_diplomacy": "Solange du verbannt bist, darfst du keine anderen Magier kontaktieren.",
-    "log.resign_keys": "J: aufgeben      Enter: weiter zaubern",
     "log.farmers_balanced": "Bauern angepasst, um die Armee zu ernähren",
     "log.select_settlers": "Wähle zuerst Siedler",
     "log.not_in_game": "Noch nicht im Spiel",

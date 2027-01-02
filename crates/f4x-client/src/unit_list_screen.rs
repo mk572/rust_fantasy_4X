@@ -3,9 +3,9 @@
 
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
-use crate::gfx::draw_triangle;
 use crate::input::Input;
 use crate::modal::{keep, Modal};
+use crate::pixel::{self, Way};
 use crate::text::Args;
 use f4x_core::map::Position;
 use macroquad::prelude::*;
@@ -129,18 +129,9 @@ impl App {
             let up = lay.rect((x, top + 5.0, 8.0, 6.0));
             let down = lay.rect((x, top + 14.0, 8.0, 6.0));
             let colour = |on: bool| if on { lit } else { dim };
-            draw_triangle(
-                vec2(up.x, up.y + up.h),
-                vec2(up.x + up.w, up.y + up.h),
-                vec2(up.x + up.w / 2.0, up.y),
-                colour(first > 0),
-            );
-            draw_triangle(
-                vec2(down.x, down.y),
-                vec2(down.x + down.w, down.y),
-                vec2(down.x + down.w / 2.0, down.y + down.h),
-                colour(first + VISIBLE < all.len()),
-            );
+            pixel::arrow(up, lay.scale, Way::Up, colour(first > 0));
+            let more = first + VISIBLE < all.len();
+            pixel::arrow(down, lay.scale, Way::Down, colour(more));
         }
 
         let owner = self.game.units().unit_owner(units[0]);

@@ -6,16 +6,12 @@
 
 use std::path::Path;
 
-use crate::font::{Ink, Style};
-use crate::font_ramp;
-use crate::frame::Layout;
+use crate::city_pick::Step;
 use crate::input::Input;
 use crate::modal::Modal;
 use crate::names::Names;
 use crate::text::{load_texts, Args};
-use crate::ui;
 use crate::view::App;
-use macroquad::prelude::*;
 
 pub(crate) const FILE: &str = "settings/language.txt";
 
@@ -121,14 +117,17 @@ impl App {
         let lang_layers = self.lang_layers();
         let refs: Vec<&Path> = lang_layers.iter().map(|p| p.as_path()).collect();
         let choices = installed(&refs);
-        let current = self.texts.language().to_string();
-        self.modals.open(LanguageList { choices, current });
+        let current = self.texts.language();
+        let row = choices.iter().position(|l| l.code == current);
+        let row = row.unwrap_or(0);
+        self.modals.open(LanguageList { choices, row });
     }
 }
 
 pub(crate) struct LanguageList {
     choices: Vec<Installed>,
-    current: String,
+    /// The line the list points at, at first the language in use.
+    row: usize,
 }
 
 impl Modal for LanguageList {
@@ -136,56 +135,24 @@ impl Modal for LanguageList {
         "language"
     }
 
-    fn frame(self: Box<Self>, app: &mut App, input: &Input) -> Option<Box<dyn Modal>> {
-        let lay = Layout::new();
-        let view = (lay.origin.x, lay.origin.y, lay.scale);
-        let line = app.art.text_height(4) + 3.0;
-        let paragraph = line * self.choices.len() as f32;
-        let (x, y) = (
-            68.0,
-            ((crate::resolution::DESIGN_H - (paragraph + 34.0)) / 2.0).floor(),
-        );
-        app.draw_pic_rows(&lay, "resource", 0, x, y, y, y + paragraph + 12.0);
-        app.draw_pic(&lay, "resource", 1, 0, x, y + paragraph + 10.0);
-        let mut chosen = None;
-        for (i, language) in self.choices.iter().enumerate() {
-            let row_y = y + 9.0 + line * i as f32;
-            let hit = ui::hit(lay.rect((x + 9.0, row_y, 166.0, line)), true, input);
-            let lit = hit.hovered() || language.code == self.current;
-            let ink = if lit {
-                font_ramp::MENU_WORD_HOVER
-            } else {
-                font_ramp::NOTIFY_TEXT
-            };
-            app.draw_styled(
-                view,
-                &Style::inked(4, Ink::Set(ink))
-                    .shadow()
-                    .edge(crate::font::rgb(0, 0, 0)),
-                &language.name,
-                x + 9.0,
-                row_y,
-            );
-            if hit.clicked() && chosen.is_none() {
-                chosen = Some(language.code.clone());
+    fn frame(mut self: Box<Self>, app: &mut App, input: &Input) -> Option<Box<dyn Modal>> {
+        let title = app.text("menu.language");
+        let names: Vec<String> = self.choices.iter().map(|l| l.name.clone()).collect();
+        let (row, step) = app.pick_list(&title, &names, self.row, input);
+        match step {
+            Step::Stay => {
+                self.row = row;
+                Some(self)
+            }
+            Step::Cancel => None,
+            Step::Pick => {
+                let code = self.choices[row].code.clone();
+                if code != app.texts.language() {
+                    app.choose_language(&code);
+                }
+                None
             }
         }
-        let cancel = app.slab_button(
-            &lay,
-            (crate::action_button_art::Slab::No, "ui.button_cancel"),
-            (x + 101.0, y + paragraph + 15.0),
-            input,
-        );
-        if let Some(code) = chosen {
-            if code != self.current {
-                app.choose_language(&code);
-            }
-            return None;
-        }
-        if cancel.clicked() || input.key_pressed(KeyCode::Escape) {
-            return None;
-        }
-        Some(self)
     }
 }
 

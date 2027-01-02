@@ -4,10 +4,11 @@
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
-use crate::gfx::{clear_background, draw_texture_ex, draw_triangle, Texture2D};
+use crate::gfx::{clear_background, draw_texture_ex, Texture2D};
 use crate::input::Input;
 use crate::page::Page;
 use crate::panel_button_art::Panel;
+use crate::pixel::{self, Way};
 use crate::text::Args;
 use crate::ui;
 use f4x_core::item::armory::{ItemError, ItemSpot, Spot};
@@ -126,20 +127,13 @@ impl App {
         input: &Input,
     ) -> bool {
         let (ax, ay) = at;
-        let (x, y, scale) = (lay.origin.x, lay.origin.y, lay.scale);
-        let tip = if dir < 0 { ax } else { ax + 9.0 };
-        let base = if dir < 0 { ax + 9.0 } else { ax };
         let color = if enabled {
             Color::new(0.95, 0.85, 0.5, 1.0)
         } else {
             Color::new(0.4, 0.36, 0.25, 1.0)
         };
-        draw_triangle(
-            vec2(x + tip * scale, y + (ay + 9.0) * scale),
-            vec2(x + base * scale, y + (ay + 1.0) * scale),
-            vec2(x + base * scale, y + (ay + 17.0) * scale),
-            color,
-        );
+        let way = if dir < 0 { Way::Left } else { Way::Right };
+        pixel::arrow(lay.rect((ax, ay + 1.0, 9.0, 16.0)), lay.scale, way, color);
         ui::hit(lay.rect((ax - 1.0, ay, 11.0, 18.0)), enabled, input).hovered()
     }
 }

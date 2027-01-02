@@ -76,12 +76,22 @@ fn escape_on_an_empty_crafting_screen_asks_and_yes_leaves() {
         app.open_craft(craft);
         frame(&mut app, &Input::key(KeyCode::Escape));
         let asked = frame(&mut app, &Input::default());
-        assert!(
-            asked
-                .iter()
-                .any(|d| matches!(d, crate::gfx::Draw::Text { text, .. } if *text == app.text("craft.give_up"))),
-            "{craft:?}: the question is not up the frame after Escape"
-        );
+        let question = app.text("craft.give_up");
+        // The box breaks the question into lines.
+        let drawn: Vec<&str> = (asked.iter())
+            .filter_map(|d| match d {
+                crate::gfx::Draw::Text { text, .. } if question.contains(text.as_str()) => {
+                    Some(text.as_str())
+                }
+                _ => None,
+            })
+            .collect();
+        for word in question.split_whitespace() {
+            assert!(
+                drawn.iter().any(|l| l.contains(word)),
+                "{craft:?}: the question is not up the frame after Escape: {word}"
+            );
+        }
         frame(&mut app, &Input::key(KeyCode::Y));
         assert!(
             matches!(app.screen, Screen::Map),

@@ -4,10 +4,11 @@
 use crate::font::{Ink, Style};
 use crate::font_ramp;
 use crate::gfx::{
-    clear_background, draw_line, draw_rectangle, draw_texture_ex, draw_triangle, get_screen_data,
-    get_time, screen_height, screen_width, Texture2D,
+    clear_background, draw_rectangle, draw_texture_ex, get_screen_data, get_time, screen_height,
+    screen_width, Texture2D,
 };
 use crate::input::Input;
+use crate::pixel::{self, Way};
 use f4x_lang::symbol::stat;
 use macroquad::prelude::*;
 
@@ -417,19 +418,14 @@ impl App {
             lay.outline(r, Color::new(0.35, 0.22, 0.1, 1.0));
         }
         if grown < 1.0 {
-            let from = lay.rect((fx, fy, fw, fh));
-            let r = lay.rect((x, y, w, h));
             let rim = Color::new(0.95, 0.85, 0.45, 1.0);
             for (a, b) in [
-                (vec2(from.x, from.y), vec2(r.x, r.y)),
-                (vec2(from.right(), from.y), vec2(r.right(), r.y)),
-                (vec2(from.x, from.bottom()), vec2(r.x, r.bottom())),
-                (
-                    vec2(from.right(), from.bottom()),
-                    vec2(r.right(), r.bottom()),
-                ),
+                ((fx, fy), (x, y)),
+                ((fx + fw, fy), (x + w, y)),
+                ((fx, fy + fh), (x, y + h)),
+                ((fx + fw, fy + fh), (x + w, y + h)),
             ] {
-                draw_line(a.x, a.y, b.x, b.y, lay.scale, rim);
+                crate::pixel::line(view, a, b, 1.0, rim);
             }
         }
         if grown >= 1.0 {
@@ -440,21 +436,13 @@ impl App {
             let (cx, s) = (left + width - 30.0, 3.0);
             if more {
                 let by = top + paper_height - 6.0;
-                let (a, b, c) = (
-                    lay.point(cx - s, by),
-                    lay.point(cx + s, by),
-                    lay.point(cx, by + 4.0),
-                );
-                draw_triangle(a, b, c, mark);
+                let r = lay.rect((cx - s, by, 2.0 * s, 4.0));
+                pixel::arrow(r, lay.scale, Way::Down, mark);
             }
             if top_line > 0 {
                 let by = top + ROLL + 4.0;
-                let (a, b, c) = (
-                    lay.point(cx - s, by + 4.0),
-                    lay.point(cx + s, by + 4.0),
-                    lay.point(cx, by),
-                );
-                draw_triangle(a, b, c, mark);
+                let r = lay.rect((cx - s, by, 2.0 * s, 4.0));
+                pixel::arrow(r, lay.scale, Way::Up, mark);
             }
             let mut y = top + ROLL + SPACE_ABOVE;
             self.draw_styled(

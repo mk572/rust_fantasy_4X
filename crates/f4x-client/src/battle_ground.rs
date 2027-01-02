@@ -3,7 +3,7 @@
 //! and the like: ground 0 to 47, trees 48 to 52, rocks 53 to 57), `cmbtcity` (roads, houses, the
 //! city base, structures) and `citywall`.
 
-use crate::gfx::{draw_rectangle, draw_texture_ex, draw_triangle, get_time};
+use crate::gfx::{draw_rectangle, draw_texture_ex, get_time};
 use f4x_battle::battle::Battle;
 use f4x_battle::map::layout::{self, Set, Site, Structure, W};
 use f4x_battle::map::{cg_of, pos_of_cg, Pos, Wall, GRID_H, GRID_W};
@@ -514,11 +514,7 @@ impl App {
         if laid == Laid::Fumes {
             tint.a += anim as f32 * 0.03;
         }
-        let (w, h) = (CELL_W * scale, CELL_H * scale);
-        let left = vec2(at.0, at.1 + h / 2.0);
-        let right = vec2(at.0 + w, at.1 + h / 2.0);
-        draw_triangle(left, vec2(at.0 + w / 2.0, at.1), right, tint);
-        draw_triangle(left, vec2(at.0 + w / 2.0, at.1 + h), right, tint);
+        crate::pixel::cell((at.0, at.1, scale), tint, true);
     }
 
     fn draw_native_rising(

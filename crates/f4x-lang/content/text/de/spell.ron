@@ -11,7 +11,6 @@
     "spell.ward_select": "Wähle einen Zauberschutz für {city}",
     "spell.additional_power": "Zusätzliche Kraft:",
     "spell.no_target": "Es gibt keine Ziele für {spell:def_acc}. Trotzdem weiter wirken?",
-    "spell.global_keys": "Auf/Ab und Enter oder Klick; Esc: abbrechen",
     "spell.select_to_disjunct": "Wähle einen Zauber zum Auflösen.",
     "spell.select_to_bind": "Wähle einen Zauber zum Binden.",
     "spell.choose_dead": "{spell}: wähle einen Helden zum Erwecken",

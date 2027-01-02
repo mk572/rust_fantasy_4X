@@ -3,9 +3,7 @@
 
 use crate::font::{Ink, Style};
 use crate::font_ramp;
-use crate::gfx::{
-    clear_background, draw_rectangle, draw_rectangle_lines, get_time, screen_height, screen_width,
-};
+use crate::gfx::{clear_background, draw_rectangle, get_time};
 use crate::input::Input;
 use crate::page::Page;
 use crate::page_turn::{Book, BookTurn};
@@ -209,24 +207,6 @@ impl App {
         }
     }
 
-    fn info_box(&mut self, text: &str, input: &Input) -> bool {
-        let (w, h) = (screen_width(), screen_height());
-        let (bw, bh) = (w.min(560.0), 130.0);
-        let (x, y) = ((w - bw) / 2.0, (h - bh) / 2.0);
-        draw_rectangle(x, y, bw, bh, Color::new(0.08, 0.06, 0.04, 0.96));
-        draw_rectangle_lines(x, y, bw, bh, 3.0, crate::ui::GOLD);
-        crate::frame::text_centered(text, w / 2.0, y + 45.0, 22.0, WHITE);
-        let ok = crate::ui::button(
-            Rect::new(x + bw / 2.0 - 50.0, y + 70.0, 100.0, 36.0),
-            &self.text("ui.ok"),
-            true,
-            input,
-        );
-        ok || input.key_pressed(KeyCode::Enter)
-            || input.key_pressed(KeyCode::Escape)
-            || input.key_pressed(KeyCode::Space)
-    }
-
     pub(crate) fn aim_paid_spell(&mut self, spell: SpellId) {
         self.screen = Screen::Map;
         if f4x_core::spell::hero::HeroSummon::Resurrection
@@ -422,6 +402,7 @@ impl App {
                         spell: t.spell,
                         city,
                         resolve: t.resolve,
+                        row: 0,
                     });
                 }
                 _ => {
@@ -557,7 +538,7 @@ impl BookUi {
         match ask {
             BookAsk::Say(key) => {
                 let text = app.text(key);
-                if app.info_box(&text, input) {
+                if app.warning_box(&Layout::new(), &text, input) {
                     self.ask = None;
                 }
             }

@@ -5,7 +5,6 @@
     "ui.accept": "Accept",
     "ui.hire": "Hire",
 
-    "ui.esc_cancel": "Esc: cancel",
     "ui.arcanus": "Arcanus",
     "ui.myrror": "Myrror",
     "ui.status_line": "{date}   Turn {turn}   {plane}",

@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use crate::font::{Ink, Style};
 use crate::font_ramp;
 use crate::gfx::{
-    clear_background, clip, draw_circle, draw_line, draw_rectangle, draw_texture_ex, draw_triangle,
+    clear_background, clip, draw_circle, draw_rectangle, draw_texture_ex, draw_triangle,
     get_frame_time, get_time, screen_dpi_scale, screen_width,
 };
 use crate::input::Input;
@@ -2362,11 +2362,11 @@ impl App {
         if let Some(side) = viewer {
             for t in battle.traps_seen_by(side) {
                 let (sx, sy) = at(t.cell);
-                let (cx, cy) = (sx + CELL_W * scale / 2.0, sy + CELL_H * scale / 2.0);
-                let (w, h) = (CELL_W * scale / 4.0, CELL_H * scale / 4.0);
                 let ink = Color::new(0.75, 0.15, 0.1, 0.9);
-                draw_line(cx - w, cy - h, cx + w, cy + h, 2.0 * scale.max(1.0), ink);
-                draw_line(cx - w, cy + h, cx + w, cy - h, 2.0 * scale.max(1.0), ink);
+                let (l, t) = (CELL_W / 4.0, CELL_H / 4.0);
+                let (r, b) = (CELL_W - l - 1.0, CELL_H - t - 1.0);
+                crate::pixel::line((sx, sy, scale), (l, t), (r, b), 2.0, ink);
+                crate::pixel::line((sx, sy, scale), (l, b), (r, t), 2.0, ink);
             }
         }
         for (i, v) in battle.vortices.iter().enumerate() {
@@ -2827,21 +2827,7 @@ fn draw_wall(wall: Wall, (sx, sy): (f32, f32), scale: f32) {
 }
 
 pub(crate) fn diamond(sx: f32, sy: f32, scale: f32, color: Color, fill: bool) {
-    let (w, h) = (CELL_W * scale, CELL_H * scale);
-    let top = vec2(sx + w / 2.0, sy);
-    let right = vec2(sx + w, sy + h / 2.0);
-    let bottom = vec2(sx + w / 2.0, sy + h);
-    let left = vec2(sx, sy + h / 2.0);
-    if fill {
-        draw_triangle(top, right, bottom, color);
-        draw_triangle(top, bottom, left, color);
-    } else {
-        let t = (scale * 0.8).max(1.0);
-        draw_line(top.x, top.y, right.x, right.y, t, color);
-        draw_line(right.x, right.y, bottom.x, bottom.y, t, color);
-        draw_line(bottom.x, bottom.y, left.x, left.y, t, color);
-        draw_line(left.x, left.y, top.x, top.y, t, color);
-    }
+    crate::pixel::cell((sx, sy, scale), color, fill);
 }
 
 impl Page for BattleUi {

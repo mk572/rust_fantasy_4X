@@ -4,7 +4,7 @@
 
 use crate::font::{rgb, Effect, Ink, Style};
 use crate::font_ramp;
-use crate::gfx::{clear_background, draw_line, draw_rectangle};
+use crate::gfx::{clear_background, draw_rectangle};
 use crate::input::Input;
 use crate::page::Page;
 use crate::text::Args;
@@ -97,10 +97,8 @@ impl Page for HistoryPage {
             11.0,
         );
 
-        let thick = lay.scale;
         let line = |a: (f32, f32), b: (f32, f32), c: Color| {
-            let (p, q) = (lay.point(a.0, a.1), lay.point(b.0, b.1));
-            draw_line(p.x, p.y, q.x, q.y, thick, c);
+            crate::pixel::line(view, a, b, 1.0, c);
         };
         let grey = Color::new(0.6, 0.6, 0.65, 1.0);
         line((16.0, 183.0), (303.0, 183.0), grey);
