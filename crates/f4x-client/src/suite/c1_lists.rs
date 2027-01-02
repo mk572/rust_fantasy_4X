@@ -236,3 +236,35 @@ fn the_test_table_of_the_hall_of_fame_fills_every_row() {
             >= hall_of_fame::SCORES
     );
 }
+
+#[test]
+fn the_notes_of_the_start_menu_stand_above_its_entries() {
+    let mut app = app();
+    app.open_main_menu();
+    for (can_continue, message) in [(false, ""), (true, ""), (false, "word "), (true, "word ")] {
+        app.menu.can_continue = can_continue;
+        app.menu.sandbox = true;
+        app.menu.message = message.repeat(60);
+        let note = if message.is_empty() {
+            app.text("menu.sandbox")
+        } else {
+            app.menu.message.clone()
+        };
+        let drawn = lines(&frame(&mut app, &Input::default()));
+        let first = if can_continue {
+            "menu.continue"
+        } else {
+            "menu.new_game"
+        };
+        let entry = find(&drawn, &app.text(first)).1 .1;
+        let heights: Vec<f32> = (drawn.iter())
+            .filter(|l| l.0.contains(' ') && note.contains(l.0.trim()))
+            .map(|l| l.1 .1)
+            .collect();
+        assert!(heights.len() > 1, "the note was not drawn: {drawn:?}");
+        assert!(
+            heights.iter().all(|y| *y > 0.0 && *y < entry),
+            "the note runs into the entries: {heights:?}, {entry}"
+        );
+    }
+}

@@ -186,6 +186,9 @@ impl App {
     }
 }
 
+/// The line height of the note above the start menu.
+const NOTE_LINE: f32 = 8.0;
+
 pub(crate) struct MainMenuPage;
 
 impl Page for MainMenuPage {
@@ -248,29 +251,25 @@ impl Page for MainMenuPage {
             chosen = Some(Entry::Quit);
         }
 
-        if app.menu.message.is_empty() && app.menu.sandbox {
+        let note = if !app.menu.message.is_empty() {
+            Some((app.menu.message.clone(), RED))
+        } else if app.menu.sandbox {
+            Some((app.text("menu.sandbox"), GOLD))
+        } else {
+            None
+        };
+        if let Some((note, color)) = note {
             let view = (lay.origin.x, lay.origin.y, lay.scale);
-            let note = app.text("menu.sandbox");
-            for (i, line) in app.bm_wrap(1, &note, 250.0).iter().enumerate() {
-                app.draw_styled(
-                    view,
-                    &Style::nearest(1, GOLD).align(crate::frame::Align::Center),
-                    line,
-                    160.0,
-                    124.0 + 8.0 * i as f32,
-                );
+            let style = Style::nearest(1, color)
+                .shadow()
+                .edge(crate::font::EDGE_BLACK)
+                .align(crate::frame::Align::Center);
+            let lines = app.bm_wrap(1, &note, 250.0);
+            // The last line ends above the first entry, however many entries there are.
+            let first = top - 6.0 - NOTE_LINE * lines.len() as f32;
+            for (i, line) in lines.iter().enumerate() {
+                app.draw_styled(view, &style, line, 160.0, first + NOTE_LINE * i as f32);
             }
-        }
-        if !app.menu.message.is_empty() {
-            let view = (lay.origin.x, lay.origin.y, lay.scale);
-            let msg = app.menu.message.clone();
-            app.draw_styled(
-                view,
-                &Style::nearest(1, RED).align(crate::frame::Align::Center),
-                &msg,
-                160.0,
-                130.0,
-            );
         }
 
         match chosen {
