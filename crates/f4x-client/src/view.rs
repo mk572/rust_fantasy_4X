@@ -13,7 +13,6 @@ use f4x_core::unit::task::Role;
 use f4x_core::unit::Standby;
 use f4x_core::world::rng::GameRng;
 use f4x_def::content::Content;
-use f4x_newgame::mapgen::GenParams;
 use f4x_newgame::setup::{self, HumanChoice, NewGame};
 
 use crate::font::Style;
@@ -109,7 +108,6 @@ impl Screen {
 pub struct App {
     pub(crate) game: crate::revised::Revised<Game>,
     pub(crate) art: Art,
-    params: GenParams,
     pub(crate) options: OptionsState,
     pub(crate) default_game: f4x_def::settings::DefaultGame,
     pub(crate) prefs: crate::preferences::Preferences,
@@ -313,7 +311,6 @@ impl App {
         seed: u64,
     ) -> Result<Self, String> {
         let content = content.into();
-        let params = GenParams::default();
         let race = Self::first_race(&content);
         let options = OptionsState::from_settings(&content.settings);
         let default_game = f4x_def::settings::DefaultGame::factory(&content.settings);
@@ -330,7 +327,6 @@ impl App {
             names_capitals: false,
             game: crate::revised::Revised::new(game),
             art,
-            params,
             options,
             default_game,
             prefs,
@@ -516,10 +512,8 @@ impl App {
     pub(crate) fn center_on(&mut self, pos: Position) {
         self.plane = pos.plane;
         let (cols, rows) = self.visible_tiles();
-        self.cam = vec2(
-            pos.x as f32 - cols / 2.0,
-            (pos.y as f32 - rows / 2.0).max(0.0),
-        );
+        self.cam = vec2(pos.x as f32 - cols / 2.0, pos.y as f32 - rows / 2.0);
+        self.clamp_camera();
     }
 
     pub(crate) fn banner_color(&self, owner: u8) -> Color {
@@ -1632,9 +1626,13 @@ impl App {
 
     fn clamp_camera(&mut self) {
         let (_, rows) = self.visible_tiles();
-        let h = self.params.height as f32;
+        let Some(map) = self.game.map() else {
+            return;
+        };
+        let grid = map.plane(self.plane);
+        let (w, h) = (grid.width() as f32, grid.height() as f32);
         self.cam.y = self.cam.y.clamp(0.0, (h - rows).max(0.0));
-        self.cam.x = self.cam.x.rem_euclid(self.params.width as f32);
+        self.cam.x = self.cam.x.rem_euclid(w);
     }
 
     pub(crate) fn chosen_seed(&self) -> Option<u64> {

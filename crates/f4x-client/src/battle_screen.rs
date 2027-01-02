@@ -44,21 +44,64 @@ const STEP_Y: f32 = 8.0;
 const AI_DELAY: f32 = 0.3;
 
 const SCROLL_SPEED: f32 = 220.0;
-const SCROLL_LIMIT: (f32, f32) = (230.0, 130.0);
+/// How much of the dark beyond the field's corners may come into view: room for the figures that stand there.
+const SCROLL_MARGIN: f32 = 20.0;
 
 const EDGE: f32 = 3.0;
 
+/// The scrolls that show the field and not the dark round it. The field is a diamond, so the further the view is to one
+/// side, the less it may go up or down.
+struct ScrollLimit {
+    /// The scroll with the middle of the field in the middle of the view.
+    middle: (f32, f32),
+    /// The most from there to each side: a corner of the field is at the edge of the view.
+    most: (f32, f32),
+}
+
+impl ScrollLimit {
+    fn new() -> Self {
+        let (scale, left, top) = App::battle_view((0.0, 0.0));
+        let squares = (GRID_W + GRID_H) as f32 / 2.0;
+        let field = (squares * STEP_X, squares * STEP_Y);
+        let lay = Layout::new();
+        let view = (screen_width() / scale / 2.0, bar::BAR_Y / 2.0);
+        let (x, y) = original_origin(FIELD_MIDDLE.0, FIELD_MIDDLE.1);
+        let middle = (
+            screen_width() / 2.0 - left - (x + CELL_W / 2.0) * scale,
+            lay.origin.y + view.1 * scale - top - (y + CELL_H / 2.0) * scale,
+        );
+        Self {
+            middle: (middle.0 / scale, middle.1 / scale),
+            most: (
+                (field.0 + SCROLL_MARGIN - view.0).max(1.0),
+                (field.1 + SCROLL_MARGIN - view.1).max(1.0),
+            ),
+        }
+    }
+
+    /// The nearest to a wanted scroll on the way from the middle to it.
+    fn towards(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        let (dx, dy) = (x - self.middle.0, y - self.middle.1);
+        let out = (dx.abs() / self.most.0 + dy.abs() / self.most.1).max(1.0);
+        (self.middle.0 + dx / out, self.middle.1 + dy / out)
+    }
+
+    /// Where a move of the view ends: at the edge it stops, and does not slide along it.
+    fn moved(&self, (x, y): (f32, f32), by: (f32, f32)) -> (f32, f32) {
+        let room = |other: f32, most: f32| (1.0 - other.abs() / most).max(0.0);
+        let (x, y) = self.towards((x, y));
+        let wide = self.most.0 * room(y - self.middle.1, self.most.1);
+        let x = self.middle.0 + (x + by.0 - self.middle.0).clamp(-wide, wide);
+        let high = self.most.1 * room(x - self.middle.0, self.most.0);
+        let y = self.middle.1 + (y + by.1 - self.middle.1).clamp(-high, high);
+        (x, y)
+    }
+}
+
 fn scroll_to(cell: Pos, turn: Turn) -> (f32, f32) {
-    let (cx, cy) = (
-        (f4x_battle::map::layout::W - 1 - f4x_battle::map::layout::EXTRA_X) as f32 / 2.0,
-        (GRID_H - 1) as f32 / 2.0,
-    );
-    let middle = original_origin(cx, cy);
+    let middle = original_origin(FIELD_MIDDLE.0, FIELD_MIDDLE.1);
     let at = cell_origin(cell, turn);
-    (
-        (middle.0 - at.0).clamp(-SCROLL_LIMIT.0, SCROLL_LIMIT.0),
-        (middle.1 - at.1).clamp(-SCROLL_LIMIT.1, SCROLL_LIMIT.1),
-    )
+    ScrollLimit::new().towards((middle.0 - at.0, middle.1 - at.1))
 }
 
 fn scroll_view(ui: &mut BattleUi, input: &Input, dt: f32) {
@@ -71,9 +114,9 @@ fn scroll_view(ui: &mut BattleUi, input: &Input, dt: f32) {
         }
     }
     ui.last_mouse = Some((mx, my));
-    let edge = if mx <= EDGE {
+    let edge = if (0.0..=EDGE).contains(&mx) {
         -1.0
-    } else if mx >= screen_width() - EDGE {
+    } else if (screen_width() - EDGE..screen_width()).contains(&mx) {
         1.0
     } else {
         0.0
@@ -82,13 +125,11 @@ fn scroll_view(ui: &mut BattleUi, input: &Input, dt: f32) {
     let (wheel_x, wheel_y) = input.mouse_wheel();
     let dx = key(KeyCode::Right) - key(KeyCode::Left) + edge;
     let dy = key(KeyCode::Down) - key(KeyCode::Up);
-    let (x, y) = ui.scroll;
-    ui.scroll = (
-        (x - dx * SCROLL_SPEED * dt - wheel_x * 8.0 + drag.0)
-            .clamp(-SCROLL_LIMIT.0, SCROLL_LIMIT.0),
-        (y - dy * SCROLL_SPEED * dt - wheel_y * 8.0 + drag.1)
-            .clamp(-SCROLL_LIMIT.1, SCROLL_LIMIT.1),
+    let by = (
+        -dx * SCROLL_SPEED * dt - wheel_x * 8.0 + drag.0,
+        -dy * SCROLL_SPEED * dt - wheel_y * 8.0 + drag.1,
     );
+    ui.scroll = ScrollLimit::new().moved(ui.scroll, by);
 }
 
 #[derive(Default)]
@@ -173,11 +214,14 @@ fn cast_order(unit: Option<usize>, spell: SpellId, aim: SpellAim, mana: u32) -> 
     }
 }
 
+/// The middle of the field, in the original's squares.
+const FIELD_MIDDLE: (f32, f32) = (
+    (f4x_battle::map::layout::W - 1 - f4x_battle::map::layout::EXTRA_X) as f32 / 2.0,
+    (GRID_H - 1) as f32 / 2.0,
+);
+
 fn field_middle_shift() -> (f32, f32) {
-    let (cx, cy) = (
-        (f4x_battle::map::layout::W - 1 - f4x_battle::map::layout::EXTRA_X) as f32 / 2.0,
-        (GRID_H - 1) as f32 / 2.0,
-    );
+    let (cx, cy) = FIELD_MIDDLE;
     (-(cx - cy) * STEP_X, (10.5 + 10.5 - cx - cy) * STEP_Y)
 }
 
@@ -3038,8 +3082,88 @@ mod tests {
                 "turn {quarters}"
             );
         }
-        let scroll = scroll_to((0, 0), Turn::NONE);
-        assert!(scroll.0.abs() <= SCROLL_LIMIT.0 && scroll.1.abs() <= SCROLL_LIMIT.1);
+    }
+
+    /// How far a point of the window is from the middle of the field: 1 on its edge, more in the dark beyond.
+    fn beyond_field(scroll: (f32, f32), (px, py): (f32, f32)) -> f32 {
+        let (scale, ox, oy) = App::battle_view(scroll);
+        let (x, y) = original_origin(FIELD_MIDDLE.0, FIELD_MIDDLE.1);
+        let (dx, dy) = (
+            (px - ox) / scale - x - CELL_W / 2.0,
+            (py - oy) / scale - y - CELL_H / 2.0,
+        );
+        let squares = (GRID_W + GRID_H) as f32 / 2.0;
+        dx.abs() / (squares * STEP_X) + dy.abs() / (squares * STEP_Y)
+    }
+
+    const WINDOWS: [(f32, f32); 4] = [
+        (640.0, 400.0),
+        (1280.0, 720.0),
+        (2560.0, 1080.0),
+        (800.0, 1200.0),
+    ];
+
+    #[test]
+    fn the_view_stops_at_the_edge_of_the_field_whichever_way_it_is_scrolled() {
+        crate::gfx::headless::on();
+        for window in WINDOWS {
+            crate::gfx::headless::set_screen(window.0, window.1);
+            let lay = Layout::new();
+            let middle = (window.0 / 2.0, lay.origin.y + bar::BAR_Y / 2.0 * lay.scale);
+            for keys in [
+                vec![KeyCode::Left],
+                vec![KeyCode::Right],
+                vec![KeyCode::Up],
+                vec![KeyCode::Down],
+                vec![KeyCode::Left, KeyCode::Up],
+                vec![KeyCode::Right, KeyCode::Down],
+            ] {
+                let input = Input {
+                    keys_down: keys.iter().copied().collect(),
+                    ..Input::default()
+                };
+                let mut ui = BattleUi::default();
+                for _ in 0..600 {
+                    scroll_view(&mut ui, &input, 1.0 / 60.0);
+                }
+                let there = ui.scroll;
+                scroll_view(&mut ui, &input, 1.0 / 60.0);
+                let still = (ui.scroll.0 - there.0).abs() + (ui.scroll.1 - there.1).abs();
+                assert!(still < 0.01, "{window:?} {keys:?} goes on scrolling");
+                let out = beyond_field(ui.scroll, middle);
+                assert!(out < 1.0, "{window:?} {keys:?} looks at the dark: {out}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_square_can_be_brought_into_view_in_every_turn() {
+        crate::gfx::headless::on();
+        for window in WINDOWS {
+            crate::gfx::headless::set_screen(window.0, window.1);
+            let lay = Layout::new();
+            for quarters in 0..4 {
+                let turn = (0..quarters).fold(Turn::NONE, |t, _| t.step(false));
+                for cell in (0..GRID_W).flat_map(|x| (0..GRID_H).map(move |y| (x, y))) {
+                    let (scale, ox, oy) = App::battle_view(scroll_to(cell, turn));
+                    let (x, y) = cell_origin(cell, turn);
+                    let (left, top) = (ox + x * scale, oy + y * scale);
+                    let seen = left >= -0.5
+                        && left + CELL_W * scale <= window.0 + 0.5
+                        && top >= lay.origin.y - 0.5
+                        && top + CELL_H * scale <= lay.origin.y + bar::BAR_Y * lay.scale + 0.5;
+                    assert!(seen, "{window:?} turn {quarters} {cell:?} at {left}, {top}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nobody_at_the_mouse_scrolls_no_battlefield() {
+        crate::gfx::headless::on();
+        let mut ui = BattleUi::default();
+        scroll_view(&mut ui, &Input::default(), 1.0);
+        assert_eq!(ui.scroll, (0.0, 0.0));
     }
 
     #[test]

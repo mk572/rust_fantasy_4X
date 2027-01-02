@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use macroquad::prelude::{KeyCode, MouseButton};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub(crate) struct Input {
     pub(crate) mouse: (f32, f32),
     pub(crate) wheel: (f32, f32),
@@ -15,6 +15,25 @@ pub(crate) struct Input {
     pub(crate) keys_down: HashSet<KeyCode>,
     pub(crate) chars: Vec<char>,
     pub(crate) pasted: Option<String>,
+}
+
+/// Outside the window, where the pointer touches nothing and scrolls nothing.
+const NOWHERE: (f32, f32) = (-1.0, -1.0);
+
+/// Nobody at the mouse or the keys: what a screen under an open box is drawn with.
+impl Default for Input {
+    fn default() -> Self {
+        Self {
+            mouse: NOWHERE,
+            wheel: (0.0, 0.0),
+            buttons_pressed: Vec::new(),
+            buttons_down: Vec::new(),
+            keys_pressed: HashSet::new(),
+            keys_down: HashSet::new(),
+            chars: Vec::new(),
+            pasted: None,
+        }
+    }
 }
 
 const BUTTONS: &[MouseButton] = &[MouseButton::Left, MouseButton::Right, MouseButton::Middle];
@@ -171,7 +190,8 @@ mod tests {
     fn the_default_frame_has_no_input() {
         let input = Input::default();
         assert!(!input.key_pressed(KeyCode::Enter) && input.typed().next().is_none());
-        assert_eq!(input.mouse_position(), (0.0, 0.0));
+        let (x, y) = input.mouse_position();
+        assert!(x < 0.0 && y < 0.0, "the pointer is outside the window");
     }
 
     #[test]

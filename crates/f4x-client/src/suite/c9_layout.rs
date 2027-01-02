@@ -88,3 +88,78 @@ fn every_screen_and_prompt_draws_at_every_window_size() {
         }
     }
 }
+
+/// Frames enough to cross any map.
+fn hold(app: &mut crate::view::App, input: &crate::input::Input, frames: usize) {
+    for _ in 0..frames {
+        app.modals = Default::default();
+        super::support::frame(app, input);
+    }
+}
+
+#[test]
+fn the_map_scrolls_to_its_last_row_and_stops_on_every_size_of_map() {
+    use crate::input::Input;
+    use crate::view::App;
+    use macroquad::prelude::KeyCode;
+    let mut app = super::support::app();
+    let sizes = app.game.content().settings.map_sizes.len();
+    assert!(sizes > 0);
+    for size in 0..sizes {
+        let mut options =
+            crate::options_screen::OptionsState::from_settings(&app.game.content().settings);
+        options.map = size as u8;
+        let world = App::new_game(
+            app.seed,
+            &options,
+            app.game.content(),
+            &app.names.bundle(),
+            &[],
+            App::first_race(app.game.content()),
+            true,
+        )
+        .expect("a game on a map of this size");
+        app.sit_at(App::played(world));
+        app.selection.clear();
+        let grid = app.game.map().expect("a map").plane(app.plane);
+        let (w, h) = (grid.width() as f32, grid.height() as f32);
+        let (cols, rows) = app.visible_tiles();
+        let down = Input {
+            keys_down: [KeyCode::LeftShift, KeyCode::Down].into(),
+            ..Input::default()
+        };
+        hold(&mut app, &down, (h * 6.0) as usize);
+        assert_eq!(app.cam.y, h - rows, "the last row is at the bottom");
+        let right = Input {
+            keys_down: [KeyCode::LeftShift, KeyCode::Right].into(),
+            ..Input::default()
+        };
+        let mut furthest: f32 = 0.0;
+        for _ in 0..(w * 6.0) as usize {
+            hold(&mut app, &right, 1);
+            assert!(
+                (0.0..w).contains(&app.cam.x),
+                "round the world: {}",
+                app.cam.x
+            );
+            furthest = furthest.max(app.cam.x);
+        }
+        assert!(furthest + cols >= w, "the last column comes into view");
+    }
+}
+
+#[test]
+fn the_map_under_an_open_box_does_not_scroll() {
+    use crate::input::Input;
+    let mut app = super::support::app();
+    app.cam = macroquad::prelude::vec2(5.0, 5.0);
+    app.prefs.set(crate::preferences::Pref::EdgeScrolling, true);
+    app.modals
+        .open(crate::menu_screen::QuitAsk("menu.quit_unsaved_question"));
+    let before = app.cam;
+    for _ in 0..120 {
+        super::support::frame(&mut app, &Input::default());
+    }
+    assert!(!app.modals.is_empty(), "the box is still open");
+    assert_eq!(app.cam, before);
+}

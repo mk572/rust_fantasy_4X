@@ -16,7 +16,7 @@ use f4x_core::rules::unit_flag::UnitFlag;
 use f4x_def::half_int::HalfInt;
 use f4x_lang::symbol::stat;
 
-const BAR_Y: f32 = 164.0;
+pub(super) const BAR_Y: f32 = 164.0;
 const BUTTONS_Y: f32 = 168.0;
 const LEFT_BUTTONS_X: f32 = 144.0;
 const RIGHT_BUTTONS_X: f32 = 170.0;
